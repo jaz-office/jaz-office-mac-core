@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Burabai">
+    <theme-colors name="Jaz Burabai">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#1F3A2B" />
+        <color name="light2" color="#EEF4EE" />
+        <color name="accent1" color="#2D6A4F" />
+        <color name="accent2" color="#40916C" />
+        <color name="accent3" color="#1B4965" />
+        <color name="accent4" color="#95A472" />
+        <color name="accent5" color="#B08968" />
+        <color name="accent6" color="#D4A373" />
+        <color name="hyperlink" color="#1B4965" />
+        <color name="followed-hyperlink" color="#2D6A4F" />
+    </theme-colors>
+</theme>

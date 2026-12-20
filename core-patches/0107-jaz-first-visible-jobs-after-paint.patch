@@ -1,0 +1,79 @@
+Jaz Office 0107: the jobs of "onFirstVisibleTask" start after the first window has painted
+
+Asylbek, 09.12.2026 (17:47): "when Jaz Centre opens, sometimes it takes 2-4 seconds and the whole Jaz window turns
+black; only then it opens and becomes normal". The jobs of the event "onFirstVisibleTask" - Jaz settings and the
+licence check (jaz-settings, Python: its first start and the imports take seconds on a cold start) - were run right
+in Frame::windowShown, before the first window (Jaz Centre) had painted anything; Windows showed the unpainted window
+black until they returned. Now windowShown starts a one-shot timer (300 ms, idle priority: after the repaints) that triggers the event: the
+window paints first, then the jobs run as before. Nothing else changes: the event still fires once,
+for the first visible task window.
+
+File: framework/source/services/frame.cxx
+
+--- a/framework/source/services/frame.cxx	2026-12-09 17:52:04.254621180 +0500
++++ b/framework/source/services/frame.cxx	2026-12-09 17:52:46.998134964 +0500
+@@ -83,12 +83,52 @@
+ #include <comphelper/diagnose_ex.hxx>
+ #include <unotools/cmdoptions.hxx>
+ #include <vcl/threadex.hxx>
++#include <vcl/timer.hxx>
+ #include <mutex>
+ 
+ using namespace framework;
+ 
+ namespace {
+ 
++/* Jaz Office 0107 (Asylbek 09.12.2026: "when Jaz Centre opens, sometimes the whole window is black for 2-4 seconds,
++   only then it opens and becomes normal"): the jobs of the event "onFirstVisibleTask" (Jaz settings and the licence
++   check - Python, whose first start takes seconds) ran right when the first window was shown, before it had painted
++   anything, and Windows showed it black all that time. Now they start from a short timer: the window paints first,
++   the jobs follow. One shot; the timer deletes itself. */
++class JazFirstVisibleTrigger
++{
++    Timer maTimer;
++    css::uno::Reference<css::uno::XComponentContext> mxContext;
++    DECL_LINK(FireHdl, Timer*, void);
++
++public:
++    explicit JazFirstVisibleTrigger(css::uno::Reference<css::uno::XComponentContext> xContext)
++        : maTimer("framework JazFirstVisibleTrigger")
++        , mxContext(std::move(xContext))
++    {
++        maTimer.SetTimeout(300);
++        // after the repaints (a timer of the default priority would run before them)
++        maTimer.SetPriority(TaskPriority::DEFAULT_IDLE);
++        maTimer.SetInvokeHandler(LINK(this, JazFirstVisibleTrigger, FireHdl));
++        maTimer.Start();
++    }
++};
++
++IMPL_LINK_NOARG(JazFirstVisibleTrigger, FireHdl, Timer*, void)
++{
++    css::uno::Reference<css::uno::XComponentContext> xContext(std::move(mxContext));
++    delete this;
++    try
++    {
++        css::uno::Reference<css::task::XJobExecutor> xExecutor = css::task::theJobExecutor::get(xContext);
++        xExecutor->trigger(u"onFirstVisibleTask"_ustr);
++    }
++    catch (const css::uno::Exception&)
++    {
++        DBG_UNHANDLED_EXCEPTION("fwk");
++    }
++}
++
+ // This enum can be used to set different active states of frames
+ enum EActiveState
+ {
+@@ -2609,9 +2649,8 @@
+ 
+     if (bMustBeTriggered)
+     {
+-        css::uno::Reference< css::task::XJobExecutor > xExecutor
+-            = css::task::theJobExecutor::get( m_xContext );
+-        xExecutor->trigger( u"onFirstVisibleTask"_ustr );
++        // Jaz 0107: a moment later - the first window paints before the jobs (see JazFirstVisibleTrigger)
++        new JazFirstVisibleTrigger(m_xContext);
+     }
+ }
+ 

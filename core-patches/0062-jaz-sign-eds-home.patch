@@ -1,0 +1,684 @@
+Jaz Office 0062: "Sign with EDS" where people see it - Home tab, quick access bar, standard toolbar (jaz-settings 0.11.4)
+
+Signing with the personal EDS key (NCALayer) is a Jaz feature, so the button is no longer only on the
+Review tab (0059) and in the File menu:
+- Home tab of Matin, Keste, Korme and Syzba: a big button "Sign with EDS" right after Clipboard, in its own
+  group (no caption - LibreOffice has no translated word for it in sc and sd; the label of the button
+  comes from jaz-settings Commands.xcu in ru/kk/en). The groups after it move one position to the right.
+- Korme: also on the Review tab after "Protect with Password" (as in Matin and Keste, 0059).
+- Quick access bar of the ribbon (left of the tabs, next to Save/Undo/Redo) in all four programs - the
+  button is seen on every tab.
+- Classic interface: on the Standard toolbar after "Export Directly as PDF".
+- Icon: links.txt of Sukapura (Jaz default) and Colibre with their dark variants map cmd/*sign.png
+  (the image name LibreOffice derives from vnd.jaz.tools:sign) to the signature icon of the theme;
+  the big button also names it via icon-name, as 0046 does.
+- UI sanitizer: button-no-label lines for the new tool buttons (label from the command).
+The command itself is jaz-settings (jaz_sign.py): save if needed, PDF copy, Jaz Qujat signs through
+NCALayer; 0.11.4 adds the File menu item to Korme and Syzba as well.
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, sc/uiconfig/scalc/ui/notebookbar.ui,
+sd/uiconfig/simpress/ui/notebookbar.ui, sd/uiconfig/sdraw/ui/notebookbar.ui,
+{sw/uiconfig/swriter,sc/uiconfig/scalc,sd/uiconfig/simpress,sd/uiconfig/sdraw}/toolbar/notebookbarshortcuts.xml,
+{same}/toolbar/standardbar.xml, icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt,
+solenv/sanitizers/ui/modules/{swriter,scalc,simpress,sdraw}.suppr
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt
++++ b/icon-themes/colibre/links.txt
+@@ -2756,3 +2756,8 @@
+ cmd/32/wintheme.png cmd/32/colorsettings.png
+ cmd/lc_wintheme.png cmd/lc_colorsettings.png
+ cmd/sc_wintheme.png cmd/sc_colorsettings.png
++
++# Jaz Office: Sign with EDS (vnd.jaz.tools:sign) - Home tab, quick access, File menu
++cmd/32/sign.png cmd/32/signaturelinedialog.png
++cmd/lc_sign.png cmd/lc_signaturelinedialog.png
++cmd/sc_sign.png cmd/sc_signaturelinedialog.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt
++++ b/icon-themes/colibre_dark/links.txt
+@@ -2741,3 +2741,8 @@
+ cmd/32/wintheme.png cmd/32/colorsettings.png
+ cmd/lc_wintheme.png cmd/lc_colorsettings.png
+ cmd/sc_wintheme.png cmd/sc_colorsettings.png
++
++# Jaz Office: Sign with EDS (vnd.jaz.tools:sign) - Home tab, quick access, File menu
++cmd/32/sign.png cmd/32/signaturelinedialog.png
++cmd/lc_sign.png cmd/lc_signaturelinedialog.png
++cmd/sc_sign.png cmd/sc_signaturelinedialog.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt
++++ b/icon-themes/sukapura/links.txt
+@@ -2776,3 +2776,8 @@
+ cmd/32/wintheme.png cmd/32/colorsettings.png
+ cmd/lc_wintheme.png cmd/lc_colorsettings.png
+ cmd/sc_wintheme.png cmd/sc_colorsettings.png
++
++# Jaz Office: Sign with EDS (vnd.jaz.tools:sign) - Home tab, quick access, File menu
++cmd/32/sign.png cmd/32/signature.png
++cmd/lc_sign.png cmd/lc_signature.png
++cmd/sc_sign.png cmd/sc_signature.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt
++++ b/icon-themes/sukapura_dark/links.txt
+@@ -2766,3 +2766,8 @@
+ cmd/32/wintheme.png cmd/32/colorsettings.png
+ cmd/lc_wintheme.png cmd/lc_colorsettings.png
+ cmd/sc_wintheme.png cmd/sc_colorsettings.png
++
++# Jaz Office: Sign with EDS (vnd.jaz.tools:sign) - Home tab, quick access, File menu
++cmd/32/sign.png cmd/32/signature.png
++cmd/lc_sign.png cmd/lc_signature.png
++cmd/sc_sign.png cmd/sc_signature.png
+diff -ruN a/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml b/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
+--- a/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
++++ b/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
+@@ -14,4 +14,5 @@
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Print"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sc/uiconfig/scalc/toolbar/standardbar.xml b/sc/uiconfig/scalc/toolbar/standardbar.xml
+--- a/sc/uiconfig/scalc/toolbar/standardbar.xml
++++ b/sc/uiconfig/scalc/toolbar/standardbar.xml
+@@ -30,6 +30,7 @@
+  <toolbar:toolbaritem xlink:href=".uno:EditDoc" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:ExportDirectToPDF"/>
++ <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+  <toolbar:toolbaritem xlink:href=".uno:PrintDefault" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:Print"/>
+  <toolbar:toolbaritem xlink:href=".uno:PrintPreview"/>
+diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -3075,6 +3075,87 @@
+                       </packing>
+                     </child>
+                     <child>
++                      <!-- n-columns=2 n-rows=3 -->
++                      <object class="GtkGrid" id="gdHomeJazSign">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">3</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label"> </property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdHomeJazSign"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSign">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sign</property>
++                                <property name="icon-name">cmd/lc_sign.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbHomeJazSign"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">1</property>
++                      </packing>
++                    </child>
++                    <child>
+                       <!-- n-columns=6 n-rows=3 -->
+                       <object class="GtkGrid" id="gdHomeFont">
+                         <property name="visible">True</property>
+@@ -3397,7 +3478,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">1</property>
++                        <property name="position">2</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3662,7 +3743,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">2</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3852,7 +3933,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">3</property>
++                        <property name="position">4</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -4112,7 +4193,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">4</property>
++                        <property name="position">5</property>
+                       </packing>
+                     </child>
+                   </object>
+diff -ruN a/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml b/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
+--- a/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
++++ b/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
+@@ -13,4 +13,5 @@
+   <toolbar:toolbaritem xlink:href=".uno:Save"/>
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sd/uiconfig/sdraw/toolbar/standardbar.xml b/sd/uiconfig/sdraw/toolbar/standardbar.xml
+--- a/sd/uiconfig/sdraw/toolbar/standardbar.xml
++++ b/sd/uiconfig/sdraw/toolbar/standardbar.xml
+@@ -31,6 +31,7 @@
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:ExportTo"/>
+  <toolbar:toolbaritem xlink:href=".uno:ExportDirectToPDF"/>
++ <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+  <toolbar:toolbaritem xlink:href=".uno:PrintDefault" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:Print"/>
+  <toolbar:toolbarseparator/>
+diff -ruN a/sd/uiconfig/sdraw/ui/notebookbar.ui b/sd/uiconfig/sdraw/ui/notebookbar.ui
+--- a/sd/uiconfig/sdraw/ui/notebookbar.ui
++++ b/sd/uiconfig/sdraw/ui/notebookbar.ui
+@@ -3174,6 +3174,87 @@
+                       </packing>
+                     </child>
+                     <child>
++                      <!-- n-columns=2 n-rows=3 -->
++                      <object class="GtkGrid" id="gdHomeJazSign">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">3</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label"> </property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdHomeJazSign"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSign">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sign</property>
++                                <property name="icon-name">cmd/lc_sign.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbHomeJazSign"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">1</property>
++                      </packing>
++                    </child>
++                    <child>
+                       <!-- n-columns=3 n-rows=3 -->
+                       <object class="GtkGrid" id="gdHomePage">
+                         <property name="visible">True</property>
+@@ -3299,7 +3380,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">1</property>
++                        <property name="position">2</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3634,7 +3715,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">2</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3928,7 +4009,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">3</property>
++                        <property name="position">4</property>
+                       </packing>
+                     </child>
+                   </object>
+diff -ruN a/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml b/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
+--- a/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
++++ b/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
+@@ -14,4 +14,5 @@
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Presentation"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sd/uiconfig/simpress/toolbar/standardbar.xml b/sd/uiconfig/simpress/toolbar/standardbar.xml
+--- a/sd/uiconfig/simpress/toolbar/standardbar.xml
++++ b/sd/uiconfig/simpress/toolbar/standardbar.xml
+@@ -30,6 +30,7 @@
+  <toolbar:toolbaritem xlink:href=".uno:EditDoc" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:ExportDirectToPDF"/>
++ <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+  <toolbar:toolbaritem xlink:href=".uno:PrintDefault" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:Print"/>
+  <toolbar:toolbarseparator/>
+diff -ruN a/sd/uiconfig/simpress/ui/notebookbar.ui b/sd/uiconfig/simpress/ui/notebookbar.ui
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui
+@@ -3138,6 +3138,87 @@
+                       </packing>
+                     </child>
+                     <child>
++                      <!-- n-columns=2 n-rows=3 -->
++                      <object class="GtkGrid" id="gdHomeJazSign">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">3</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label"> </property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdHomeJazSign"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSign">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sign</property>
++                                <property name="icon-name">cmd/lc_sign.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbHomeJazSign"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">1</property>
++                      </packing>
++                    </child>
++                    <child>
+                       <!-- n-columns=3 n-rows=3 -->
+                       <object class="GtkGrid" id="gdHomeSlide">
+                         <property name="visible">True</property>
+@@ -3263,7 +3344,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">1</property>
++                        <property name="position">2</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3598,7 +3679,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">2</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3892,7 +3973,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">3</property>
++                        <property name="position">4</property>
+                       </packing>
+                     </child>
+                   </object>
+@@ -6487,6 +6568,17 @@
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewSign">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sign</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
+                                 <property name="homogeneous">False</property>
+                               </packing>
+                             </child>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -802,3 +802,4 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsMore'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsKz'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutJazWatermark'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/sdraw.suppr b/solenv/sanitizers/ui/modules/sdraw.suppr
+--- a/solenv/sanitizers/ui/modules/sdraw.suppr
++++ b/solenv/sanitizers/ui/modules/sdraw.suppr
+@@ -622,3 +622,4 @@
+ sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeInsertPage'] button-no-label
+ sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeDuplicatePage'] button-no-label
+ sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeDrawingLayout'] button-no-label
++sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/simpress.suppr b/solenv/sanitizers/ui/modules/simpress.suppr
+--- a/solenv/sanitizers/ui/modules/simpress.suppr
++++ b/solenv/sanitizers/ui/modules/simpress.suppr
+@@ -669,3 +669,5 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazInsertReuseSlides'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutJazWatermark'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -565,3 +565,4 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazToolsPasteMode'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml b/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
+--- a/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
++++ b/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
+@@ -14,4 +14,5 @@
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Print"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sw/uiconfig/swriter/toolbar/standardbar.xml b/sw/uiconfig/swriter/toolbar/standardbar.xml
+--- a/sw/uiconfig/swriter/toolbar/standardbar.xml
++++ b/sw/uiconfig/swriter/toolbar/standardbar.xml
+@@ -31,6 +31,7 @@
+  <toolbar:toolbaritem xlink:href=".uno:ReadOnlyDoc" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:ExportDirectToPDF"/>
++ <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+  <toolbar:toolbaritem xlink:href=".uno:ExportDirectToEPUB" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:Print"/>
+  <toolbar:toolbaritem xlink:href=".uno:PrintDefault" toolbar:visible="false"/>
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -3257,6 +3257,87 @@
+                       </packing>
+                     </child>
+                     <child>
++                      <!-- n-columns=2 n-rows=3 -->
++                      <object class="GtkGrid" id="gdHomeJazSign">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">3</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label"> </property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdHomeJazSign"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSign">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sign</property>
++                                <property name="icon-name">cmd/lc_sign.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbHomeJazSign"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">1</property>
++                      </packing>
++                    </child>
++                    <child>
+                       <!-- n-columns=6 n-rows=3 -->
+                       <object class="GtkGrid" id="gdHomeFont">
+                         <property name="visible">True</property>
+@@ -3612,7 +3693,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">1</property>
++                        <property name="position">2</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3910,7 +3991,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">2</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -3989,7 +4070,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">3</property>
++                        <property name="position">4</property>
+                       </packing>
+                     </child>
+                   </object>

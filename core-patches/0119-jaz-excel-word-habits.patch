@@ -1,0 +1,128 @@
+Jaz Office 0119: Excel/Word habits - paste without the import dialog, triple click, page margins, print API
+
+User (18.12.2026): "it is in such small moments that our Jaz Office is inconvenient. Study many such moments in
+detail" (Plan No. 251, journal sheet "Udobstvo"). Found in the code:
+
+1. Keste: Ctrl+V of plain text with several lines (from Notepad, messengers, 1C...) opened the "Text Import"
+   dialog every time. Now the text goes straight into the cells, split at tabs and line breaks, as in Excel.
+   Paste Special -> "Unformatted text" still shows the dialog. (sc viewfun3.cxx, viewfun5.cxx)
+2. Matin: three clicks selected a sentence; now the paragraph, as in Word. (sw edtwin.cxx)
+3. Matin: page margins of a new document with metric units were 2 cm on every side; now as in Word for
+   Russian and Kazakh: top and bottom 2 cm, left 3 cm, right 1.5 cm. Files keep their own margins. (sw docdesc.cxx)
+4. Printing through the API (XPrintable::print) accepts "PrintContent" (Keste: 0 all sheets, 1 selected sheets,
+   2 selected cells) and "PrintSelectionOnly", and what the caller passed explicitly wins over the defaults
+   the document's print options set. Used by the Jaz print window in Keste (Plan No. 250).
+   (sfx2 printhelper.cxx, viewprn.cxx)
+
+Files: sc/source/ui/view/viewfun3.cxx, sc/source/ui/view/viewfun5.cxx, sw/source/uibase/docvw/edtwin.cxx,
+sw/source/core/doc/docdesc.cxx, sfx2/source/doc/printhelper.cxx, sfx2/source/view/viewprn.cxx
+
+diff -ruN a/sc/source/ui/view/viewfun3.cxx b/sc/source/ui/view/viewfun3.cxx
+--- a/sc/source/ui/view/viewfun3.cxx	2026-12-18 06:02:11.620895033 +0000
++++ b/sc/source/ui/view/viewfun3.cxx	2026-12-18 06:02:29.887894648 +0000
+@@ -780,10 +780,13 @@
+                     PasteFromSystem(SotClipboardFormatId::HTML_SIMPLE);
+                 else if (aDataHelper.HasFormat(SotClipboardFormatId::SYLK))
+                     PasteFromSystem(SotClipboardFormatId::SYLK);
++                // Jaz: plain text (Notepad, messengers, 1C...) goes straight into the cells, split at tabs
++                // and line breaks, as in Excel - no "Text Import" dialog on Ctrl+V (useSavedPrefs).
++                // Paste Special -> "Unformatted text" still shows the dialog.
+                 else if (aDataHelper.HasFormat(SotClipboardFormatId::STRING_TSVC))
+-                    PasteFromSystem(SotClipboardFormatId::STRING_TSVC);
++                    PasteFromSystem(SotClipboardFormatId::STRING_TSVC, false, true);
+                 else if (aDataHelper.HasFormat(SotClipboardFormatId::STRING))
+-                    PasteFromSystem(SotClipboardFormatId::STRING);
++                    PasteFromSystem(SotClipboardFormatId::STRING, false, true);
+                 // xxx_OLE formats come last, like in SotExchange tables
+                 else if (aDataHelper.HasFormat( SotClipboardFormatId::EMBED_SOURCE_OLE ))
+                     PasteFromSystem( SotClipboardFormatId::EMBED_SOURCE_OLE );
+diff -ruN a/sc/source/ui/view/viewfun5.cxx b/sc/source/ui/view/viewfun5.cxx
+--- a/sc/source/ui/view/viewfun5.cxx	2026-12-18 06:02:11.637895032 +0000
++++ b/sc/source/ui/view/viewfun5.cxx	2026-12-18 06:02:29.895894648 +0000
+@@ -763,8 +763,9 @@
+         // Jaz: and not when the caller asked for no dialogs (Paste Unformatted Text, which Jaz
+         // "Paste and Match Formatting", Ctrl+Shift+V, uses): the text goes straight into the cells,
+         // split at tabs and line breaks, like in Google Sheets and Excel. Paste Special keeps the dialog.
++        // Jaz: and not on a plain Ctrl+V (useSavedPrefs, see ScViewFunc::PasteFromSystem), as in Excel.
+         sal_Int32 nDelim = pStrBuffer->indexOf('\n');
+-        if (bAllowDialogs && !comphelper::Automation::AutomationInvokedZone::isActive()
++        if (bAllowDialogs && !useSavedPrefs && !comphelper::Automation::AutomationInvokedZone::isActive()
+             && nDelim >= 0 && nDelim != pStrBuffer->getLength () - 1)
+         {
+             vcl::Window* pParent = GetActiveWin();
+diff -ruN a/sw/source/uibase/docvw/edtwin.cxx b/sw/source/uibase/docvw/edtwin.cxx
+--- a/sw/source/uibase/docvw/edtwin.cxx	2026-12-18 06:02:11.662895032 +0000
++++ b/sw/source/uibase/docvw/edtwin.cxx	2026-12-18 06:02:29.896894648 +0000
+@@ -3713,10 +3713,8 @@
+                             rSh.EnterAddMode();
+ 
+                         // Enhanced selection
+-                        if ( 3 == nNumberOfClicks )
+-                            rSh.SelSentence( &aDocPos );
+-                        else
+-                            rSh.SelPara( &aDocPos );
++                        // Jaz: three clicks select the paragraph, as in Word (LibreOffice: the sentence)
++                        rSh.SelPara( &aDocPos );
+ 
+                         if ( bMod )
+                             rSh.LeaveAddMode();
+diff -ruN a/sw/source/core/doc/docdesc.cxx b/sw/source/core/doc/docdesc.cxx
+--- a/sw/source/core/doc/docdesc.cxx	2026-12-18 06:10:44.132884233 +0000
++++ b/sw/source/core/doc/docdesc.cxx	2026-12-18 06:10:44.149884233 +0000
+@@ -97,7 +97,11 @@
+     }
+     else if (!comphelper::IsFuzzing() && MeasurementSystem::Metric == SvtSysLocale().GetLocaleData().getMeasurementSystemEnum() )
+     {
+-        nMinTop = nMinBottom = nMinLeft = nMinRight = o3tl::toTwips(2, o3tl::Length::cm);
++        // Jaz: as in Word with metric units (Russian, Kazakh): top and bottom 2 cm, left 3 cm, right 1.5 cm
++        // (LibreOffice: 2 cm on every side)
++        nMinTop = nMinBottom = o3tl::toTwips(2, o3tl::Length::cm);
++        nMinLeft = o3tl::toTwips(3, o3tl::Length::cm);
++        nMinRight = o3tl::toTwips(15, o3tl::Length::mm);
+     }
+     else
+     {
+diff -ruN a/sfx2/source/doc/printhelper.cxx b/sfx2/source/doc/printhelper.cxx
+--- a/sfx2/source/doc/printhelper.cxx	2026-12-18 06:02:11.583895034 +0000
++++ b/sfx2/source/doc/printhelper.cxx	2026-12-18 06:02:29.886894648 +0000
+@@ -726,6 +726,25 @@
+             pCheckedArgs[nProps].Name = rProp.Name;
+             pCheckedArgs[nProps++].Value <<= nDuplexMode;
+         }
++
++        // Jaz: what to print, as in the print dialog (Keste: 0 all sheets, 1 selected sheets,
++        // 2 selected cells) and "selection only" - used by the Jaz print window in Keste
++        else if ( rProp.Name == "PrintContent" )
++        {
++            sal_Int32 nContent = 0;
++            if ( !(rProp.Value >>= nContent) )
++                throw css::lang::IllegalArgumentException();
++            pCheckedArgs[nProps].Name = rProp.Name;
++            pCheckedArgs[nProps++].Value <<= nContent;
++        }
++        else if ( rProp.Name == "PrintSelectionOnly" )
++        {
++            bool bSelectionOnly = false;
++            if ( !(rProp.Value >>= bSelectionOnly) )
++                throw css::lang::IllegalArgumentException();
++            pCheckedArgs[nProps].Name = rProp.Name;
++            pCheckedArgs[nProps++].Value <<= bSelectionOnly;
++        }
+     }
+ 
+     if ( nProps != aCheckedArgs.getLength() )
+diff -ruN a/sfx2/source/view/viewprn.cxx b/sfx2/source/view/viewprn.cxx
+--- a/sfx2/source/view/viewprn.cxx	2026-12-18 06:02:11.599895033 +0000
++++ b/sfx2/source/view/viewprn.cxx	2026-12-18 06:02:29.886894648 +0000
+@@ -165,6 +165,11 @@
+             // the first renderer should always be available for the UI options,
+             // but catch the exception to be safe
+         }
++
++        // Jaz: what the caller passed explicitly (e.g. "PrintContent" from XPrintable::print, used by
++        // the Jaz print window in Keste) wins over the defaults the document's print options just set
++        for (const auto& rProp : rProps)
++            setValue( rProp.Name, rProp.Value );
+     }
+ 
+     // set some job parameters

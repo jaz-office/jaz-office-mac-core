@@ -1,0 +1,194 @@
+Jaz Office 0039: all Jaz programs in one list on the start page
+
+Start Center, left column: the buttons for the separate Jaz programs Qujat (PDF) and Joba (projects) were
+between "Remote Files" and "Recent Documents", which split the list of programs in two. They now follow
+the other programs under "Create:" (Matin, Keste, Korme, Syzba, Jinaq, then Qujat and Joba), and the left
+column is back to the LibreOffice order: Open File, Remote Files | Recent Documents, Templates | Create.
+The two labels became translatable ("Qujat PDF", "Joba Project"); Russian "PDF Qujat", "Проект Joba" and
+Kazakh "PDF Qujat", "Joba жобасы" are added by jaz-names.ps1. Widget ids and code are unchanged
+(backingwindow.cxx still finds open_jazpdf and open_jazjoba and hides them when the program is missing).
+
+Files: sfx2/uiconfig/ui/startcenter.ui
+
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -175,44 +175,6 @@
+                       </packing>
+                     </child>
+                     <child>
+-                      <object class="GtkButton" id="open_jazpdf">
+-                        <property name="label">Jaz Qujat</property>
+-                        <property name="visible">True</property>
+-                        <property name="can-focus">True</property>
+-                        <property name="receives-default">True</property>
+-                        <property name="margin-start">6</property>
+-                        <property name="margin-end">6</property>
+-                        <property name="image">open_jazpdf_image</property>
+-                        <property name="relief">none</property>
+-                        <property name="xalign">0</property>
+-                        <property name="always-show-image">True</property>
+-                      </object>
+-                      <packing>
+-                        <property name="expand">False</property>
+-                        <property name="fill">True</property>
+-                        <property name="position">2</property>
+-                      </packing>
+-                    </child>
+-                    <child>
+-                      <object class="GtkButton" id="open_jazjoba">
+-                        <property name="label">Jaz Joba</property>
+-                        <property name="visible">True</property>
+-                        <property name="can-focus">True</property>
+-                        <property name="receives-default">True</property>
+-                        <property name="margin-start">6</property>
+-                        <property name="margin-end">6</property>
+-                        <property name="image">open_jazjoba_image</property>
+-                        <property name="relief">none</property>
+-                        <property name="xalign">0</property>
+-                        <property name="always-show-image">True</property>
+-                      </object>
+-                      <packing>
+-                        <property name="expand">False</property>
+-                        <property name="fill">True</property>
+-                        <property name="position">3</property>
+-                      </packing>
+-                    </child>
+-                    <child>
+                       <object class="GtkSeparator" id="separator3">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -222,7 +184,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">4</property>
++                        <property name="position">2</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -242,7 +204,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">5</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -262,7 +224,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">6</property>
++                        <property name="position">4</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -275,7 +237,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">7</property>
++                        <property name="position">5</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -290,7 +252,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">8</property>
++                        <property name="position">6</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -310,7 +272,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">9</property>
++                        <property name="position">7</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -330,7 +292,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">10</property>
++                        <property name="position">8</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -350,7 +312,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">11</property>
++                        <property name="position">9</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -370,7 +332,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">12</property>
++                        <property name="position">10</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -390,7 +352,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">13</property>
++                        <property name="position">11</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -407,6 +369,44 @@
+                         <property name="xalign">0</property>
+                         <property name="always-show-image">True</property>
+                       </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">12</property>
++                      </packing>
++                    </child>
++                    <child>
++                      <object class="GtkButton" id="open_jazpdf">
++                        <property name="label" translatable="yes" context="startcenter|open_jazpdf">Qujat PDF</property>
++                        <property name="visible">True</property>
++                        <property name="can-focus">True</property>
++                        <property name="receives-default">True</property>
++                        <property name="margin-start">6</property>
++                        <property name="margin-end">6</property>
++                        <property name="image">open_jazpdf_image</property>
++                        <property name="relief">none</property>
++                        <property name="xalign">0</property>
++                        <property name="always-show-image">True</property>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">13</property>
++                      </packing>
++                    </child>
++                    <child>
++                      <object class="GtkButton" id="open_jazjoba">
++                        <property name="label" translatable="yes" context="startcenter|open_jazjoba">Joba Project</property>
++                        <property name="visible">True</property>
++                        <property name="can-focus">True</property>
++                        <property name="receives-default">True</property>
++                        <property name="margin-start">6</property>
++                        <property name="margin-end">6</property>
++                        <property name="image">open_jazjoba_image</property>
++                        <property name="relief">none</property>
++                        <property name="xalign">0</property>
++                        <property name="always-show-image">True</property>
++                      </object>
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>

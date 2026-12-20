@@ -1,0 +1,20 @@
+<!--
+ * Jaz Office 0082: a project of Jaz Joba (.joba) - detected and opened in program/jazjoba.exe by
+ * framework/source/dispatch/jazjoba_handler.cxx (detect service and content handler), as .oxt by Oxt_Handler.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+-->
+    <node oor:name="jaz_Joba_Project" oor:op="replace" >
+        <prop oor:name="URLPattern"/>
+        <prop oor:name="Extensions"><value>joba</value></prop>
+        <prop oor:name="MediaType"/>
+        <prop oor:name="Preferred"><value>false</value></prop>
+        <prop oor:name="UIName">
+            <value>Jaz Joba Project</value>
+        </prop>
+        <prop oor:name="ClipboardFormat"/>
+        <prop oor:name="DetectService"><value>org.jazoffice.comp.framework.JazJobaHandler</value></prop>
+        <prop oor:name="PreferredFilter"/>
+    </node>

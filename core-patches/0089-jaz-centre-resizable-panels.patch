@@ -1,0 +1,391 @@
+Jaz Office 0089: Centre - the panels of the home page can be resized
+
+Asylbek, 06.12.2026: "Centre: resizable panels".
+- Home page of the Centre in a wide window (JazBento::Layout): the gaps between the panels are handles. Before the
+  right column - its width; between the left half (the picture, "Continue") and the right half ("Create", the
+  documents) - their share; under the top row - its height. The mouse pointer becomes a resize arrow over a gap,
+  a small handle is drawn there; dragging changes the sizes at once. A double click on a gap puts that size back.
+- Limits keep every tile usable: the right column 12-36 % of the page (not narrower than 220 px), each half not
+  narrower than 260 px, the top row never lower than "Create" needs for all its buttons (0083) and leaves 200 px
+  below. Without a size chosen by the person the page is exactly the five columns as before (0083 included).
+- The sizes are kept in the new setting VCL/VCLSettings/Jaz/CentreLayout ("side=0.22;split=0.5;top=0.4"; empty -
+  the usual page) through the action "layout:" of the Centre, and read when the Centre opens.
+- The narrow page (three columns) is not changed. The tooltip over a gap comes from jaz-settings 0.25.0
+  (CentreBento text resize_tip, kk / ru / en); without it - English.
+
+Files: sfx2/source/dialog/backingwindow.cxx (after 0088), officecfg/registry/schema/org/openoffice/VCL.xcs
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1697,6 +1697,32 @@
+     /// where the last action was started (to open a menu under it)
+     const tools::Rectangle& GetActionRect() const { return maActionRect; }
+ 
++    /// 0089: the sizes of the panels chosen by the person (VCLSettings/Jaz/CentreLayout: "side=0.22;split=0.5;top=0.4";
++    /// empty or a share out of its limits - as the five columns)
++    void LoadLayout(const OUString& rText)
++    {
++        mfSide = mfSplit = mfTop = -1;
++        sal_Int32 nIdx = 0;
++        while (nIdx >= 0 && !rText.isEmpty())
++        {
++            const OUString aTok(rText.getToken(0, ';', nIdx).trim());
++            const sal_Int32 nEq = aTok.indexOf('=');
++            if (nEq <= 0)
++                continue;
++            const std::u16string_view aKey(aTok.subView(0, nEq));
++            const double f = aTok.copy(nEq + 1).toDouble();
++            if (aKey == u"side" && f >= 0.1 && f <= 0.4)
++                mfSide = f;
++            else if (aKey == u"split" && f >= 0.2 && f <= 0.8)
++                mfSplit = f;
++            else if (aKey == u"top" && f >= 0.1 && f <= 0.8)
++                mfTop = f;
++        }
++        maSavedLayout = LayoutText();
++        if (GetDrawingArea())
++            Invalidate();
++    }
++
+     /// the model changed
+     void Refresh()
+     {
+@@ -1778,22 +1804,64 @@
+ 
+     virtual bool MouseMove(const MouseEvent& rEvent) override
+     {
++        if (mnDrag)
++        {
++            DragTo(rEvent.GetPosPixel());
++            return true;
++        }
+         const bool bIn = !rEvent.IsLeaveWindow();
+         const Point aPos(rEvent.GetPosPixel());
+         const int nOld = HitAt(maMouse, mbMouse);
+         mbMouse = bIn;
+         maMouse = aPos;
+         const int nNew = HitAt(maMouse, mbMouse);
+-        if (nOld != nNew)
++        const int nGutter = bIn ? GutterAt(aPos) : 0; // 0089: over a gap between panels - it can be dragged
++        if (nOld != nNew || nGutter != mnGutter)
+         {
+-            SetPointer(nNew >= 0 ? PointerStyle::RefHand : PointerStyle::Arrow);
++            mnGutter = nGutter;
++            SetPointer(nGutter == 3   ? PointerStyle::SSize
++                       : nGutter      ? PointerStyle::ESize
++                       : nNew >= 0    ? PointerStyle::RefHand
++                                      : PointerStyle::Arrow);
+             Invalidate();
+         }
+         return false;
+     }
+ 
++    // 0089: a gap between the panels of the home page - drag it to resize them; a double click - that border as it was
++    virtual bool MouseButtonDown(const MouseEvent& rEvent) override
++    {
++        if (!rEvent.IsLeft())
++            return false;
++        const int nGutter = GutterAt(rEvent.GetPosPixel());
++        if (!nGutter)
++            return false;
++        if (rEvent.GetClicks() >= 2)
++        {
++            (nGutter == 1 ? mfSide : nGutter == 2 ? mfSplit : mfTop) = -1;
++            mnDrag = 0;
++            SaveLayout();
++            Invalidate();
++            return true;
++        }
++        mnDrag = nGutter;
++        mnGutter = nGutter;
++        CaptureMouse();
++        Invalidate();
++        return true;
++    }
++
+     virtual bool MouseButtonUp(const MouseEvent& rEvent) override
+     {
++        if (mnDrag)
++        {
++            DragTo(rEvent.GetPosPixel());
++            mnDrag = 0;
++            ReleaseMouse();
++            SaveLayout();
++            Invalidate();
++            return true;
++        }
+         if (!rEvent.IsLeft())
+             return false;
+         const int n = HitAt(rEvent.GetPosPixel(), true);
+@@ -1874,6 +1942,12 @@
+ 
+     virtual OUString RequestHelp(tools::Rectangle& rArea) override
+     {
++        if (const int nGutter = mbMouse ? GutterAt(maMouse) : 0)
++        {
++            const Tiles t(BodyLayout());
++            rArea = nGutter == 1 ? t.aGutSide : nGutter == 2 ? t.aGutSplit : t.aGutTop;
++            return mrModel.T(u"resize_tip"_ustr, u"Drag to change the size of the panels; double-click to put it back"_ustr);
++        }
+         const int n = HitAt(maMouse, mbMouse);
+         if (n < 0)
+             return OUString();
+@@ -2416,6 +2490,11 @@
+         bool bNewFolded = false; // 0067: "What's new" (top or bottom tile of the right column) is folded
+         KbTile eKb = KbTile::None;
+         tools::Long nNeed = 0;
++        // 0089: the gaps between the panels of the wide page are handles to resize them - right column (side),
++        // left / right half (split), top row / the rest (top); and what dragging needs to turn a point into a share
++        tools::Rectangle aGutSide, aGutSplit, aGutTop;
++        bool bWide = false;
++        tools::Long nX0 = 0, nY0 = 0, nInner = 0, nMainW = 0, nGridH = 0, nGap = 0;
+     };
+ 
+     Tiles Layout(tools::Long nWidth, tools::Long nHeight) const
+@@ -2436,39 +2515,76 @@
+                                     Size(cs * nColW + (cs - 1) * nGap, rs * nRowH + (rs - 1) * nGap));
+         };
+         t.aEsep = tools::Rectangle(Point(nPadX, nTop), Size(nInner, P(56)));
+-        t.aSeason = cell(0, 0, 2, 1);
+         // 0066 (feedback 01.12.2026: "Joba is like Matin and Keste - together with them", "where is
+         // Esep?"): no separate "Projects" tile any more - Jaz Joba and Jaz Esep are in "Create" with the
+         // other programs, and "Create" takes the place of both tiles
+-        t.aCreate = cell(2, 0, bWide ? 2 : 1, bWide ? 1 : 2);
++        tools::Rectangle aColumn;
+         if (bWide)
+         {
+-            t.aContinue = cell(0, 1, 2, 2);
+-            t.aFeed = cell(2, 1, 2, 2);
+-            // 0083: a laptop (1000-1500 px inside) gives "Create" two columns: with Jaz Kids its 7 buttons are 4
+-            // rows, and the last row (Jaz Kids) did not fit. Now the top row (the picture and "Create") grows
+-            // by what is missing, and the two tiles under it get lower by the same - the recent documents
+-            // have room to spare; never more than a third of their height
+-            const tools::Long nNeed = CreateNeed(t.aCreate.GetWidth() - P(32)) + P(32);
+-            const tools::Long nMore = std::min<tools::Long>(nNeed - t.aCreate.GetHeight(), t.aFeed.GetHeight() / 3);
+-            if (nMore > 0)
++            // 0089 (Asylbek, 06.12.2026: "the panels of the Centre - resizable"): the wide page is the picture and
++            // "Create" on top, "Continue" and the documents below, the column on the right. Without a share
++            // chosen by the person the sizes are those of the five columns, as before; dragging a gap gives a
++            // share (mfSide, mfSplit, mfTop - kept in VCLSettings/Jaz/CentreLayout), within limits so that every
++            // tile stays usable and "Create" keeps all its buttons
++            const tools::Long nX0 = nPadX, nY0 = nTop + nStrip;
++            const tools::Long nGridH = nRows * nRowH + (nRows - 1) * nGap;
++            tools::Long nSideW = nColW;
++            if (mfSide > 0)
++                nSideW = std::clamp<tools::Long>(tools::Long(mfSide * nInner + 0.5), P(220), nInner * 34 / 100);
++            const tools::Long nMainW = nInner - nSideW - nGap;
++            tools::Long nLeftW = (nMainW - nGap) / 2;
++            if (mfSplit > 0)
++                nLeftW = std::clamp<tools::Long>(tools::Long(mfSplit * (nMainW - nGap) + 0.5), P(260),
++                                                 nMainW - nGap - P(260));
++            const tools::Long nRightW = nMainW - nGap - nLeftW;
++            const tools::Long nNeedCreate = CreateNeed(nRightW - P(32)) + P(32);
++            tools::Long nTopH = nRowH;
++            if (mfTop > 0)
++            {
++                const tools::Long nHi = nGridH - nGap - P(200);
++                const tools::Long nLo = std::min(std::max<tools::Long>(P(150), nNeedCreate), nHi);
++                nTopH = std::clamp<tools::Long>(tools::Long(mfTop * nGridH + 0.5), nLo, nHi);
++            }
++            else
+             {
+-                t.aSeason.AdjustBottom(nMore);
+-                t.aCreate.AdjustBottom(nMore);
+-                t.aContinue.AdjustTop(nMore);
+-                t.aFeed.AdjustTop(nMore);
++                // 0083: a laptop (1000-1500 px inside) gives "Create" two columns: with Jaz Kids its 7 buttons are 4
++                // rows, and the last row (Jaz Kids) did not fit. Now the top row (the picture and "Create") grows
++                // by what is missing, and the two tiles under it get lower by the same - the recent documents
++                // have room to spare; never more than a third of their height
++                const tools::Long nMore = std::min<tools::Long>(nNeedCreate - nRowH, (2 * nRowH + nGap) / 3);
++                if (nMore > 0)
++                    nTopH += nMore;
+             }
++            const tools::Long nLowY = nY0 + nTopH + nGap, nLowH = nGridH - nTopH - nGap;
++            t.aSeason = tools::Rectangle(Point(nX0, nY0), Size(nLeftW, nTopH));
++            t.aCreate = tools::Rectangle(Point(nX0 + nLeftW + nGap, nY0), Size(nRightW, nTopH));
++            t.aContinue = tools::Rectangle(Point(nX0, nLowY), Size(nLeftW, nLowH));
++            t.aFeed = tools::Rectangle(Point(nX0 + nLeftW + nGap, nLowY), Size(nRightW, nLowH));
++            aColumn = tools::Rectangle(Point(nX0 + nMainW + nGap, nY0), Size(nSideW, nGridH));
++            t.aGutSide = tools::Rectangle(Point(nX0 + nMainW, nY0), Size(nGap, nGridH));
++            t.aGutSplit = tools::Rectangle(Point(nX0 + nLeftW, nY0), Size(nGap, nGridH));
++            t.aGutTop = tools::Rectangle(Point(nX0, nY0 + nTopH), Size(nMainW, nGap));
++            t.bWide = true;
++            t.nX0 = nX0;
++            t.nY0 = nY0;
++            t.nInner = nInner;
++            t.nMainW = nMainW;
++            t.nGridH = nGridH;
++            t.nGap = nGap;
+         }
+         else
+         {
++            t.aSeason = cell(0, 0, 2, 1);
++            t.aCreate = cell(2, 0, 1, 2);
+             t.aContinue = cell(0, 1, 2, 2);
+             t.aFeed = cell(0, 3, 2, 2);
++            aColumn = cell(2, 2, 1, 3);
+         }
+         // 0067: the right column - the top tile (announcements or "What's new"), the middle one (company
+         // links or templates) and the bottom one (knowledge base, Jaz Server...); a folded "What's new" is
+         // only its head, the middle tile gets the rest. The column itself keeps its size: the page does
+         // not jump when "What's new" is folded or unfolded
+-        const tools::Rectangle aCol(bWide ? cell(4, 0, 1, 3) : cell(2, 2, 1, 3));
++        const tools::Rectangle aCol(aColumn);
+         const bool bTopNew = mrModel.aNews.empty();
+         t.eKb = KbKind();
+         t.bNewFolded = !mbNewsOpen && (bTopNew || t.eKb == KbTile::WhatsNew);
+@@ -2486,6 +2602,71 @@
+         return t;
+     }
+ 
++    // ------------------------------------------------------------------ 0089: resizable panels
++    Tiles BodyLayout() const
++    {
++        const Size aSize(GetOutputSizePixel());
++        return Layout(aSize.Width(), aSize.Height());
++    }
++
++    /// the gap under the point: 1 - before the right column, 2 - between the left and right halves, 3 - under the
++    /// top row; 0 - none (not the home page, a narrow window)
++    int GutterAt(const Point& rPos) const
++    {
++        if (mePart != Part::Body || mnPage != 0 || !GetDrawingArea())
++            return 0;
++        const Tiles t(BodyLayout());
++        if (!t.bWide)
++            return 0;
++        auto in = [&](const tools::Rectangle& r) {
++            tools::Rectangle a(r);
++            a.expand(P(2));
++            return a.Contains(rPos);
++        };
++        return in(t.aGutSide) ? 1 : in(t.aGutSplit) ? 2 : in(t.aGutTop) ? 3 : 0;
++    }
++
++    void DragTo(const Point& rPos)
++    {
++        const Tiles t(BodyLayout());
++        if (!t.bWide || !t.nInner || !t.nGridH)
++            return;
++        if (mnDrag == 1)
++            mfSide = std::clamp(double(t.nX0 + t.nInner - rPos.X() - t.nGap / 2) / t.nInner, 0.12, 0.36);
++        else if (mnDrag == 2)
++            mfSplit = std::clamp(double(rPos.X() - t.nX0 - t.nGap / 2) / std::max<tools::Long>(1, t.nMainW - t.nGap), 0.22,
++                                 0.78);
++        else if (mnDrag == 3)
++            mfTop = std::clamp(double(rPos.Y() - t.nY0 - t.nGap / 2) / t.nGridH, 0.12, 0.78);
++        Invalidate();
++    }
++
++    OUString LayoutText() const
++    {
++        OUStringBuffer aText;
++        auto add = [&aText](std::u16string_view aKey, double f) {
++            if (f <= 0)
++                return;
++            if (!aText.isEmpty())
++                aText.append(';');
++            aText.append(OUString::Concat(aKey) + "=" + OUString::number(std::round(f * 10000) / 10000));
++        };
++        add(u"side", mfSide);
++        add(u"split", mfSplit);
++        add(u"top", mfTop);
++        return aText.makeStringAndClear();
++    }
++
++    /// BackingWindow keeps it (action "layout:<shares>")
++    void SaveLayout()
++    {
++        const OUString aText(LayoutText());
++        if (aText == maSavedLayout)
++            return;
++        maSavedLayout = aText;
++        maActionHdl.Call(OUString(u"layout:" + aText));
++    }
++
+     // ------------------------------------------------------------------ 0085: Jaz features
+     // Asylbek, 05.12.2026: "a FAQ in the Centre: the useful features of Jaz and Learning, on the left, where it is
+     // seen. We have many things MS Office does not: EDS signatures (one and two parties), scan and recognize into
+@@ -2675,6 +2856,16 @@
+         for (const tools::Rectangle* p : { &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
+             if (!p->IsEmpty())
+                 Card(rDev, *p, fR, mp.aCard);
++        // 0089: the gap under the mouse (or being dragged) shows a small handle (gaps never hold a card)
++        if (const int nGutter = mnDrag ? mnDrag : mnGutter; nGutter && t.bWide)
++        {
++            const tools::Rectangle& g = nGutter == 1 ? t.aGutSide : nGutter == 2 ? t.aGutSplit : t.aGutTop;
++            const Point c(g.Center());
++            const tools::Long nLong = P(40) / 2, nThin = std::max<tools::Long>(2, P(4)) / 2;
++            const tools::Rectangle aGrip(nGutter == 3 ? tools::Rectangle(Point(c.X() - nLong, c.Y() - nThin), Point(c.X() + nLong, c.Y() + nThin))
++                                                      : tools::Rectangle(Point(c.X() - nThin, c.Y() - nLong), Point(c.X() + nThin, c.Y() + nLong)));
++            jazFill(rDev, jazRoundRect(jazRange(aGrip), nThin), mp.bPlain ? mp.aText : mp.aLink, mnDrag ? 0.0 : 0.35);
++        }
+         auto inner = [this](const tools::Rectangle& r, double fPadX = 16, double fPadY = 16) {
+             return tools::Rectangle(Point(r.Left() + P(fPadX), r.Top() + P(fPadY)),
+                                     Point(r.Right() - P(fPadX), r.Bottom() - P(fPadY)));
+@@ -3789,6 +3980,12 @@
+     OUString maRefocus;      // 0067: the action the keyboard focus goes back to after the tiles moved
+     tools::Long mnNeed = 0;
+     tools::Rectangle maActionRect;
++    // 0089: the shares of the resizable panels (-1 - as the five columns), the gap being dragged and the one under the
++    // mouse (1 - right column, 2 - left / right half, 3 - top row), the shares last saved
++    double mfSide = -1, mfSplit = -1, mfTop = -1;
++    int mnDrag = 0;
++    int mnGutter = 0;
++    OUString maSavedLayout;
+ 
+ public:
+     bool mbPdf = true;
+@@ -3957,6 +4154,14 @@
+     mxJazTopLeft.reset(new JazBento(JazBento::Part::TopLeft, *mpJazModel));
+     mxJazTopRight.reset(new JazBento(JazBento::Part::TopRight, *mpJazModel));
+     mxJazBento.reset(new JazBento(JazBento::Part::Body, *mpJazModel));
++    // 0089: the sizes of the panels of the home page, as the person left them
++    try
++    {
++        mxJazBento->LoadLayout(officecfg::VCL::VCLSettings::Jaz::CentreLayout::get());
++    }
++    catch (const Exception&)
++    {
++    }
+     mxJazTopLeftWeld.reset(new weld::CustomWeld(*m_xBuilder, u"daJazTopLeft"_ustr, *mxJazTopLeft));
+     mxJazTopRightWeld.reset(new weld::CustomWeld(*m_xBuilder, u"daJazTopRight"_ustr, *mxJazTopRight));
+     mxJazBentoWeld.reset(new weld::CustomWeld(*m_xBuilder, u"daJazBento"_ustr, *mxJazBento));
+@@ -5852,6 +6057,20 @@
+         jazSetLanguage(rAction.copy(5));
+     else if (rAction.startsWith("season:"))
+         setJazCentreSeason(rAction.copy(7));
++    else if (rAction.startsWith("layout:"))
++    {
++        // 0089: the sizes of the panels of the home page, dragged by the person (empty - as the five columns)
++        try
++        {
++            std::shared_ptr<comphelper::ConfigurationChanges> xChanges(comphelper::ConfigurationChanges::create());
++            officecfg::VCL::VCLSettings::Jaz::CentreLayout::set(rAction.copy(7), xChanges);
++            xChanges->commit();
++        }
++        catch (const Exception&)
++        {
++            TOOLS_WARN_EXCEPTION("sfx.dialog", "Jaz Office Centre: the sizes of the panels could not be saved");
++        }
++    }
+     else if (rAction == "tax:pin")
+     {
+         // 0075: the tax deadlines always shown on the picture, or only when asked
+--- a/officecfg/registry/schema/org/openoffice/VCL.xcs
++++ b/officecfg/registry/schema/org/openoffice/VCL.xcs
+@@ -191,6 +191,14 @@
+                     </info>
+                     <value>false</value>
+                 </prop>
++                <prop oor:name="CentreLayout" oor:type="xs:string" oor:nillable="false">
++                    <!-- Jaz Office 0089: sfx2/source/dialog/backingwindow.cxx -->
++                    <info>
++                        <desc>Jaz Office Centre, the sizes of the panels of the home page in a wide window, as the person dragged the gaps between them: side - the width of the right column, split - the share of the left half (the picture and "Continue"), top - the height of the top row (the picture and "Create"), each a share of the page, separated by semicolons (side=0.22;split=0.5;top=0.4). Empty or missing - the usual five columns. A double click on a gap puts that size back.</desc>
++                        <label>Centre: sizes of the panels</label>
++                    </info>
++                    <value/>
++                </prop>
+                 <prop oor:name="CentreQujatSeen" oor:type="xs:string" oor:nillable="false">
+                     <!-- Jaz Office 0075: sfx2/source/dialog/backingwindow.cxx -->
+                     <info>

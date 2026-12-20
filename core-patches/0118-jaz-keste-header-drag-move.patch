@@ -1,0 +1,552 @@
+Jaz Office 0118: Jaz Keste - move whole columns/rows by dragging their header
+
+User request (18.12.2026): "in Keste I could not move a column or a row: take the whole column/row by its header,
+hold the mouse and swap places". LibreOffice has no such thing (ScHeaderFunctionSet::BeginDrag is empty).
+
+Now: select one or more whole columns (or rows), press the mouse on one of the selected headers and drag.
+A line shows where the block will go; on release the block is moved there (like "cut + insert cut cells":
+nothing is overwritten, formulas follow the cells). Widths/heights and hidden state move with the block.
+The whole move is one Undo step ("Move"). Esc while dragging cancels. Dragging past the edge scrolls.
+A plain click on a selected header still selects just that column/row, as before. Over a selected header the
+pointer is a hand. Not offered on protected sheets, read-only files, while editing a cell, or with several sheets
+selected.
+
+Steps (one list action, undone as a whole on failure): InsertCells at the target, MoveBlockTo (cut) into the
+inserted room, DeleteCells of the emptied source, restore sizes with SetWidthOrHeight, select the moved block.
+
+Files: sc/source/ui/inc/hdrcont.hxx, sc/source/ui/view/hdrcont.cxx
+
+diff -ruN a/sc/source/ui/inc/hdrcont.hxx b/sc/source/ui/inc/hdrcont.hxx
+--- a/sc/source/ui/inc/hdrcont.hxx	2026-12-18 10:36:01.880230849 +0500
++++ b/sc/source/ui/inc/hdrcont.hxx	2026-12-18 10:43:17.038142463 +0500
+@@ -21,6 +21,7 @@
+ 
+ #include <vcl/window.hxx>
+ #include <vcl/timer.hxx>
++#include <vcl/event.hxx>
+ #include <types.hxx>
+ 
+ #define HDR_SIZE_OPTIMUM    0xFFFF
+@@ -67,6 +68,17 @@
+ 
+     bool            bInRefMode;
+ 
++    // Jaz: move whole columns/rows by dragging a selected header
++    bool            bMoving = false;
++    bool            bMoveDragged = false;
++    bool            bMoveLineShown = false;
++    SCCOLROW        nMoveStart = 0;
++    SCCOLROW        nMoveEnd = 0;
++    SCCOLROW        nMoveTarget = -1;       // insert before this entry
++    tools::Long     nMoveDownPos = 0;
++    tools::Long     nMoveLinePos = 0;
++    MouseEvent      aMoveDownEvt;
++
+     tools::Long mnDefaultFontHeight = 0L;
+ 
+     tools::Long            GetScrPos( SCCOLROW nEntryNo ) const;
+@@ -77,6 +89,16 @@
+ 
+     void            DoPaint( SCCOLROW nStart, SCCOLROW nEnd );
+ 
++    void            BeginSelection( const MouseEvent& rMEvt, bool bTrack );
++    bool            CanStartMove( SCCOLROW nHitNo, SCCOLROW& rStart, SCCOLROW& rEnd ) const;
++    SCCOLROW        GetMoveTarget( const Point& rPos ) const;
++    void            ShowMoveLine();
++    void            HideMoveLine();
++    void            MoveTrack( const MouseEvent& rMEvt );
++    void            FinishMove( const MouseEvent& rMEvt );
++    void            CancelMove();
++    bool            ExecuteMove( SCCOLROW nTarget );
++
+     DECL_LINK(ShowDragHelpHdl, Timer*, void);
+ 
+ protected:
+diff -ruN a/sc/source/ui/view/hdrcont.cxx b/sc/source/ui/view/hdrcont.cxx
+--- a/sc/source/ui/view/hdrcont.cxx	2026-12-18 10:36:01.880079374 +0500
++++ b/sc/source/ui/view/hdrcont.cxx	2026-12-18 10:44:44.780396110 +0500
+@@ -17,7 +17,12 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+ 
++#include <algorithm>
++#include <cstdlib>
++#include <vector>
++
+ #include <sfx2/dispatch.hxx>
++#include <svl/undo.hxx>
+ #include <vcl/commandevent.hxx>
+ #include <vcl/help.hxx>
+ #include <vcl/ptrstyle.hxx>
+@@ -27,6 +32,11 @@
+ 
+ #include <tabvwsh.hxx>
+ #include <hdrcont.hxx>
++#include <docsh.hxx>
++#include <docfunc.hxx>
++#include <globstr.hrc>
++#include <scresid.hxx>
++#include <rangelst.hxx>
+ #include <dbdata.hxx>
+ #include <scmod.hxx>
+ #include <inputopt.hxx>
+@@ -41,6 +51,7 @@
+ #include <o3tl/enumrange.hxx>
+ 
+ #define SC_DRAG_MIN     2
++#define SC_MOVE_MIN     4       // Jaz: pixels before a header move starts
+ 
+ //  passes in paint
+ //  (selection left/right must be first because the continuous lines
+@@ -772,6 +783,25 @@
+         bInRefMode = true;
+         return;
+     }
++    // Jaz: press on a header inside a selected block of whole columns/rows
++    // -> dragging moves the block (plain click still selects as before)
++    if ( !bIsBorder && rMEvt.GetClicks() == 1 && !rMEvt.IsShift() && !rMEvt.IsMod1() && !rMEvt.IsMod2() )
++    {
++        SCCOLROW nStart = 0, nEnd = 0;
++        if ( CanStartMove( nHitNo, nStart, nEnd ) )
++        {
++            bMoving = true;
++            bMoveDragged = false;
++            bMoveLineShown = false;
++            nMoveStart = nStart;
++            nMoveEnd = nEnd;
++            nMoveTarget = -1;
++            nMoveDownPos = bVertical ? rMEvt.GetPosPixel().Y() : rMEvt.GetPosPixel().X();
++            aMoveDownEvt = rMEvt;
++            StartTracking( StartTrackingFlags::ScrollRepeat );
++            return;
++        }
++    }
+     if ( bIsBorder && ResizeAllowed() )
+     {
+         nDragNo = nHitNo;
+@@ -801,36 +831,39 @@
+         }
+     }
+     else
++        BeginSelection( rMEvt, true );
++}
++
++void ScHeaderControl::BeginSelection( const MouseEvent& rMEvt, bool bTrack )
++{
++    pSelEngine->SetWindow( this );
++    tools::Rectangle aVis( Point(), GetOutputSizePixel() );
++    if (bVertical)
+     {
+-        pSelEngine->SetWindow( this );
+-        tools::Rectangle aVis( Point(), GetOutputSizePixel() );
+-        if (bVertical)
+-        {
+-            aVis.SetLeft( LONG_MIN );
+-            aVis.SetRight( LONG_MAX );
+-        }
+-        else
+-        {
+-            aVis.SetTop( LONG_MIN );
+-            aVis.SetBottom( LONG_MAX );
+-        }
+-        pSelEngine->SetVisibleArea( aVis );
++        aVis.SetLeft( LONG_MIN );
++        aVis.SetRight( LONG_MAX );
++    }
++    else
++    {
++        aVis.SetTop( LONG_MIN );
++        aVis.SetBottom( LONG_MAX );
++    }
++    pSelEngine->SetVisibleArea( aVis );
+ 
+-        SetMarking( true );     //  must precede SelMouseButtonDown
+-        pSelEngine->SelMouseButtonDown( rMEvt );
++    SetMarking( true );     //  must precede SelMouseButtonDown
++    pSelEngine->SelMouseButtonDown( rMEvt );
+ 
+-        //  In column/row headers a simple click already is a selection.
+-        //  -> Call SelMouseMove to ensure CreateAnchor is called (and DestroyAnchor
+-        //  if the next click is somewhere else with Control key).
+-        pSelEngine->SelMouseMove( rMEvt );
++    //  In column/row headers a simple click already is a selection.
++    //  -> Call SelMouseMove to ensure CreateAnchor is called (and DestroyAnchor
++    //  if the next click is somewhere else with Control key).
++    pSelEngine->SelMouseMove( rMEvt );
+ 
+-        if (IsMouseCaptured())
+-        {
+-            // tracking instead of CaptureMouse, so it can be cancelled cleanly
+-            //! someday SelectionEngine itself should call StartTracking!?!
+-            ReleaseMouse();
+-            StartTracking();
+-        }
++    if (bTrack && IsMouseCaptured())
++    {
++        // tracking instead of CaptureMouse, so it can be cancelled cleanly
++        //! someday SelectionEngine itself should call StartTracking!?!
++        ReleaseMouse();
++        StartTracking();
+     }
+ }
+ 
+@@ -938,7 +971,17 @@
+         if ( bIsBorder && rMEvt.GetButtons()==0 && ResizeAllowed() )
+             SetPointer( bVertical ? PointerStyle::VSizeBar : PointerStyle::HSizeBar );
+         else
+-            SetPointer( PointerStyle::Arrow );
++        {
++            // Jaz: a hand over a selected whole column/row says "can be dragged"
++            SCCOLROW nStart = 0, nEnd = 0;
++            bool bHand = false;
++            if ( !bIsBorder && rMEvt.GetButtons()==0 )
++            {
++                bool bDummy;
++                bHand = CanStartMove( GetMousePos( rMEvt.GetPosPixel(), bDummy ), nStart, nEnd );
++            }
++            SetPointer( bHand ? PointerStyle::Hand : PointerStyle::Arrow );
++        }
+ 
+         if (!bIgnoreMove)
+             pSelEngine->SelMouseMove( rMEvt );
+@@ -947,6 +990,17 @@
+ 
+ void ScHeaderControl::Tracking( const TrackingEvent& rTEvt )
+ {
++    if ( bMoving )
++    {
++        if ( rTEvt.IsTrackingCanceled() )
++            CancelMove();
++        else if ( rTEvt.IsTrackingEnded() )
++            FinishMove( rTEvt.GetMouseEvent() );
++        else
++            MoveTrack( rTEvt.GetMouseEvent() );
++        return;
++    }
++
+     // Distribute the tracking events to the various MouseEvents, because
+     // SelectionEngine does not know anything about Tracking
+ 
+@@ -1016,6 +1070,9 @@
+ 
+ void ScHeaderControl::StopMarking()
+ {
++    if ( bMoving )
++        CancelMove();
++
+     if ( bDragging )
+     {
+         DrawInvert( nDragPos );
+@@ -1149,4 +1206,312 @@
+     rEnd = nMarkEnd;
+ }
+ 
++// Jaz: moving whole columns/rows by dragging their header
++
++bool ScHeaderControl::CanStartMove( SCCOLROW nHitNo, SCCOLROW& rStart, SCCOLROW& rEnd ) const
++{
++    if ( !pTabView || IsDisabled() || ScModule::get()->IsFormulaMode() )
++        return false;
++    ScViewData& rViewData = pTabView->GetViewData();
++    if ( rViewData.HasEditView( rViewData.GetActivePart() ) )
++        return false;
++    ScDocShell* pDocSh = rViewData.GetDocShell();
++    if ( !pDocSh || pDocSh->IsReadOnly() )
++        return false;
++    ScDocument& rDoc = rViewData.GetDocument();
++    SCTAB nTab = rViewData.CurrentTabForData();
++    if ( rDoc.IsTabProtected( nTab ) )
++        return false;
++    const ScMarkData& rMark = rViewData.GetMarkData();
++    if ( rMark.GetSelectCount() != 1 || !rMark.GetTableSelect( nTab ) )
++        return false;
++    ScRangeList aRanges;
++    rMark.FillRangeListWithMarks( &aRanges, false, nTab );
++    if ( aRanges.size() != 1 )
++        return false;
++    const ScRange& rRange = aRanges[0];
++    if ( bVertical )
++    {
++        if ( rRange.aStart.Col() != 0 || rRange.aEnd.Col() != rDoc.MaxCol() )
++            return false;
++        rStart = rRange.aStart.Row();
++        rEnd = rRange.aEnd.Row();
++    }
++    else
++    {
++        if ( rRange.aStart.Row() != 0 || rRange.aEnd.Row() != rDoc.MaxRow() )
++            return false;
++        rStart = rRange.aStart.Col();
++        rEnd = rRange.aEnd.Col();
++    }
++    if ( rStart == 0 && rEnd >= nSize - 1 )
++        return false;                           // whole sheet: nothing to move
++    return nHitNo >= rStart && nHitNo <= rEnd;
++}
++
++SCCOLROW ScHeaderControl::GetMoveTarget( const Point& rPos ) const
++{
++    tools::Long nWin = bVertical ? GetOutputSizePixel().Height() : GetOutputSizePixel().Width();
++    tools::Long nMouse = bVertical ? rPos.Y() : rPos.X();
++    if ( IsLayoutRTL() )
++        nMouse = nWin - 1 - nMouse;
++
++    SCCOLROW nTarget = GetPos();
++    if ( nMouse > 0 )
++    {
++        tools::Long nScr = 0;
++        SCCOLROW i = GetPos();
++        for ( ; i < nSize; ++i )
++        {
++            sal_uInt16 nAdd = GetEntrySize( i );
++            if ( !nAdd )
++            {
++                SCCOLROW nHidden = GetHiddenCount( i );
++                if ( nHidden > 0 )
++                    i += nHidden - 1;
++                continue;
++            }
++            if ( nMouse < nScr + nAdd / 2 )
++                break;
++            nScr += nAdd;
++            if ( nScr > nWin )
++            {
++                ++i;
++                break;
++            }
++        }
++        nTarget = std::min( i, nSize );
++    }
++
++    // there must be room to insert the moved block before the target
++    SCCOLROW nCount = nMoveEnd - nMoveStart + 1;
++    if ( nTarget > nSize - nCount )
++        nTarget = nSize - nCount;
++    return std::max<SCCOLROW>( nTarget, 0 );
++}
++
++void ScHeaderControl::ShowMoveLine()
++{
++    if ( bMoveLineShown || nMoveTarget < 0 )
++        return;
++    tools::Long nPos = GetScrPos( nMoveTarget );
++    if ( !IsLayoutRTL() && nPos > 0 )
++        --nPos;
++    nMoveLinePos = nPos;
++    DrawInvert( nMoveLinePos );
++    bMoveLineShown = true;
++}
++
++void ScHeaderControl::HideMoveLine()
++{
++    if ( !bMoveLineShown )
++        return;
++    DrawInvert( nMoveLinePos );
++    bMoveLineShown = false;
++}
++
++void ScHeaderControl::MoveTrack( const MouseEvent& rMEvt )
++{
++    Point aPos = rMEvt.GetPosPixel();
++    tools::Long nMouse = bVertical ? aPos.Y() : aPos.X();
++    if ( !bMoveDragged )
++    {
++        if ( std::abs( nMouse - nMoveDownPos ) < SC_MOVE_MIN )
++            return;
++        bMoveDragged = true;
++        SetPointer( PointerStyle::Move );
++    }
++
++    // scroll when the mouse is held beyond the header's edge
++    tools::Long nWin = bVertical ? GetOutputSizePixel().Height() : GetOutputSizePixel().Width();
++    if ( pTabView && ( nMouse < 0 || nMouse >= nWin ) )
++    {
++        bool bBack = nMouse < 0;
++        if ( !bVertical && IsLayoutRTL() )
++            bBack = !bBack;
++        HideMoveLine();
++        if ( bVertical )
++            pTabView->ScrollLines( 0, bBack ? -1 : 1 );
++        else
++            pTabView->ScrollLines( bBack ? -1 : 1, 0 );
++    }
++
++    SCCOLROW nTarget = GetMoveTarget( aPos );
++    if ( nTarget != nMoveTarget || !bMoveLineShown )
++    {
++        HideMoveLine();
++        nMoveTarget = nTarget;
++        ShowMoveLine();
++    }
++}
++
++void ScHeaderControl::CancelMove()
++{
++    HideMoveLine();
++    bMoving = false;
++    bMoveDragged = false;
++    nMoveTarget = -1;
++    SetPointer( PointerStyle::Arrow );
++}
++
++void ScHeaderControl::FinishMove( const MouseEvent& rMEvt )
++{
++    bool bDragged = bMoveDragged;
++    SCCOLROW nTarget = nMoveTarget;
++    CancelMove();
++
++    if ( !bDragged )
++    {
++        // a plain click selects the clicked column/row, as it always did
++        BeginSelection( aMoveDownEvt, false );
++        SetMarking( false );
++        pSelEngine->SelMouseButtonUp( rMEvt );
++        if ( IsMouseCaptured() )
++            ReleaseMouse();
++        return;
++    }
++
++    if ( nTarget >= 0 )
++        ExecuteMove( nTarget );
++}
++
++bool ScHeaderControl::ExecuteMove( SCCOLROW nTarget )
++{
++    if ( !pTabView )
++        return false;
++    ScViewData& rViewData = pTabView->GetViewData();
++    ScTabViewShell* pViewSh = rViewData.GetViewShell();
++    ScDocShell* pDocSh = rViewData.GetDocShell();
++    if ( !pViewSh || !pDocSh )
++        return false;
++    ScDocument& rDoc = rViewData.GetDocument();
++    SCTAB nTab = rViewData.CurrentTabForData();
++
++    const SCCOLROW nStart = nMoveStart;
++    const SCCOLROW nEnd = nMoveEnd;
++    const SCCOLROW nCount = nEnd - nStart + 1;
++    if ( nTarget >= nStart && nTarget <= nEnd + 1 )
++        return false;                           // dropped onto itself
++    if ( nTarget < 0 || nTarget + nCount > nSize )
++        return false;
++
++    // sizes and hidden state travel with the moved columns/rows
++    std::vector<sal_uInt16> aSizes( nCount );
++    std::vector<bool> aHidden( nCount );
++    std::vector<bool> aManual( nCount, true );
++    for ( SCCOLROW i = 0; i < nCount; ++i )
++    {
++        if ( bVertical )
++        {
++            SCROW nRow = static_cast<SCROW>( nStart + i );
++            aSizes[i] = rDoc.GetRowHeight( nRow, nTab, false );
++            aHidden[i] = rDoc.RowHidden( nRow, nTab );
++            aManual[i] = rDoc.IsManualRowHeight( nRow, nTab );
++        }
++        else
++        {
++            SCCOL nCol = static_cast<SCCOL>( nStart + i );
++            aSizes[i] = rDoc.GetColWidth( nCol, nTab, false );
++            aHidden[i] = rDoc.ColHidden( nCol, nTab );
++        }
++    }
++
++    auto lcl_Range = [&]( SCCOLROW nFrom, SCCOLROW nTo )
++    {
++        if ( bVertical )
++            return ScRange( 0, static_cast<SCROW>( nFrom ), nTab,
++                            rDoc.MaxCol(), static_cast<SCROW>( nTo ), nTab );
++        return ScRange( static_cast<SCCOL>( nFrom ), 0, nTab,
++                        static_cast<SCCOL>( nTo ), rDoc.MaxRow(), nTab );
++    };
++
++    SCCOL nCurX = rViewData.GetCurX();
++    SCROW nCurY = rViewData.GetCurY();
++
++    ScDocFunc& rFunc = pDocSh->GetDocFunc();
++    SfxUndoManager* pUndoMgr = pDocSh->GetUndoManager();
++    OUString aUndo = ScResId( STR_UNDO_MOVE );
++    pUndoMgr->EnterListAction( aUndo, aUndo, 0, pViewSh->GetViewShellId() );
++
++    bool bAny = false;
++    // 1. make room before the target
++    bool bDone = rFunc.InsertCells( lcl_Range( nTarget, nTarget + nCount - 1 ), nullptr,
++                                    bVertical ? INS_INSROWS_BEFORE : INS_INSCOLS_BEFORE,
++                                    true /*bRecord*/, false /*bApi*/ );
++    SCCOLROW nSrc = nStart;
++    if ( bDone )
++    {
++        bAny = true;
++        if ( nTarget <= nStart )
++            nSrc += nCount;                     // the block was pushed along
++        // 2. cut the block into the room (references follow the cells)
++        bDone = pViewSh->MoveBlockTo( lcl_Range( nSrc, nSrc + nCount - 1 ),
++                                      lcl_Range( nTarget, nTarget ).aStart, true /*bCut*/ );
++    }
++    // 3. remove the emptied columns/rows
++    if ( bDone )
++        bDone = rFunc.DeleteCells( lcl_Range( nSrc, nSrc + nCount - 1 ), nullptr,
++                                   bVertical ? DelCellCmd::Rows : DelCellCmd::Cols, false /*bApi*/ );
++
++    SCCOLROW nDest = ( nTarget > nEnd ) ? nTarget - nCount : nTarget;
++    if ( bDone )
++    {
++        // 4. widths/heights and hidden state
++        SCCOLROW i = 0;
++        while ( i < nCount )
++        {
++            SCCOLROW j = i;
++            while ( j + 1 < nCount && aSizes[j + 1] == aSizes[i] && aManual[j + 1] == aManual[i] )
++                ++j;
++            std::vector<sc::ColRowSpan> aSpan{ sc::ColRowSpan( nDest + i, nDest + j ) };
++            if ( aManual[i] )
++                rFunc.SetWidthOrHeight( !bVertical, aSpan, nTab, SC_SIZE_DIRECT, aSizes[i], true, true );
++            else
++                rFunc.SetWidthOrHeight( !bVertical, aSpan, nTab, SC_SIZE_OPTIMAL, 0, true, true );
++            i = j + 1;
++        }
++        i = 0;
++        while ( i < nCount )
++        {
++            if ( !aHidden[i] )
++            {
++                ++i;
++                continue;
++            }
++            SCCOLROW j = i;
++            while ( j + 1 < nCount && aHidden[j + 1] )
++                ++j;
++            std::vector<sc::ColRowSpan> aSpan{ sc::ColRowSpan( nDest + i, nDest + j ) };
++            rFunc.SetWidthOrHeight( !bVertical, aSpan, nTab, SC_SIZE_DIRECT, 0, true, true );
++            i = j + 1;
++        }
++        pDocSh->UpdateOle( rViewData );
++        pViewSh->CellContentChanged();
++    }
++
++    pUndoMgr->LeaveListAction();
++
++    if ( !bDone )
++    {
++        if ( bAny )
++            pUndoMgr->Undo();                   // leave the sheet as it was
++        return false;
++    }
++
++    // 5. keep the moved block selected, cursor moves with it
++    ScRange aDest = lcl_Range( nDest, nDest + nCount - 1 );
++    pViewSh->MarkRange( aDest, false );
++    if ( bVertical )
++    {
++        SCROW nRow = static_cast<SCROW>( ( nCurY >= nStart && nCurY <= nEnd ) ? nDest + ( nCurY - nStart ) : nDest );
++        pViewSh->SetCursor( nCurX, nRow );
++    }
++    else
++    {
++        SCCOL nCol = static_cast<SCCOL>( ( nCurX >= nStart && nCurX <= nEnd ) ? nDest + ( nCurX - nStart ) : nDest );
++        pViewSh->SetCursor( nCol, nCurY );
++    }
++    return true;
++}
++
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab: */

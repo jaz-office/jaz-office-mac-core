@@ -1,0 +1,72 @@
+Jaz Office 0074: Theme list - the built-in LibreOffice theme is called "Jaz" and is not listed twice
+
+The Theme dialog (Matin, Keste: Layout -> Theme...) and every list built on ThemeColorsPaneBase showed the colour set
+of the current document first and then every built-in colour set. A new document uses the built-in "LibreOffice" set, so
+"LibreOffice" appeared twice, under the old name ("Testing" No. 21). Now a built-in set that is the same as the
+document's set (same name and the same 12 colours) is skipped, and the set named "LibreOffice" is shown as "Jaz"
+next to Jaz Aspan, Jaz Dala... The internal name stays "LibreOffice": ColorSets::getDefault() looks the default theme
+up by it, and documents saved earlier keep working. A document whose theme was changed by the user still shows its
+own set first and the built-in one in the list.
+
+Files: svx/source/dialog/ThemeColorsPaneBase.cxx
+
+diff -ruN a/svx/source/dialog/ThemeColorsPaneBase.cxx b/svx/source/dialog/ThemeColorsPaneBase.cxx
+--- a/svx/source/dialog/ThemeColorsPaneBase.cxx	2026-12-02 15:18:17.889310768 +0500
++++ b/svx/source/dialog/ThemeColorsPaneBase.cxx	2026-12-02 15:18:17.903317159 +0500
+@@ -17,6 +17,32 @@
+ 
+ namespace svx
+ {
++namespace
++{
++// Jaz: встроенная тема LibreOffice (тема новых документов) в списке называется «Jaz». Внутреннее имя
++// «LibreOffice» не меняем: по нему тему ищут ColorSets::getDefault() и открытые раньше документы.
++OUString jazColorSetDisplayName(OUString const& rName)
++{
++    if (rName == u"LibreOffice")
++        return u"Jaz"_ustr;
++    return rName;
++}
++
++// Jaz: та же тема — то же имя и те же 12 цветов
++bool jazSameColorSet(model::ColorSet const& rA, model::ColorSet const& rB)
++{
++    if (rA.getName() != rB.getName())
++        return false;
++    for (sal_Int32 i = 0; i <= static_cast<sal_Int32>(model::ThemeColorType::LAST); ++i)
++    {
++        auto const eType = static_cast<model::ThemeColorType>(i);
++        if (rA.getColor(eType) != rB.getColor(eType))
++            return false;
++    }
++    return true;
++}
++}
++
+ ThemeColorsPaneBase::ThemeColorsPaneBase(std::unique_ptr<weld::IconView> xIconView)
+     : mxIconViewThemeColors(std::move(xIconView))
+ {
+@@ -41,7 +67,13 @@
+         maColorSets.push_back(*pTheme->getColorSet());
+ 
+     auto const& rColorSetVector = ColorSets::get().getColorSetVector();
+-    maColorSets.insert(maColorSets.end(), rColorSetVector.begin(), rColorSetVector.end());
++    for (auto const& rColorSet : rColorSetVector)
++    {
++        // Jaz: тема документа уже первая в списке — та же встроенная тема второй раз не показывается
++        if (pTheme && pTheme->getColorSet() && jazSameColorSet(*pTheme->getColorSet(), rColorSet))
++            continue;
++        maColorSets.push_back(rColorSet);
++    }
+ 
+     if (mxIconViewThemeColors)
+     {
+@@ -52,7 +84,7 @@
+             Bitmap aBitmap(pVirDev->GetBitmap(Point(0, 0), pVirDev->GetOutputSizePixel()));
+ 
+             OUString sId = OUString::number(i);
+-            OUString sName = rColorSet.getName();
++            OUString sName = jazColorSetDisplayName(rColorSet.getName());
+             mxIconViewThemeColors->insert(-1, &sName, &sId, &aBitmap, nullptr);
+         }
+ 

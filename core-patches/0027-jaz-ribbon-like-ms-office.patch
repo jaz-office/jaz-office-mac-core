@@ -1,0 +1,795 @@
+Jaz Office 0027: more ribbon buttons like in Microsoft Office (tabbed toolbar, Matin and Keste)
+
+From the journal sheet "Сравнение с MS Office", priority 1 - commands that exist but users could
+not find because they were only in menus:
+
+Jaz Keste (Calc):
+- Home > Cells: big "AutoSum" (Sum), "Fill Down", "Fill Right" and "Clear Cells..." (like Excel's
+  Home > Editing group).
+- Functions: new first group "Functions" - big "Function..." (Insert Function wizard) and
+  "AutoSum", "Recalculate", "AutoCalculate" (Excel's Formulas > Function Library / Calculation).
+- Data > Filter: "Reset Filter" (Excel's "Clear").
+- View: new first group "View" - "Normal View" and "Page Break" (Excel's Workbook Views).
+
+Jaz Matin (Writer):
+- Home > Font: "UPPERCASE" and "lowercase" next to Grow / Shrink font (Word's Change Case).
+- Insert > Page: "Page Number..." (the page number wizard, also on Layout) - as in Word.
+- Review > Track Changes: "Compare Document..." and "Merge Document..." (Word's Review > Compare).
+- Table > Functions: "Repeat Heading Rows" and "Convert Table to Text" (Word's Table Layout > Data).
+
+All buttons take their labels and icons from the existing commands, so they are already
+translated; the two new group labels reuse the existing translated tab names ("Functions",
+"View"). Reset Filter gets the "remove filter" icon (links.txt, Sukapura and Colibre).
+UI sanitizer (gla11y): the new buttons take their labels from the commands - suppression
+entries in swriter.suppr and scalc.suppr; the two new groups are labelled-by their labels.
+
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -3563,6 +3563,30 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeChangeCaseToUpper">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:ChangeCaseToUpper</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeChangeCaseToLower">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:ChangeCaseToLower</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">4</property>
+@@ -4130,6 +4154,30 @@
+                         <property name="row-spacing">3</property>
+                         <property name="column-spacing">3</property>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertPageNumberWizard">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnInsertPageNumberWizard">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:PageNumberWizard</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="GtkLabel" id="lbInsertPage">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+@@ -4147,7 +4195,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">2</property>
++                            <property name="width">3</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -4157,7 +4205,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -7195,6 +7243,54 @@
+                         <property name="row-spacing">3</property>
+                         <property name="column-spacing">3</property>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxReviewCompareDocuments">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnReviewCompareDocuments">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:CompareDocuments</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxReviewMergeDocuments">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnReviewMergeDocuments">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:MergeDocuments</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="GtkLabel" id="lbReviewTrackChanges">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+@@ -7212,6 +7308,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
++                            <property name="width">2</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -7224,7 +7321,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">1</property>
++                            <property name="left-attach">2</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -9242,6 +9339,54 @@
+                         <property name="row-spacing">3</property>
+                         <property name="column-spacing">3</property>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxTableHeadingRowsRepeat">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnTableHeadingRowsRepeat">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:HeadingRowsRepeat</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxTableConvertTableToText">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnTableConvertTableToText">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:ConvertTableToText</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="GtkLabel" id="lbTableFunctions">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+@@ -9259,7 +9404,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">2</property>
++                            <property name="width">3</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -9272,7 +9417,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -3867,6 +3867,94 @@
+                         <property name="row-spacing">3</property>
+                         <property name="column-spacing">3</property>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeAutoSum">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeAutoSum">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:AutoSum</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeFill">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">icons</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeFillDown">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:FillDown</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeFillRight">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:FillRight</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeClear">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeDelete">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:Delete</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="GtkLabel" id="lbHomeCells">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+@@ -3881,7 +3969,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">2</property>
++                            <property name="width">4</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -4012,7 +4100,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -6288,13 +6376,37 @@
+                         <property name="row-spacing">3</property>
+                         <property name="column-spacing">3</property>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxDataDataFilterRemoveFilter">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnDataDataFilterRemoveFilter">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:DataFilterRemoveFilter</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="GtkSeparator">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -6317,7 +6429,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">2</property>
++                            <property name="width">3</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -6898,6 +7010,164 @@
+                     <property name="vexpand">True</property>
+                     <child>
+                       <!-- n-columns=4 n-rows=3 -->
++                      <object class="GtkGrid" id="gdFunctionsLibrary">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">6</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbFunctionsLibrary">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label" translatable="yes" context="TabbedCalc|FunctionsTabLabel">~Functions</property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdFunctionsLibrary"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                            <property name="width">3</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFunctionsFunctionDialog">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnFunctionsFunctionDialog">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:FunctionDialog</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFunctionsAutoSum">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnFunctionsAutoSum">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:AutoSum</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFunctionsCalculate">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnFunctionsCalculate">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:Calculate</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFunctionsAutoCalc">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnFunctionsAutomaticCalculation">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:AutomaticCalculation</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbFunctionsLibrary"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">0</property>
++                      </packing>
++                    </child>
++                    <child>
++                      <!-- n-columns=4 n-rows=3 -->
+                       <object class="GtkGrid" id="gdFunctionsGoalSeeker">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -7047,7 +7317,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">0</property>
++                        <property name="position">1</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -7220,7 +7490,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">1</property>
++                        <property name="position">2</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -7435,7 +7705,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">2</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                   </object>
+@@ -8196,6 +8466,108 @@
+                     <property name="vexpand">True</property>
+                     <child>
+                       <!-- n-columns=2 n-rows=3 -->
++                      <object class="GtkGrid" id="gdViewMode">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">6</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbViewMode">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label" translatable="yes" context="TabbedCalc|ViewTabLabel">~View</property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdViewMode"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                            <property name="width">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxViewNormalViewMode">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnViewNormalViewMode">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:NormalViewMode</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxViewPagebreakMode">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnViewPagebreakMode">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:PagebreakMode</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbViewMode"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">0</property>
++                      </packing>
++                    </child>
++                    <child>
++                      <!-- n-columns=2 n-rows=3 -->
+                       <object class="GtkGrid" id="gdViewFreeze">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -8281,7 +8653,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">0</property>
++                        <property name="position">1</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -8433,7 +8805,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">1</property>
++                        <property name="position">2</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -8752,7 +9124,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">2</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                   </object>
+--- a/icon-themes/colibre/links.txt
++++ b/icon-themes/colibre/links.txt
+@@ -2746,3 +2746,8 @@
+ cmd/32/themedialog.png cmd/32/choosedesign.png
+ cmd/lc_themedialog.png cmd/lc_choosedesign.png
+ cmd/sc_themedialog.png cmd/sc_choosedesign.png
++
++# Jaz Office: ribbon buttons like in Microsoft Office (0027)
++cmd/32/datafilterremovefilter.png cmd/32/removefiltersort.png
++cmd/lc_datafilterremovefilter.png cmd/lc_removefiltersort.png
++cmd/sc_datafilterremovefilter.png cmd/sc_removefiltersort.png
+--- a/icon-themes/sukapura/links.txt
++++ b/icon-themes/sukapura/links.txt
+@@ -2766,3 +2766,8 @@
+ cmd/32/themedialog.png cmd/32/choosedesign.png
+ cmd/lc_themedialog.png cmd/lc_choosedesign.png
+ cmd/sc_themedialog.png cmd/sc_choosedesign.png
++
++# Jaz Office: ribbon buttons like in Microsoft Office (0027)
++cmd/32/datafilterremovefilter.png cmd/32/removefiltersort.png
++cmd/lc_datafilterremovefilter.png cmd/lc_removefiltersort.png
++cmd/sc_datafilterremovefilter.png cmd/sc_removefiltersort.png
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -550,3 +550,10 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnToolsMailMergeWizard'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnToolsInsertEnvelope'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnToolsSendMail'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeChangeCaseToUpper'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeChangeCaseToLower'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertPageNumberWizard'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnReviewCompareDocuments'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnReviewMergeDocuments'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableHeadingRowsRepeat'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableConvertTableToText'] button-no-label
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -760,3 +760,14 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkMenuToolButton[@id='btnDrawExtrusionSurfaceFloater'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkMenuToolButton[@id='btnObjectXLineStyle'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkMenuToolButton[@id='btnMediaAnchorMenu'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnHomeAutoSum'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnHomeFillDown'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnHomeFillRight'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnHomeDelete'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnDataDataFilterRemoveFilter'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFunctionsFunctionDialog'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFunctionsAutoSum'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFunctionsCalculate'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFunctionsAutomaticCalculation'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewNormalViewMode'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewPagebreakMode'] button-no-label

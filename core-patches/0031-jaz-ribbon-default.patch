@@ -1,0 +1,47 @@
+Jaz Office 0031: the ribbon really is the default interface
+
+0007 set ToolbarMode/Applications/<app>/Active to "Tabbed" - the name of the mode node. LibreOffice
+compares Active with the CommandArg of the modes (SfxNotebookBar::IsActive), and the CommandArg of
+"Tabbed" is "notebookbar.ui", so nothing matched and a new profile opened Matin, Keste, Korme and
+Syzba with the classic menu and toolbars (View > User Interface showed "Standard Toolbar").
+Active is now "notebookbar.ui" for Writer, Calc, Impress and Draw, as the dialog View > User
+Interface > Tabbed writes it.
+
+--- a/officecfg/registry/data/org/openoffice/Office/UI/ToolbarMode.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/UI/ToolbarMode.xcu
+@@ -17,7 +17,7 @@
+     <node oor:name="Writer" oor:op="replace">
+       <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Tabbed</value>
++        <value>notebookbar.ui</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">
+@@ -298,7 +298,7 @@
+     <node oor:name="Calc" oor:op="replace">
+       <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Tabbed</value>
++        <value>notebookbar.ui</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">
+@@ -548,7 +548,7 @@
+     <node oor:name="Impress" oor:op="replace">
+       <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Tabbed</value>
++        <value>notebookbar.ui</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">
+@@ -804,7 +804,7 @@
+     <node oor:name="Draw" oor:op="replace">
+       <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Tabbed</value>
++        <value>notebookbar.ui</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">

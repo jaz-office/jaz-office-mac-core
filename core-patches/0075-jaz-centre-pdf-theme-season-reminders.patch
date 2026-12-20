@@ -1,0 +1,835 @@
+Jaz Office 0075: Centre - PDF in the recent documents, the theme and the language of the Centre for the programs,
+the season chosen with dots, reminders and tax deadlines on the picture
+
+Asylbek, 03.12.2026 (items 1, 3, 13, 17, 18 of his list):
+- "No PDF files" in the recent documents: PDFs are opened by Jaz Qujat, a separate program, so they never got into
+  the history of LibreOffice. Qujat (jazpdf.exe 26.8.0.6) now writes %LOCALAPPDATA%\Jaz Office\JazQujat\recent.txt
+  ("seconds<TAB>path", the last one first); the Centre reads it with the Joba list (every 3 seconds) and adds the
+  PDFs opened since its last look (VCLSettings/Jaz/CentreQujatSeen) to the recent documents, the oldest first. A
+  click opens the PDF in Qujat again (0013). Filters: "Qujat" on the tile of recent documents (All / Matin / Keste /
+  Korme / Qujat) and a button "Qujat" on the page "All documents" (sfx2 RecentDocsView: TYPE_PDF; "Other" no longer
+  holds PDF).
+- "The theme changed in the Centre - the programs should change too": choosing a colour theme of the Centre also
+  sets the window theme of Matin, Keste, Korme (VCLSettings/Jaz/WinTheme - Aspan for Ornek, Aspan and Tun, Altyn
+  for Dala; applied at the next start, the status line of the Centre says so) and light or dark at once (the
+  "Dark Mode" command of the View tab, 0060): Aspan - light, Dala and Tun - dark, Ornek - as it is (system).
+  Qujat and Joba take the language and light/dark from jaz-settings 0.14.0 (%LOCALAPPDATA%\Jaz Office\ui.ini).
+- The season of the picture: four dots in its top right corner (winter, spring, summer, autumn); the chosen one is
+  kept (VCLSettings/Jaz/CentreSeason) until another is chosen; a click on the chosen one gives the calendar back.
+- Reminders "in the empty place at the bottom of the picture": a glass band at the bottom shows one reminder at a
+  time - the deadlines of Jaz Joba tasks (they were a panel on the right, 0066) - with arrows and "2/5" when there
+  are more; a click opens the project. The tax deadlines of Kazakhstan (jaz-settings, records "tax") are shown
+  only when asked, like "What's new": the chip "Tax deadlines" unfolds them; the pin keeps them always shown
+  (VCLSettings/Jaz/CentreTaxPinned).
+
+Files: officecfg/registry/schema/org/openoffice/VCL.xcs, sfx2/inc/recentdocsview.hxx,
+sfx2/source/control/recentdocsview.cxx, sfx2/source/dialog/backingwindow.cxx, sfx2/source/dialog/backingwindow.hxx,
+sfx2/uiconfig/ui/startcenter.ui
+
+diff --git a/officecfg/registry/schema/org/openoffice/VCL.xcs b/officecfg/registry/schema/org/openoffice/VCL.xcs
+index eef0d24..23836b9 100644
+--- a/officecfg/registry/schema/org/openoffice/VCL.xcs
++++ b/officecfg/registry/schema/org/openoffice/VCL.xcs
+@@ -175,6 +175,30 @@
+                     </info>
+                     <value/>
+                 </prop>
++                <prop oor:name="CentreSeason" oor:type="xs:string" oor:nillable="false">
++                    <!-- Jaz Office 0075: sfx2/source/dialog/backingwindow.cxx -->
++                    <info>
++                        <desc>Jaz Office Centre, the picture of the home page: empty - the season by the calendar; winter, spring, summer or autumn - the season chosen with the dots on the picture (kept until chosen again).</desc>
++                        <label>Centre: season of the picture</label>
++                    </info>
++                    <value/>
++                </prop>
++                <prop oor:name="CentreTaxPinned" oor:type="xs:boolean" oor:nillable="false">
++                    <!-- Jaz Office 0075: sfx2/source/dialog/backingwindow.cxx -->
++                    <info>
++                        <desc>Jaz Office Centre: the tax deadlines are always shown among the reminders on the picture (pinned); false - they are shown only after a click on "Tax deadlines".</desc>
++                        <label>Centre: always show the tax deadlines</label>
++                    </info>
++                    <value>false</value>
++                </prop>
++                <prop oor:name="CentreQujatSeen" oor:type="xs:string" oor:nillable="false">
++                    <!-- Jaz Office 0075: sfx2/source/dialog/backingwindow.cxx -->
++                    <info>
++                        <desc>Jaz Office Centre: the time (seconds since 1970) of the last PDF opened in Jaz Qujat that was added to the recent documents (Qujat writes %LOCALAPPDATA%\Jaz Office\JazQujat\recent.txt).</desc>
++                        <label>Centre: recent PDF taken from Jaz Qujat</label>
++                    </info>
++                    <value/>
++                </prop>
+                 <prop oor:name="CentreToday" oor:type="xs:string" oor:nillable="false">
+                     <!-- Jaz Office Centre: sfx2/source/dialog/backingwindow.cxx; written by the extension jaz-settings -->
+                     <info>
+diff --git a/sfx2/inc/recentdocsview.hxx b/sfx2/inc/recentdocsview.hxx
+index eb80915..acabff5 100644
+--- a/sfx2/inc/recentdocsview.hxx
++++ b/sfx2/inc/recentdocsview.hxx
+@@ -43,14 +43,15 @@ enum class ApplicationType
+     TYPE_DRAW     = 1 << 3,
+     TYPE_DATABASE = 1 << 4,
+     TYPE_MATH     = 1 << 5,
+-    TYPE_OTHER    = 1 << 6
++    TYPE_OTHER    = 1 << 6,
++    TYPE_PDF      = 1 << 7  // Jaz Office 0075: PDF documents (opened in Jaz Qujat)
+ };
+ 
+ } // namespace sfx2
+ 
+ namespace o3tl {
+ 
+-template<> struct typed_flags<sfx2::ApplicationType> : is_typed_flags<sfx2::ApplicationType, 0x7f> {};
++template<> struct typed_flags<sfx2::ApplicationType> : is_typed_flags<sfx2::ApplicationType, 0xff> {};
+ 
+ } // namespace o3tl
+ 
+diff --git a/sfx2/source/control/recentdocsview.cxx b/sfx2/source/control/recentdocsview.cxx
+index 6684c32..4b809f7 100644
+--- a/sfx2/source/control/recentdocsview.cxx
++++ b/sfx2/source/control/recentdocsview.cxx
+@@ -182,6 +182,11 @@ bool RecentDocsView::typeMatchesExtension(ApplicationType type, std::u16string_v
+     {
+         bRet = static_cast<bool>(type & ApplicationType::TYPE_MATH);
+     }
++    else if (rExt == u"pdf")
++    {
++        // Jaz Office 0075: PDF has its own filter (Jaz Qujat), not "Other"
++        bRet = static_cast<bool>(type & ApplicationType::TYPE_PDF);
++    }
+     else
+     {
+         bRet = static_cast<bool>(type & ApplicationType::TYPE_OTHER);
+@@ -199,7 +204,8 @@ bool RecentDocsView::isAcceptedFile(const INetURLObject& rURL) const
+            (mnFileTypes & ApplicationType::TYPE_DRAW     && typeMatchesExtension(ApplicationType::TYPE_DRAW,    aExt)) ||
+            (mnFileTypes & ApplicationType::TYPE_DATABASE && typeMatchesExtension(ApplicationType::TYPE_DATABASE,aExt)) ||
+            (mnFileTypes & ApplicationType::TYPE_MATH     && typeMatchesExtension(ApplicationType::TYPE_MATH,    aExt)) ||
+-           (mnFileTypes & ApplicationType::TYPE_OTHER    && typeMatchesExtension(ApplicationType::TYPE_OTHER,   aExt));
++           (mnFileTypes & ApplicationType::TYPE_OTHER    && typeMatchesExtension(ApplicationType::TYPE_OTHER,   aExt)) ||
++           (mnFileTypes & ApplicationType::TYPE_PDF      && typeMatchesExtension(ApplicationType::TYPE_PDF,     aExt));
+ }
+ 
+ void RecentDocsView::insertItem(const OUString& rURL, const OUString& rTitle,
+diff --git a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+index a1da625..a2f1353 100644
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -24,6 +24,7 @@
+ #include <vcl/metaactiontypes.hxx>
+ #include <vcl/ptrstyle.hxx>
+ #include <vcl/settings.hxx>
++#include <vcl/themecolors.hxx>
+ #include <vcl/svapp.hxx>
+ #include <vcl/syswin.hxx>
+ #include <vcl/weld/Builder.hxx>
+@@ -384,6 +385,47 @@ OUString jazJobaRecent()
+     return bRead ? OUString(aBuffer, sal_Int32(nRead), RTL_TEXTENCODING_UTF8) : OUString();
+ }
+ 
++/// Jaz Office 0075: the recent PDF documents of Jaz Qujat - jazpdf.exe (26.8.0.6) writes them to
++/// %LOCALAPPDATA%\Jaz Office\JazQujat\recent.txt: "seconds since 1970<TAB>full path" in UTF-8, the last one first
++OUString jazQujatRecent()
++{
++    OUString aLocal;
++    if (osl_getEnvironment(u"LOCALAPPDATA"_ustr.pData, &aLocal.pData) != osl_Process_E_None || aLocal.isEmpty())
++        return OUString();
++    OUString aURL;
++    if (osl::FileBase::getFileURLFromSystemPath(aLocal + u"\\Jaz Office\\JazQujat\\recent.txt", aURL)
++        != osl::FileBase::E_None)
++        return OUString();
++    osl::File aFile(aURL);
++    if (aFile.open(osl_File_OpenFlag_Read) != osl::FileBase::E_None)
++        return OUString();
++    char aBuffer[16384];
++    sal_uInt64 nRead = 0;
++    const bool bRead = aFile.read(aBuffer, sizeof(aBuffer), nRead) == osl::FileBase::E_None;
++    aFile.close();
++    return bRead ? OUString(aBuffer, sal_Int32(nRead), RTL_TEXTENCODING_UTF8) : OUString();
++}
++
++/// Jaz Office 0075: the colours of the programs that go with a colour theme of the Centre - the window theme
++/// of Matin, Keste and Korme (VCLSettings/Jaz/WinTheme, jaztheme.hxx of 0046) and light or dark; Өрнек keeps
++/// light or dark as it is (it follows the system)
++struct JazProgramColours
++{
++    std::u16string_view aWinTheme;
++    int nDark; // -1 - as it is, 0 - light, 1 - dark
++};
++
++JazProgramColours jazProgramColours(std::u16string_view aCentreTheme)
++{
++    if (aCentreTheme == u"aspan")
++        return { u"aspan", 0 };
++    if (aCentreTheme == u"dala")
++        return { u"altyn", 1 };
++    if (aCentreTheme == u"tun")
++        return { u"aspan", 1 };
++    return { u"aspan", -1 }; // Өрнек
++}
++
+ /// Jaz Office Centre: the programs and the filters, drawn like the Jaz Office icons
+ enum class JazPicture
+ {
+@@ -1411,6 +1453,11 @@ struct JazBentoModel
+         OUString aState, aTitle, aDetail, aPath;
+     };
+     std::vector<Deadline> aDeadlines;
++    // 0075: the tax deadlines of Kazakhstan (jaz-settings, records "tax": state, form, "when - what", address);
++    // shown among the reminders only after a click on "Tax deadlines" or when they are pinned
++    std::vector<Deadline> aTax;
++    bool bTaxPinned = false;    // VCLSettings/Jaz/CentreTaxPinned, set by BackingWindow after Parse
++    OUString aSeasonChosen;     // VCLSettings/Jaz/CentreSeason: the season chosen with the dots (empty - calendar)
+     OUString aDeadlinesMore;
+     OUString aStatus;
+     std::vector<Doc> aDocs;
+@@ -1461,6 +1508,8 @@ struct JazBentoModel
+                 aDeadlines.push_back({ jazField(f, 1), jazField(f, 2), jazField(f, 3), jazField(f, 4) });
+             else if (aType == "deadline_more")
+                 aDeadlinesMore = jazField(f, 1);
++            else if (aType == "tax")
++                aTax.push_back({ jazField(f, 1), jazField(f, 2), jazField(f, 3), jazField(f, 4) });
+             else if (aType == "user")
+             {
+                 aUser = jazField(f, 1);
+@@ -1888,6 +1937,27 @@ private:
+             mnFocus = -1;
+             UpdateSize();
+         }
++        else if (aAction == "remind:prev" || aAction == "remind:next")
++        {
++            // 0075: the reminders on the picture, one at a time - the arrows switch them
++            mnRemind += aAction == "remind:next" ? 1 : -1;
++            maRefocus = aAction;
++        }
++        else if (aAction == "tax:toggle")
++        {
++            // 0075: the tax deadlines only when asked (like "What's new"); not remembered
++            mbTaxOpen = !mbTaxOpen;
++            mnRemind = 0;
++            maRefocus = aAction;
++        }
++        else if (aAction == "tax:pin")
++        {
++            // 0075: pinned - the tax deadlines are always among the reminders (BackingWindow keeps it)
++            mbTaxOpen = !mrModel.bTaxPinned;
++            mnRemind = 0;
++            maRefocus = aAction;
++            maActionHdl.Call(aAction);
++        }
+         else if (aAction == "news:toggle")
+         {
+             // 0067: the place of the tiles changes, the height of the page does not; the keyboard focus
+@@ -2505,17 +2575,19 @@ private:
+         }
+         const Color aWhite(mp.bPlain ? mp.aText : COL_WHITE);
+         tools::Long x = r.Left() + P(22), y = r.Top() + P(18);
+-        // 0066 (request 01.12.2026, "deadlines here"): the panel of deadlines takes the free right part of
+-        // the picture; the greeting, the date and the chips stay left of it
+         const bool bFreshDay = mrModel.aStamp.isEmpty() || mrModel.aStamp == OUString::number(Date(Date::SYSTEM).GetDate());
+-        const tools::Long nPanelLeft = std::max<tools::Long>(r.Left() + r.GetWidth() * 46 / 100, r.Left() + P(380));
+-        const bool bPanel = bFreshDay && !mrModel.aDeadlines.empty() && r.Right() - P(22) - nPanelLeft >= P(240);
+-        const tools::Long nTextRight = bPanel ? nPanelLeft - P(14) : r.Right() - P(22);
++        // 0075 (request 03.12.2026): the reminders - deadlines of Jaz Joba, the tax deadlines when asked -
++        // in the free place at the bottom of the picture, one at a time with arrows; the season is chosen
++        // with four dots in the top right corner and kept
++        const tools::Long nDotsLeft = PaintSeasonDots(rDev, r);
++        const tools::Rectangle aBand(PaintReminders(rDev, r, bFreshDay, aWhite));
++        const tools::Long nTextRight = r.Right() - P(22);
++        const tools::Long nChipsBottom = aBand.IsEmpty() ? r.Bottom() - P(8) : aBand.Top() - P(6);
+         const OUString aLabel(mrModel.aSeasonLabel);
+         if (!aLabel.isEmpty())
+         {
+-            const tools::Long w = TextWidth(rDev, aLabel, 11.5, WEIGHT_SEMIBOLD) + P(18);
+-            const tools::Rectangle c(Point(x, y), Size(w, P(22)));
++            const tools::Long w = std::min<tools::Long>(TextWidth(rDev, aLabel, 11.5, WEIGHT_SEMIBOLD) + P(18), nDotsLeft - P(8) - x);
++            const tools::Rectangle c(Point(x, y), Size(std::max<tools::Long>(w, P(40)), P(22)));
+             Glass(rDev, c);
+             Text(rDev, c, aLabel, 11.5, WEIGHT_SEMIBOLD, aWhite, DrawTextFlags::Center | DrawTextFlags::VCenter);
+         }
+@@ -2523,7 +2595,7 @@ private:
+         const OUString aGreeting(mrModel.aGreeting.isEmpty() ? mrModel.T(u"hello"_ustr, u"Hello!"_ustr) : mrModel.aGreeting);
+         Text(rDev, tools::Rectangle(Point(x, y), Point(nTextRight, y + P(36))), aGreeting, 26, WEIGHT_SEMIBOLD, aWhite);
+         y += P(38);
+-        const bool bFresh = mrModel.aStamp.isEmpty() || mrModel.aStamp == OUString::number(Date(Date::SYSTEM).GetDate());
++        const bool bFresh = bFreshDay;
+         const OUString aDate(mrModel.aDate.isEmpty() || !bFresh
+                                  ? Application::GetSettings().GetUILocaleDataWrapper().getDate(Date(Date::SYSTEM))
+                                  : mrModel.aDate);
+@@ -2531,7 +2603,7 @@ private:
+         y += P(30);
+         for (const OUString* pChip : { &mrModel.aHoliday, &mrModel.aChip })
+         {
+-            if (!bFresh || pChip->isEmpty() || y + P(30) > r.Bottom() - P(8))
++            if (!bFresh || pChip->isEmpty() || y + P(30) > nChipsBottom)
+                 continue;
+             const bool bHoliday = pChip == &mrModel.aHoliday;
+             const tools::Long nIconW = bHoliday ? P(14) + P(7) : 0;
+@@ -2553,55 +2625,161 @@ private:
+                 y += P(36);
+             }
+         }
+-        if (bPanel)
+-            PaintDeadlines(rDev, r, nPanelLeft, aWhite);
+     }
+ 
+-    /// 0066: "Deadlines" on the season picture - up to three tasks of Jaz Joba (overdue - red dot, today or
+-    /// tomorrow - amber, this week - green); a click opens the project in Jaz Joba
+-    void PaintDeadlines(OutputDevice& rDev, const tools::Rectangle& r, tools::Long nLeft, const Color& rWhite)
++    /// 0075: four dots in the top right corner of the picture - winter, spring, summer, autumn; the chosen
++    /// one (or the one of the calendar) has a white ring. Returns the left edge of the dots.
++    tools::Long PaintSeasonDots(OutputDevice& rDev, const tools::Rectangle& r)
+     {
+-        const tools::Long nRowH = P(40), nHead = P(28), nMore = mrModel.aDeadlinesMore.isEmpty() ? 0 : P(20);
+-        const tools::Long nRoom = r.GetHeight() - P(36) - nHead - nMore - P(10);
+-        const int nRows = int(std::min<tools::Long>(tools::Long(mrModel.aDeadlines.size()), std::max<tools::Long>(0, nRoom / nRowH)));
+-        if (nRows <= 0)
+-            return;
+-        const tools::Rectangle aPanel(Point(nLeft, r.Top() + P(18)),
+-                                      Point(r.Right() - P(22), r.Top() + P(18) + nHead + nRows * nRowH + nMore + P(10)));
+-        const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(aPanel), P(16)));
+-        if (mp.bPlain)
+-            jazOutline(rDev, aShape, mp.aText);
+-        else
++        struct Dot
++        {
++            std::u16string_view aId;
++            OUString aDefault;
++            Color aColour;
++        };
++        const Dot aDots[] = { { u"winter", u"Winter"_ustr, Color(0xDC, 0xE7, 0xF3) },
++                              { u"spring", u"Spring"_ustr, Color(0x7C, 0xC2, 0x8E) },
++                              { u"summer", u"Summer"_ustr, Color(0xFF, 0xD8, 0x66) },
++                              { u"autumn", u"Autumn"_ustr, Color(0xD7, 0x9A, 0x55) } };
++        const tools::Long d = P(12), nGap = P(10), nPad = P(9);
++        const tools::Long nW = 4 * d + 3 * nGap + 2 * nPad;
++        const tools::Rectangle aPill(Point(r.Right() - P(18) - nW, r.Top() + P(18)), Size(nW, P(22)));
++        Glass(rDev, aPill);
++        const OUString aCurrent(mrModel.aSeasonChosen.isEmpty() ? mrModel.aSeason : mrModel.aSeasonChosen);
++        tools::Long dx = aPill.Left() + nPad;
++        const tools::Long cy = aPill.Center().Y();
++        for (const Dot& rDot : aDots)
+         {
+-            jazFill(rDev, aShape, Color(0x0A, 0x14, 0x28), 0.5);
+-            jazOutline(rDev, aShape, jazMix(Color(0x0A, 0x14, 0x28), COL_WHITE, 0.45));
++            const tools::Rectangle aHit(Point(dx - nGap / 2, aPill.Top()), Size(d + nGap, aPill.GetHeight()));
++            const bool bOn = aCurrent == rDot.aId;
++            const bool bChosen = mrModel.aSeasonChosen == rDot.aId;
++            OUString aName(mrModel.T("season_" + OUString(rDot.aId), rDot.aDefault));
++            if (bChosen)
++                aName += u" — "_ustr + mrModel.T(u"season_auto"_ustr, u"click again: the season by the calendar"_ustr);
++            const bool bHot = Hot(aHit, "season:" + OUString(rDot.aId), aName);
++            const basegfx::B2DPoint aCentre(dx + d / 2.0, cy);
++            if (bOn || bHot)
++                jazFill(rDev, basegfx::utils::createPolygonFromCircle(aCentre, d / 2.0 + P(3)), mp.bPlain ? mp.aText : COL_WHITE,
++                        bOn ? 0.0 : 0.5);
++            jazFill(rDev, basegfx::utils::createPolygonFromCircle(aCentre, d / 2.0 - (bOn ? P(1) : 0)), rDot.aColour);
++            dx += d + nGap;
+         }
+-        const tools::Long px = aPanel.Left() + P(14), pr = aPanel.Right() - P(14);
+-        tools::Long py = aPanel.Top() + P(8);
+-        jazStrokeSvg(rDev, u"M12 7v5l3 2M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0",
+-                     basegfx::B2DRange(px, py + P(3), px + P(14), py + P(17)), rWhite, 2.0);
+-        Text(rDev, tools::Rectangle(Point(px + P(20), py), Point(pr, py + P(20))), mrModel.T(u"deadlines"_ustr, u"Deadlines"_ustr),
+-             12.5, WEIGHT_SEMIBOLD, rWhite);
+-        py = aPanel.Top() + nHead;
+-        for (int i = 0; i < nRows; ++i)
++        return aPill.Left();
++    }
++
++    /// 0075: the reminders on the picture: a glass band at the bottom with one reminder (a coloured dot,
++    /// the task or form and "when - what"), arrows and "2/5" when there are more, "Tax deadlines" (shows
++    /// them, like "What's new" - only when asked) and a pin to keep them shown. Returns the band.
++    tools::Rectangle PaintReminders(OutputDevice& rDev, const tools::Rectangle& r, bool bFresh, const Color& rWhite)
++    {
++        if (!bFresh)
++            return tools::Rectangle();
++        std::vector<const JazBentoModel::Deadline*> aItems;
++        for (const auto& rD : mrModel.aDeadlines)
++            aItems.push_back(&rD);
++        const bool bTaxShown = mbTaxOpen || mrModel.bTaxPinned;
++        if (bTaxShown)
++            for (const auto& rD : mrModel.aTax)
++                aItems.push_back(&rD);
++        const bool bTaxChip = !mrModel.aTax.empty();
++        if (aItems.empty() && !bTaxChip)
++            return tools::Rectangle();
++        const tools::Long nH = aItems.empty() ? P(30) : P(46);
++        const tools::Long nBottom = r.Bottom() - P(16);
++        const tools::Long nLeft = r.Left() + P(16), nRight = r.Right() - P(16);
++        if (nRight - nLeft < P(260) || r.GetHeight() < P(200))
++            return tools::Rectangle();
++        // the right part: "Tax deadlines" and the pin
++        tools::Long xr = nRight - P(8);
++        const tools::Long cy = nBottom - nH / 2;
++        tools::Rectangle aBand(Point(nLeft, nBottom - nH), Point(nRight, nBottom));
++        const OUString aTaxText(mrModel.T(u"tax"_ustr, u"Tax deadlines"_ustr));
++        const tools::Long nTaxW = TextWidth(rDev, aTaxText, 12, WEIGHT_SEMIBOLD) + P(44);
++        if (aItems.empty())
+         {
+-            const JazBentoModel::Deadline& rD = mrModel.aDeadlines[i];
+-            const tools::Rectangle aRow(Point(aPanel.Left() + P(6), py), Point(aPanel.Right() - P(6), py + nRowH - P(3)));
+-            if (!rD.aPath.isEmpty() && Hot(aRow, "jobafile:" + rD.aPath, rD.aTitle + u" \u2014 " + rD.aDetail))
+-                jazFill(rDev, jazRoundRect(jazRange(aRow), P(10)), COL_WHITE, mp.bPlain ? 0.9 : 0.82);
+-            const Color aDot(rD.aState == "late" ? Color(0xFF, 0x6B, 0x5E)
+-                             : rD.aState == "today" ? Color(0xF5, 0xB7, 0x2E) : Color(0x7F, 0xD3, 0xA0));
+-            rDev.SetLineColor();
+-            rDev.SetFillColor(aDot);
+-            rDev.DrawEllipse(tools::Rectangle(Point(px + P(2), py + P(8)), Size(P(9), P(9))));
+-            Text(rDev, tools::Rectangle(Point(px + P(18), py + P(1)), Point(pr, py + P(20))), rD.aTitle, 13, WEIGHT_SEMIBOLD, rWhite);
+-            Text(rDev, tools::Rectangle(Point(px + P(18), py + P(20)), Point(pr, py + nRowH - P(4))), rD.aDetail, 11.5,
+-                 WEIGHT_NORMAL, rWhite);
+-            py += nRowH;
++            // only the entry to the tax deadlines: a slim chip in the right corner
++            aBand = tools::Rectangle(Point(nRight - nTaxW, nBottom - nH), Point(nRight, nBottom));
++        }
++        Glass(rDev, aBand);
++        if (bTaxChip)
++        {
++            if (bTaxShown)
++            {
++                const tools::Rectangle aPin(Point(xr - P(26), cy - P(13)), Size(P(26), P(26)));
++                const bool bPinHot = Hot(aPin, u"tax:pin"_ustr,
++                                         mrModel.bTaxPinned ? mrModel.T(u"tax_unpin"_ustr, u"Show the tax deadlines only when asked"_ustr)
++                                                            : mrModel.T(u"tax_pin"_ustr, u"Always show the tax deadlines"_ustr));
++                if (bPinHot || mrModel.bTaxPinned)
++                    jazFill(rDev, jazRoundRect(jazRange(aPin), P(13)), COL_WHITE, mrModel.bTaxPinned ? 0.65 : 0.82);
++                jazStrokeSvg(rDev, u"M9 4v6l-2 4h10l-2-4V4M12 14v6M8 4h8",
++                             basegfx::B2DRange(aPin.Left() + P(6), aPin.Top() + P(6), aPin.Right() - P(6), aPin.Bottom() - P(6)),
++                             rWhite, mrModel.bTaxPinned ? 2.4 : 1.6);
++                xr = aPin.Left() - P(4);
++            }
++            if (!mrModel.bTaxPinned)
++            {
++                const tools::Rectangle aChip(Point(xr - nTaxW + P(8), cy - P(13)), Point(xr, cy + P(13)));
++                const bool bChipHot = Hot(aChip, u"tax:toggle"_ustr,
++                                          bTaxShown ? mrModel.T(u"tax_hide"_ustr, u"Hide the tax deadlines"_ustr)
++                                                    : mrModel.T(u"tax_show"_ustr, u"Show the tax deadlines"_ustr));
++                if (bChipHot || bTaxShown)
++                    jazFill(rDev, jazRoundRect(jazRange(aChip), P(13)), COL_WHITE, bTaxShown ? 0.72 : 0.84);
++                jazStrokeSvg(rDev, u"M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
++                             basegfx::B2DRange(aChip.Left() + P(10), cy - P(7), aChip.Left() + P(24), cy + P(7)), rWhite, 1.8);
++                Text(rDev, tools::Rectangle(Point(aChip.Left() + P(30), aChip.Top()), Point(aChip.Right() - P(14), aChip.Bottom())),
++                     aTaxText, 12, WEIGHT_SEMIBOLD, rWhite, DrawTextFlags::VCenter);
++                jazStrokeSvg(rDev, bTaxShown ? u"M6 15l6-6 6 6" : u"M6 9l6 6 6-6",
++                             basegfx::B2DRange(aChip.Right() - P(14), cy - P(4), aChip.Right() - P(6), cy + P(4)), rWhite, 1.8);
++                xr = aChip.Left() - P(6);
++            }
++        }
++        if (aItems.empty())
++            return aBand;
++        // the arrows and "2/5"
++        const int nCount = int(aItems.size());
++        mnRemind = ((mnRemind % nCount) + nCount) % nCount;
++        if (nCount > 1)
++        {
++            const OUString aOf(OUString::number(mnRemind + 1) + "/" + OUString::number(nCount));
++            const tools::Rectangle aNext(Point(xr - P(26), cy - P(13)), Size(P(26), P(26)));
++            const bool bNextHot = Hot(aNext, u"remind:next"_ustr, mrModel.T(u"remind_next"_ustr, u"Next reminder"_ustr));
++            const tools::Long nOfW = TextWidth(rDev, aOf, 11.5) + P(8);
++            const tools::Rectangle aOfR(Point(aNext.Left() - nOfW, aNext.Top()), Size(nOfW, aNext.GetHeight()));
++            const tools::Rectangle aPrev(Point(aOfR.Left() - P(26), aNext.Top()), Size(P(26), P(26)));
++            const bool bPrevHot = Hot(aPrev, u"remind:prev"_ustr, mrModel.T(u"remind_prev"_ustr, u"Previous reminder"_ustr));
++            for (const auto& [rRect, bHot, aPath] : { std::tuple(aPrev, bPrevHot, u"M14 6l-6 6 6 6"),
++                                                      std::tuple(aNext, bNextHot, u"M10 6l6 6-6 6") })
++            {
++                if (bHot)
++                    jazFill(rDev, jazRoundRect(jazRange(rRect), P(13)), COL_WHITE, 0.8);
++                jazStrokeSvg(rDev, aPath, basegfx::B2DRange(rRect.Left() + P(7), rRect.Top() + P(7), rRect.Right() - P(7), rRect.Bottom() - P(7)),
++                             rWhite, 2.0);
++            }
++            Text(rDev, aOfR, aOf, 11.5, WEIGHT_NORMAL, rWhite, DrawTextFlags::Center | DrawTextFlags::VCenter);
++            xr = aPrev.Left() - P(6);
+         }
+-        if (nMore)
+-            Text(rDev, tools::Rectangle(Point(px + P(18), py), Point(pr, py + nMore)), mrModel.aDeadlinesMore, 11.5, WEIGHT_NORMAL,
+-                 rWhite);
++        // the reminder itself
++        const JazBentoModel::Deadline& rD = *aItems[mnRemind];
++        const bool bTax = mnRemind >= int(mrModel.aDeadlines.size());
++        const tools::Rectangle aRow(Point(aBand.Left() + P(4), aBand.Top() + P(4)), Point(std::max(xr, aBand.Left() + P(60)), aBand.Bottom() - P(4)));
++        const OUString aAction(rD.aPath.isEmpty() ? u"remind:next"_ustr : bTax ? OUString("link:" + rD.aPath) : OUString("jobafile:" + rD.aPath));
++        if (Hot(aRow, aAction, rD.aTitle + u" — " + rD.aDetail) && !rD.aPath.isEmpty())
++            jazFill(rDev, jazRoundRect(jazRange(aRow), P(10)), COL_WHITE, mp.bPlain ? 0.9 : 0.85);
++        const Color aDot(rD.aState == "late" ? Color(0xFF, 0x6B, 0x5E)
++                         : rD.aState == "today" ? Color(0xF5, 0xB7, 0x2E) : Color(0x7F, 0xD3, 0xA0));
++        const tools::Long px = aRow.Left() + P(12);
++        if (bTax)
++            jazStrokeSvg(rDev, u"M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", basegfx::B2DRange(px - P(2), cy - P(8), px + P(14), cy + P(8)), rWhite, 1.8);
++        else
++            jazStrokeSvg(rDev, u"M12 7v5l3 2M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", basegfx::B2DRange(px - P(2), cy - P(8), px + P(14), cy + P(8)),
++                         rWhite, 1.8);
++        rDev.SetLineColor();
++        rDev.SetFillColor(aDot);
++        rDev.DrawEllipse(tools::Rectangle(Point(px + P(10), cy - P(10)), Size(P(8), P(8))));
++        const tools::Long tx = px + P(24);
++        Text(rDev, tools::Rectangle(Point(tx, aRow.Top() + P(2)), Point(aRow.Right() - P(6), cy + P(1))), rD.aTitle, 13, WEIGHT_SEMIBOLD, rWhite);
++        Text(rDev, tools::Rectangle(Point(tx, cy + P(1)), Point(aRow.Right() - P(6), aRow.Bottom())), rD.aDetail, 11.5, WEIGHT_NORMAL, rWhite);
++        return aBand;
+     }
+ 
+     /// a dark glass chip on the season picture
+@@ -3076,8 +3254,10 @@ private:
+             const tools::Long nTitle = TextWidth(rDev, aTitle, 14, WEIGHT_SEMIBOLD);
+             Text(rDev, tools::Rectangle(Point(r.Left(), y), Size(nTitle + P(4), P(30))), aTitle, 14, WEIGHT_SEMIBOLD, mp.aText);
+             tools::Long x = r.Left() + nTitle + P(14);
+-            const OUString aChips[] = { mrModel.T(u"filter_all"_ustr, u"All"_ustr), u"Matin"_ustr, u"Keste"_ustr, u"Korme"_ustr };
+-            for (int i = 0; i < 4; ++i)
++            // 0075: Qujat - the PDF documents (request 03.12.2026: "no PDF files")
++            const OUString aChips[] = { mrModel.T(u"filter_all"_ustr, u"All"_ustr), u"Matin"_ustr, u"Keste"_ustr, u"Korme"_ustr,
++                                        u"Qujat"_ustr };
++            for (int i = 0; i < 5; ++i)
+             {
+                 const tools::Long w2 = TextWidth(rDev, aChips[i], 12, i == mnDocFilter ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL) + P(22);
+                 if (x + w2 > aLink.Left() - P(8))
+@@ -3095,10 +3275,10 @@ private:
+             }
+         }
+         y += P(42);
+-        static const std::u16string_view aFilters[] = { u"", u"matin", u"keste", u"korme" };
++        static const std::u16string_view aFilters[] = { u"", u"matin", u"keste", u"korme", u"qujat" };
+         std::vector<size_t> aShown;
+         for (size_t i = 0; i < mrModel.aDocs.size() && aShown.size() < 6; ++i)
+-            if (mnDocFilter <= 0 || mnDocFilter > 3 || mrModel.aDocs[i].aKind == aFilters[mnDocFilter])
++            if (mnDocFilter <= 0 || mnDocFilter > 4 || mrModel.aDocs[i].aKind == aFilters[mnDocFilter])
+                 aShown.push_back(i);
+         if (aShown.empty())
+         {
+@@ -3223,6 +3403,8 @@ private:
+     int mnDocFilter = 0;
+     bool mbEsepHidden = false;
+     bool mbNewsOpen = false; // 0067: "What's new" is unfolded (it starts folded)
++    bool mbTaxOpen = false;  // 0075: the tax deadlines are shown (after a click; pinned - always)
++    int mnRemind = 0;        // 0075: the reminder shown on the picture
+     bool mbNewSeen = false;  // 0067: it was unfolded once - the mark "New" is not needed any more
+     OUString maRefocus;      // 0067: the action the keyboard focus goes back to after the tiles moved
+     tools::Long mnNeed = 0;
+@@ -3347,7 +3529,8 @@ BackingWindow::BackingWindow(vcl::Window* i_pParent)
+     maJazFilters[1] = m_xBuilder->weld_toggle_button(u"tbJazMatin"_ustr);
+     maJazFilters[2] = m_xBuilder->weld_toggle_button(u"tbJazKeste"_ustr);
+     maJazFilters[3] = m_xBuilder->weld_toggle_button(u"tbJazKorme"_ustr);
+-    maJazFilters[4] = m_xBuilder->weld_toggle_button(u"tbJazOther"_ustr);
++    maJazFilters[4] = m_xBuilder->weld_toggle_button(u"tbJazQujat"_ustr); // 0075
++    maJazFilters[5] = m_xBuilder->weld_toggle_button(u"tbJazOther"_ustr);
+     mxJazRecentTools = m_xBuilder->weld_container(u"jaz_recent_tools"_ustr);
+     mxJazAppBar = m_xBuilder->weld_container(u"jaz_app_bar"_ustr);
+     mnJazFilter = 0;
+@@ -3597,6 +3780,7 @@ void BackingWindow::initControls()
+         mxAllRecentThumbnails->mnFileTypes |= sfx2::ApplicationType::TYPE_MATH;
+ 
+     mxAllRecentThumbnails->mnFileTypes |= sfx2::ApplicationType::TYPE_OTHER;
++    mxAllRecentThumbnails->mnFileTypes |= sfx2::ApplicationType::TYPE_PDF; // 0075: PDF of Jaz Qujat
+     mxAllRecentThumbnails->Reload();
+     mxAllRecentThumbnails->ShowTooltips( true );
+ 
+@@ -3720,7 +3904,8 @@ void BackingWindow::paintJazIcons()
+     jazSetPicture(*maJazFilters[1], JazPicture::Matin, nSmall);
+     jazSetPicture(*maJazFilters[2], JazPicture::Keste, nSmall);
+     jazSetPicture(*maJazFilters[3], JazPicture::Korme, nSmall);
+-    jazSetPicture(*maJazFilters[4], JazPicture::Other, nSmall);
++    jazSetPicture(*maJazFilters[4], JazPicture::Qujat, nSmall);
++    jazSetPicture(*maJazFilters[5], JazPicture::Other, nSmall);
+ }
+ 
+ // Jaz Office Centre v2: the programs are tiles with the name and the kind under the picture; the
+@@ -3976,13 +4161,29 @@ void BackingWindow::refreshJazSide(bool bForce)
+     }
+     if (!maJazLangNote.isEmpty()) // 0072: the new interface language waits for the next start
+         aStatus = aStatus.isEmpty() ? maJazLangNote : OUString(maJazLangNote + "\n" + aStatus);
++    if (!maJazThemeNote.isEmpty()) // 0075: the window theme of the programs waits for the next start
++        aStatus = aStatus.isEmpty() ? maJazThemeNote : OUString(maJazThemeNote + "\n" + aStatus);
++    // 0075: the PDF documents opened in Jaz Qujat since the last look go to the recent documents
++    if (importJazQujatRecent())
++        refreshJazRecent();
++    OUString aSeasonChosen;
++    bool bTaxPinned = false;
++    try
++    {
++        aSeasonChosen = officecfg::VCL::VCLSettings::Jaz::CentreSeason::get();
++        bTaxPinned = officecfg::VCL::VCLSettings::Jaz::CentreTaxPinned::get();
++    }
++    catch (const Exception&)
++    {
++    }
+     // v7.2: the recent projects of Jaz Joba (a small file, read every 3 seconds with the settings)
+     const OUString aJobaProgram(jazJobaProgram());
+     const OUString aJoba(aJobaProgram.isEmpty() ? OUString() : jazJobaRecent());
+     const Date aDate(Date::SYSTEM);
+     const OUString aStamp(OUString::number(aDate.GetDate())); // YYYYMMDD
+     const OUString aKey(aStamp + "\x01" + aToday + "\x01" + aTemplates + "\x01" + aTip + "\x01" + aStatus
+-                        + "\x01" + aBento + "\x01" + aJoba + "\x01" + OUString::boolean(!aJobaProgram.isEmpty()));
++                        + "\x01" + aBento + "\x01" + aJoba + "\x01" + OUString::boolean(!aJobaProgram.isEmpty())
++                        + "\x01" + aSeasonChosen + "\x01" + OUString::boolean(bTaxPinned));
+     if (!bForce && aKey == maJazSideKey)
+         return;
+     maJazSideKey = aKey;
+@@ -3992,6 +4193,19 @@ void BackingWindow::refreshJazSide(bool bForce)
+     {
+         mpJazModel->Parse(aBento, aTemplates, aStatus);
+         mpJazModel->SetProjects(aJoba, !aJobaProgram.isEmpty());
++        // 0075: the season chosen with the dots of the picture wins over the calendar
++        mpJazModel->bTaxPinned = bTaxPinned;
++        if (aSeasonChosen == "winter" || aSeasonChosen == "spring" || aSeasonChosen == "summer" || aSeasonChosen == "autumn")
++        {
++            static const std::pair<std::u16string_view, std::u16string_view> aNames[]
++                = { { u"winter", u"Winter" }, { u"spring", u"Spring" }, { u"summer", u"Summer" }, { u"autumn", u"Autumn" } };
++            mpJazModel->aSeasonChosen = aSeasonChosen;
++            mpJazModel->aSeason = aSeasonChosen;
++            for (const auto& [aId, aDefault] : aNames)
++                if (aSeasonChosen == aId)
++                    mpJazModel->aSeasonLabel = mpJazModel->T("season_label_" + aSeasonChosen,
++                                                             mpJazModel->T("season_" + aSeasonChosen, OUString(aDefault)));
++        }
+         mxJazSearch->set_placeholder_text(mpJazModel->T(u"search"_ustr, u"Search documents"_ustr));
+         if (mxJazMoreMenu)
+         {
+@@ -4417,11 +4631,12 @@ IMPL_STATIC_LINK_NOARG(BackingWindow, ExtLinkClickHdl, weld::Button&, void)
+ 
+ void BackingWindow::applyFilter()
+ {
+-    // Jaz Office Centre: the buttons All / Matin / Keste / Korme / Other (the list cbFilter is hidden)
++    // Jaz Office Centre: the buttons All / Matin / Keste / Korme / Qujat / Other (the list cbFilter is hidden)
+     const int nFilter = mnJazFilter;
+     if (mxLocalView->IsVisible())
+     {
+-        FILTER_APPLICATION aFilter = static_cast<FILTER_APPLICATION>(nFilter);
++        // 0075: the templates have no PDF - Qujat shows all of them, Other is the former 4
++        FILTER_APPLICATION aFilter = static_cast<FILTER_APPLICATION>(nFilter == 4 ? 0 : nFilter == 5 ? 4 : nFilter);
+         mxLocalView->filterItems(ViewFilter_Application(aFilter));
+     }
+     else
+@@ -4429,7 +4644,9 @@ void BackingWindow::applyFilter()
+         sfx2::ApplicationType aFilter;
+         if (nFilter == 0)
+             aFilter = sfx2::ApplicationType::TYPE_NONE;
+-        else if (nFilter == 4) // "Other": everything that is not Matin, Keste or Korme
++        else if (nFilter == 4) // 0075: "Qujat" - the PDF documents
++            aFilter = sfx2::ApplicationType::TYPE_PDF;
++        else if (nFilter == 5) // "Other": everything that is not Matin, Keste, Korme or PDF
+             aFilter = sfx2::ApplicationType::TYPE_DRAW | sfx2::ApplicationType::TYPE_DATABASE
+                       | sfx2::ApplicationType::TYPE_MATH | sfx2::ApplicationType::TYPE_OTHER;
+         else
+@@ -4964,12 +5181,123 @@ void BackingWindow::setJazCentreTheme(const OUString& rTheme)
+     {
+         TOOLS_WARN_EXCEPTION("sfx.dialog", "Jaz Office Centre: the theme could not be saved");
+     }
++    // 0075 (request 03.12.2026: "changed the theme in the Centre - the programs should change too"): the
++    // window theme of Matin, Keste, Korme (after the next start, as on the View tab) and light or dark at once
++    // (the "Dark Mode" command of the View tab, 0060); Qujat and Joba take light or dark from jaz-settings
++    const JazProgramColours aProgram(jazProgramColours(aTheme));
++    try
++    {
++        if (officecfg::VCL::VCLSettings::Jaz::WinTheme::get() != aProgram.aWinTheme)
++        {
++            std::shared_ptr<comphelper::ConfigurationChanges> xChanges(comphelper::ConfigurationChanges::create());
++            officecfg::VCL::VCLSettings::Jaz::WinTheme::set(OUString(aProgram.aWinTheme), xChanges);
++            xChanges->commit();
++            maJazThemeNote = mpJazModel ? mpJazModel->T(u"theme_later"_ustr,
++                                                        u"The colours of Matin, Keste and Korme change at the next start of Jaz Office."_ustr)
++                                        : OUString();
++        }
++    }
++    catch (const Exception&)
++    {
++        TOOLS_WARN_EXCEPTION("sfx.dialog", "Jaz Office Centre: the window theme could not be saved");
++    }
++    if (aProgram.nDark >= 0)
++    {
++        const AppearanceMode eMode = MiscSettings::GetAppColorMode();
++        const bool bDarkNow = eMode == AppearanceMode::DARK || (eMode == AppearanceMode::AUTO && MiscSettings::GetUseDarkMode());
++        if (bDarkNow != (aProgram.nDark == 1))
++        {
++            Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
++            dispatchURL(u".uno:ChangeTheme"_ustr, OUString(), xFrame);
++        }
++    }
++    refreshJazSide(true);
+     applyJazColors();
+     for (JazBento* pPart : { mxJazTopLeft.get(), mxJazTopRight.get(), mxJazBento.get() })
+         if (pPart)
+             pPart->Refresh();
+ }
+ 
++// Jaz Office 0075: the season of the picture chosen with its dots - kept until chosen again; a click on the
++// chosen one gives the season of the calendar back
++void BackingWindow::setJazCentreSeason(const OUString& rSeason)
++{
++    OUString aSeason(rSeason);
++    try
++    {
++        if (officecfg::VCL::VCLSettings::Jaz::CentreSeason::get() == aSeason)
++            aSeason.clear();
++        std::shared_ptr<comphelper::ConfigurationChanges> xChanges(comphelper::ConfigurationChanges::create());
++        officecfg::VCL::VCLSettings::Jaz::CentreSeason::set(aSeason, xChanges);
++        xChanges->commit();
++    }
++    catch (const Exception&)
++    {
++        TOOLS_WARN_EXCEPTION("sfx.dialog", "Jaz Office Centre: the season could not be saved");
++    }
++    refreshJazSide(true);
++    for (JazBento* pPart : { mxJazTopLeft.get(), mxJazTopRight.get(), mxJazBento.get() })
++        if (pPart)
++            pPart->Refresh();
++}
++
++// Jaz Office 0075: the PDF documents opened in Jaz Qujat (its list, newer than the last look) are added to the
++// recent documents of Jaz Office, the oldest first - so the last one is on top. Qujat is a separate program
++// and the history of LibreOffice is not its; the recent documents open a PDF in Qujat again (0013).
++bool BackingWindow::importJazQujatRecent()
++{
++    const OUString aList(jazQujatRecent());
++    if (aList.isEmpty())
++        return false;
++    sal_Int64 nSeen = 0;
++    try
++    {
++        nSeen = officecfg::VCL::VCLSettings::Jaz::CentreQujatSeen::get().toInt64();
++    }
++    catch (const Exception&)
++    {
++    }
++    std::vector<std::pair<sal_Int64, OUString>> aNew;
++    for (sal_Int32 nIndex = 0; nIndex >= 0 && aNew.size() < 20;)
++    {
++        const OUString aLine(aList.getToken(0, '\n', nIndex).trim());
++        const sal_Int32 nTab = aLine.indexOf('\t');
++        if (nTab <= 0)
++            continue;
++        const sal_Int64 nTime = aLine.copy(0, nTab).toInt64();
++        const OUString aPath(aLine.copy(nTab + 1).trim());
++        if (nTime > nSeen && !aPath.isEmpty())
++            aNew.emplace_back(nTime, aPath);
++    }
++    if (aNew.empty())
++        return false;
++    std::sort(aNew.begin(), aNew.end());
++    sal_Int64 nLast = nSeen;
++    for (const auto& [nTime, aPath] : aNew)
++    {
++        nLast = std::max(nLast, nTime);
++        OUString aURL;
++        if (osl::FileBase::getFileURLFromSystemPath(aPath, aURL) != osl::FileBase::E_None)
++            continue;
++        osl::DirectoryItem aItem;
++        if (!aPath.startsWith("\\\\") && osl::DirectoryItem::get(aURL, aItem) != osl::FileBase::E_None)
++            continue;
++        const INetURLObject aObj(aURL);
++        SvtHistoryOptions::AppendItem(EHistoryType::PickList, aURL, u"pdf_Portable_Document_Format"_ustr,
++                                      aObj.GetLastName(INetURLObject::DecodeMechanism::WithCharset), std::nullopt, std::nullopt);
++    }
++    try
++    {
++        std::shared_ptr<comphelper::ConfigurationChanges> xChanges(comphelper::ConfigurationChanges::create());
++        officecfg::VCL::VCLSettings::Jaz::CentreQujatSeen::set(OUString::number(nLast), xChanges);
++        xChanges->commit();
++    }
++    catch (const Exception&)
++    {
++    }
++    return true;
++}
++
+ // Jaz Office Centre v7: what the tiles and the top bar start
+ IMPL_LINK(BackingWindow, JazBentoActionHdl, const OUString&, rAction, void)
+ {
+@@ -5035,6 +5363,23 @@ IMPL_LINK(BackingWindow, JazBentoActionHdl, const OUString&, rAction, void)
+         jazShellOpen(rAction.copy(5));
+     else if (rAction.startsWith("lang:"))
+         jazSetLanguage(rAction.copy(5));
++    else if (rAction.startsWith("season:"))
++        setJazCentreSeason(rAction.copy(7));
++    else if (rAction == "tax:pin")
++    {
++        // 0075: the tax deadlines always shown on the picture, or only when asked
++        try
++        {
++            const bool bPinned = officecfg::VCL::VCLSettings::Jaz::CentreTaxPinned::get();
++            std::shared_ptr<comphelper::ConfigurationChanges> xChanges(comphelper::ConfigurationChanges::create());
++            officecfg::VCL::VCLSettings::Jaz::CentreTaxPinned::set(!bPinned, xChanges);
++            xChanges->commit();
++        }
++        catch (const Exception&)
++        {
++        }
++        refreshJazSide(true);
++    }
+     else if (rAction.startsWith("search:"))
+     {
+         mxJazSearch->set_text(mxJazSearch->get_text() + rAction.subView(7));
+diff --git a/sfx2/source/dialog/backingwindow.hxx b/sfx2/source/dialog/backingwindow.hxx
+index 6266162..74d1dca 100644
+--- a/sfx2/source/dialog/backingwindow.hxx
++++ b/sfx2/source/dialog/backingwindow.hxx
+@@ -123,7 +123,7 @@ class BackingWindow : public InterimItemWindow
+     std::unique_ptr<weld::MenuButton> mxJazSortMenu;
+     std::unique_ptr<weld::Label> mxJazPeriodLabel;
+     std::unique_ptr<weld::Label> mxJazSortLabel;
+-    std::array<std::unique_ptr<weld::ToggleButton>, 5> maJazFilters;
++    std::array<std::unique_ptr<weld::ToggleButton>, 6> maJazFilters; // 0075: All, Matin, Keste, Korme, Qujat, Other
+     std::unique_ptr<weld::Container> mxJazRecentTools;
+     std::unique_ptr<weld::Container> mxJazAppBar;
+     int mnJazFilter;
+@@ -163,6 +163,8 @@ class BackingWindow : public InterimItemWindow
+     OUString maJazSideKey;
+     /// 0072: "the language changes at the next start" - shown in the status line while documents are open
+     OUString maJazLangNote;
++    // 0075: "the colours of the programs change at the next start" after another theme of the Centre
++    OUString maJazThemeNote;
+     /// the window is at least this wide when the panel on the right is shown
+     tools::Long mnJazSideWidth;
+     AutoTimer maJazSideTimer;
+@@ -229,6 +231,10 @@ class BackingWindow : public InterimItemWindow
+     void setJazPage(int nPage);
+     void jazFocusFirst();
+     void refreshJazDocs();
++    // 0075: the PDF documents opened in Jaz Qujat go to the recent documents
++    bool importJazQujatRecent();
++    // 0075: the season of the picture chosen with its dots (empty - by the calendar)
++    void setJazCentreSeason(const OUString& rSeason);
+     void jazSetLanguage(const OUString& rId);
+     void initDonationBanner();
+     void initLanguage();
+diff --git a/sfx2/uiconfig/ui/startcenter.ui b/sfx2/uiconfig/ui/startcenter.ui
+index 4697808..f4fae76 100644
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -1143,6 +1143,22 @@
+                         <property name="position">3</property>
+                       </packing>
+                     </child>
++                    <child>
++                      <!-- Jaz Office 0075: PDF documents (Jaz Qujat); the tooltip comes from jaz-settings -->
++                      <object class="GtkToggleButton" id="tbJazQujat">
++                        <property name="label">Qujat</property>
++                        <property name="visible">True</property>
++                        <property name="can-focus">True</property>
++                        <property name="receives-default">False</property>
++                        <property name="tooltip-text">PDF</property>
++                        <property name="always-show-image">True</property>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">4</property>
++                      </packing>
++                    </child>
+                     <child>
+                       <object class="GtkToggleButton" id="tbJazOther">
+                         <property name="label" translatable="yes" context="startcenter|jaz_filter_other">Other</property>
+@@ -1155,7 +1171,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">4</property>
++                        <property name="position">5</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -1171,7 +1187,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">5</property>
++                        <property name="position">6</property>
+                       </packing>
+                     </child>
+                   </object>

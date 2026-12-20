@@ -1,0 +1,380 @@
+Jaz Office 0057: Centre v7.2 - the tile "Projects" of Jaz Joba instead of "Tip of the day"
+
+Feedback 01.12.2026 after an install on a colleague's PC: "Joba is not seen on the home page", "the tip of the
+day can go". On top of 0048 (v7.1) - a separate patch, because the file 0048 cannot be rewritten on the build PC.
+The tile of the tip of the day is replaced by "Projects" of Jaz Joba next to Create: the recent projects (up to
+six; a click opens the project in Jaz Joba), "Open" in the head of the tile (jazjoba.exe --open starts with the
+dialog "Open project") and "New project" at the bottom (Jaz Joba starts with the window "New project": templates for
+construction, IT, a tender, an event, Scrum). Without recent projects the tile says what Jaz Joba is for. The list
+is %LOCALAPPDATA%\Jaz Office\JazJoba\recent.txt, written by jazjoba.exe 26.8.0.2 (full paths in UTF-8, the last
+one first); the Centre reads it with its settings every 3 seconds and leaves out files that are gone (a network
+path \\server\... is not checked - an absent server would hold the Centre). Without jazjoba.exe the tile is not
+there and Create takes its place. The tips are no longer read. Texts: jaz-settings 0.11.1+ (jaz_centre.py).
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -78,6 +78,7 @@
+ #include <bitmaps.hlst>
+ #include <rtl/bootstrap.hxx>
+ #include <osl/file.hxx>
++#include <osl/process.h>
+ #include <vcl/virdev.hxx>
+ #include <vcl/graph.hxx>
+ #include <vcl/graphicfilter.hxx>
+@@ -358,6 +359,27 @@
+ /// Jaz Office: program/jazjoba.exe (Jaz Joba, project management)
+ OUString jazJobaProgram() { return jazProgram(u"jazjoba.exe"_ustr); }
+ 
++/// Jaz Office Centre v7.2: the recent projects of Jaz Joba - jazjoba.exe (26.8.0.2) writes them to
++/// %LOCALAPPDATA%\Jaz Office\JazJoba\recent.txt: full paths in UTF-8, one per line, the last one first
++OUString jazJobaRecent()
++{
++    OUString aLocal;
++    if (osl_getEnvironment(u"LOCALAPPDATA"_ustr.pData, &aLocal.pData) != osl_Process_E_None || aLocal.isEmpty())
++        return OUString();
++    OUString aURL;
++    if (osl::FileBase::getFileURLFromSystemPath(aLocal + u"\\Jaz Office\\JazJoba\\recent.txt", aURL)
++        != osl::FileBase::E_None)
++        return OUString();
++    osl::File aFile(aURL);
++    if (aFile.open(osl_File_OpenFlag_Read) != osl::FileBase::E_None)
++        return OUString();
++    char aBuffer[16384];
++    sal_uInt64 nRead = 0;
++    const bool bRead = aFile.read(aBuffer, sizeof(aBuffer), nRead) == osl::FileBase::E_None;
++    aFile.close();
++    return bRead ? OUString(aBuffer, sal_Int32(nRead), RTL_TEXTENCODING_UTF8) : OUString();
++}
++
+ /// Jaz Office Centre: the programs and the filters, drawn like the Jaz Office icons
+ enum class JazPicture
+ {
+@@ -648,7 +670,7 @@
+ }
+ 
+ /// Jaz Office: start a separate Jaz program
+-void jazStart(const OUString& rProgram)
++void jazStart(const OUString& rProgram, const OUString& rParameters = OUString())
+ {
+     if (rProgram.isEmpty())
+         return;
+@@ -656,7 +678,7 @@
+     {
+         Reference<css::system::XSystemShellExecute> const xSystemShellExecute(
+             css::system::SystemShellExecute::create(::comphelper::getProcessComponentContext()));
+-        xSystemShellExecute->execute(rProgram, OUString(),
++        xSystemShellExecute->execute(rProgram, rParameters,
+                                      css::system::SystemShellExecuteFlags::DEFAULTS);
+     }
+     catch (const Exception&)
+@@ -1193,7 +1215,14 @@
+     OUString aBusy;
+     std::vector<OUString> aBusyInitials;
+     std::vector<Entry> aNews, aLinks, aKb, aTemplates;
+-    std::vector<OUString> aNew, aTips, aMonths;
++    std::vector<OUString> aNew, aMonths;
++    // v7.2: the recent projects of Jaz Joba (SetProjects, kept over Parse); bJoba - jazjoba.exe is there
++    struct Project
++    {
++        OUString aPath, aName;
++    };
++    std::vector<Project> aProjects;
++    bool bJoba = false;
+     OUString aStatus;
+     std::vector<Doc> aDocs;
+     std::vector<std::pair<OUString, OUString>> aLanguages; // id, short name
+@@ -1205,15 +1234,19 @@
+         return it != aTexts.end() && !it->second.isEmpty() ? it->second : rDefault;
+     }
+ 
+-    void Parse(const OUString& rBento, const OUString& rTemplates, const OUString& rTip, const OUString& rStatus)
++    void Parse(const OUString& rBento, const OUString& rTemplates, const OUString& rStatus)
+     {
+         std::vector<Doc> aKeepDocs(std::move(aDocs));
+         std::vector<std::pair<OUString, OUString>> aKeepLanguages(std::move(aLanguages));
++        std::vector<Project> aKeepProjects(std::move(aProjects));
+         const OUString aKeepLanguage(aLanguage);
++        const bool bKeepJoba = bJoba;
+         *this = JazBentoModel();
+         aDocs = std::move(aKeepDocs);
+         aLanguages = std::move(aKeepLanguages);
++        aProjects = std::move(aKeepProjects);
+         aLanguage = aKeepLanguage;
++        bJoba = bKeepJoba;
+         for (sal_Int32 nIndex = 0; nIndex >= 0;)
+         {
+             const std::vector<OUString> f(jazFields(rBento.getToken(0, '\n', nIndex)));
+@@ -1277,8 +1310,6 @@
+                 aKb.push_back({ u"bilim"_ustr, OUString(), jazField(f, 1), jazField(f, 2) });
+             else if (aType == "new")
+                 aNew.push_back(jazField(f, 1));
+-            else if (aType == "tip")
+-                aTips.push_back(jazField(f, 1));
+             else if (aType == "months")
+                 aMonths.assign(f.begin() + 1, f.end());
+         }
+@@ -1288,10 +1319,32 @@
+             if (!jazField(f, 0).isEmpty() && !jazField(f, 1).isEmpty())
+                 aTemplates.push_back({ jazDocKind(jazField(f, 1)), OUString(), jazField(f, 0), jazField(f, 1) });
+         }
+-        if (aTips.empty() && !rTip.trim().isEmpty())
+-            aTips.push_back(rTip.trim());
+         aStatus = rStatus.trim().replace('\n', u'\x2002');
+     }
++
++    /// v7.2: the recent projects of Jaz Joba from its list (jazJobaRecent); files that are gone are
++    /// left out (a network path "\\\\server\\..." is not checked: an absent server would hold the Centre)
++    void SetProjects(const OUString& rList, bool bInstalled)
++    {
++        aProjects.clear();
++        bJoba = bInstalled;
++        for (sal_Int32 nIndex = 0; nIndex >= 0 && aProjects.size() < 6;)
++        {
++            const OUString aPath(rList.getToken(0, '\n', nIndex).trim());
++            if (aPath.isEmpty())
++                continue;
++            OUString aURL;
++            if (osl::FileBase::getFileURLFromSystemPath(aPath, aURL) != osl::FileBase::E_None)
++                continue;
++            osl::DirectoryItem aItem;
++            if (!aPath.startsWith("\\\\") && osl::DirectoryItem::get(aURL, aItem) != osl::FileBase::E_None)
++                continue;
++            OUString aName(aPath.copy(std::max(aPath.lastIndexOf('\\'), aPath.lastIndexOf('/')) + 1));
++            if (aName.endsWithIgnoreAsciiCase(".joba") && aName.getLength() > 5)
++                aName = aName.copy(0, aName.getLength() - 5);
++            aProjects.push_back({ aPath, aName });
++        }
++    }
+ };
+ 
+ namespace
+@@ -1373,8 +1426,6 @@
+     /// the model changed
+     void Refresh()
+     {
+-        if (mrModel.aTips.size() && mnTip >= int(mrModel.aTips.size()))
+-            mnTip = 0;
+         UpdateSize();
+         Invalidate();
+     }
+@@ -1613,12 +1664,7 @@
+             return;
+         const OUString aAction(maHits[n].aAction);
+         maActionRect = maHits[n].aRect;
+-        const int nTips = int(mrModel.aTips.size());
+-        if (aAction == "tip:next" && nTips)
+-            mnTip = (mnTip + 1) % nTips;
+-        else if (aAction == "tip:prev" && nTips)
+-            mnTip = (mnTip + nTips - 1) % nTips;
+-        else if (aAction.startsWith("filter:"))
++        if (aAction.startsWith("filter:"))
+             mnDocFilter = o3tl::toInt32(aAction.subView(7));
+         else if (aAction == "esep:hide")
+         {
+@@ -1988,7 +2034,7 @@
+     // ------------------------------------------------------------------ the home page
+     struct Tiles
+     {
+-        tools::Rectangle aEsep, aSeason, aCreate, aTip, aNews, aContinue, aFeed, aLinks, aKb, aStatus;
++        tools::Rectangle aEsep, aSeason, aCreate, aJoba, aNews, aContinue, aFeed, aLinks, aKb, aStatus;
+         bool bEsep = false;
+         tools::Long nNeed = 0;
+     };
+@@ -2012,10 +2058,14 @@
+         };
+         t.aEsep = tools::Rectangle(Point(nPadX, nTop), Size(nInner, P(56)));
+         t.aSeason = cell(0, 0, 2, 1);
+-        t.aCreate = cell(2, 0, 1, 1);
++        // v7.2: "Projects" of Jaz Joba next to "Create" (instead of the tip of the day); without
++        // jazjoba.exe "Create" takes its place
++        const bool bJoba = mrModel.bJoba;
++        t.aCreate = cell(2, 0, bWide && !bJoba ? 2 : 1, !bWide && !bJoba ? 2 : 1);
+         if (bWide)
+         {
+-            t.aTip = cell(3, 0, 1, 1);
++            if (bJoba)
++                t.aJoba = cell(3, 0, 1, 1);
+             t.aNews = cell(4, 0, 1, 1);
+             t.aContinue = cell(0, 1, 2, 2);
+             t.aFeed = cell(2, 1, 2, 2);
+@@ -2025,7 +2075,8 @@
+         else
+         {
+             t.aContinue = cell(0, 1, 2, 2);
+-            t.aTip = cell(2, 1, 1, 1);
++            if (bJoba)
++                t.aJoba = cell(2, 1, 1, 1);
+             t.aNews = cell(2, 2, 1, 1);
+             t.aFeed = cell(0, 3, 2, 2);
+             t.aLinks = cell(2, 3, 1, 1);
+@@ -2041,19 +2092,22 @@
+     {
+         const Tiles t(Layout(rSize.Width(), rSize.Height()));
+         const double fR = 18 * mfS;
+-        for (const tools::Rectangle* p : { &t.aSeason, &t.aCreate, &t.aTip, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
+-            Shadow(rDev, *p, fR);
++        for (const tools::Rectangle* p : { &t.aSeason, &t.aCreate, &t.aJoba, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
++            if (!p->IsEmpty())
++                Shadow(rDev, *p, fR);
+         if (t.bEsep)
+             PaintEsep(rDev, t.aEsep);
+         PaintSeason(rDev, t.aSeason, fR);
+-        for (const tools::Rectangle* p : { &t.aCreate, &t.aTip, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
+-            Card(rDev, *p, fR, mp.aCard);
++        for (const tools::Rectangle* p : { &t.aCreate, &t.aJoba, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
++            if (!p->IsEmpty())
++                Card(rDev, *p, fR, mp.aCard);
+         auto inner = [this](const tools::Rectangle& r, double fPadX = 16, double fPadY = 16) {
+             return tools::Rectangle(Point(r.Left() + P(fPadX), r.Top() + P(fPadY)),
+                                     Point(r.Right() - P(fPadX), r.Bottom() - P(fPadY)));
+         };
+         PaintCreate(rDev, inner(t.aCreate));
+-        PaintTip(rDev, inner(t.aTip));
++        if (!t.aJoba.IsEmpty())
++            PaintJoba(rDev, inner(t.aJoba));
+         if (!mrModel.aNews.empty())
+             PaintNews(rDev, inner(t.aNews));
+         else
+@@ -2322,37 +2376,44 @@
+                      mp.aLink, 2.2);
+     }
+ 
+-    void PaintTip(OutputDevice& rDev, const tools::Rectangle& r)
+-    {
+-        tools::Long y = Head(rDev, r, u"tip", mrModel.T(u"tip"_ustr, u"Tip of the day"_ustr));
+-        const int nTips = int(mrModel.aTips.size());
+-        if (!nTips)
+-            return;
+-        const int n = std::clamp(mnTip, 0, nTips - 1);
+-        Text(rDev, tools::Rectangle(Point(r.Left(), y + P(10)), Point(r.Right(), r.Bottom() - P(38))), mrModel.aTips[n], 13,
+-             WEIGHT_NORMAL, mp.aText,
+-             DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak
+-                 | DrawTextFlags::EndEllipsis);
+-        if (nTips < 2)
+-            return;
+-        const tools::Long b = P(28), yb = r.Bottom() - b;
+-        Text(rDev, tools::Rectangle(Point(r.Left(), yb), Point(r.Right() - 2 * b - P(12), r.Bottom())),
+-             mrModel.T(u"tip_of"_ustr, u"%1 of %2"_ustr).replaceFirst("%1", OUString::number(n + 1))
+-                 .replaceFirst("%2", OUString::number(nTips)),
+-             11.5, WEIGHT_NORMAL, mp.aText2);
+-        const std::pair<OUString, std::u16string_view> aButtons[]
+-            = { { u"tip:prev"_ustr, u"M15 6l-6 6 6 6" }, { u"tip:next"_ustr, u"M9 6l6 6-6 6" } };
+-        tools::Long x = r.Right() - 2 * b - P(6);
+-        for (const auto& [aAction, aPath] : aButtons)
+-        {
+-            const tools::Rectangle c(Point(x, yb), Size(b, b));
+-            const bool bHot = Hot(c, aAction, aAction == "tip:prev" ? mrModel.T(u"tip_prev"_ustr, u"Previous tip"_ustr)
+-                                                                   : mrModel.T(u"tip_next"_ustr, u"Next tip"_ustr));
+-            jazFill(rDev, jazRoundRect(jazRange(c), P(8)), bHot ? mp.aHover : mp.aSoft);
+-            jazStrokeSvg(rDev, aPath, basegfx::B2DRange(c.Left() + P(7), c.Top() + P(7), c.Right() - P(6), c.Bottom() - P(6)),
+-                         mp.aText, 2.2);
+-            x += b + P(6);
++    // v7.2 (feedback 01.12.2026: "Joba is not seen on the home page", "the tip of the day can go"):
++    // the projects of Jaz Joba - the recent projects (a click opens one in Jaz Joba), "Open" in the
++    // head and "New project" at the bottom; without recent projects - what Jaz Joba is for
++    void PaintJoba(OutputDevice& rDev, const tools::Rectangle& r)
++    {
++        tools::Long y = Head(rDev, r, u"joba", mrModel.T(u"projects"_ustr, u"Projects"_ustr),
++                             mrModel.T(u"joba_open"_ustr, u"Open"_ustr), u"joba:open"_ustr)
++                        + P(6);
++        const tools::Rectangle b(Point(r.Left(), r.Bottom() - P(34)), r.BottomRight());
++        const tools::Long nRows = b.Top() - P(8);
++        if (mrModel.aProjects.empty())
++            Text(rDev, tools::Rectangle(Point(r.Left(), y + P(2)), Point(r.Right(), nRows)),
++                 mrModel.T(u"joba_hint"_ustr, u"Deadlines, tasks and the Gantt chart. Opens Microsoft Project files."_ustr),
++                 12.5, WEIGHT_NORMAL, mp.aText2,
++                 DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak
++                     | DrawTextFlags::EndEllipsis);
++        for (size_t i = 0; i < mrModel.aProjects.size(); ++i)
++        {
++            if (y + P(30) > nRows + P(4))
++                break;
++            y = Row(rDev, r.Left(), r.Right(), y, P(30), u"joba", mrModel.aProjects[i].aName,
++                    "joba:recent:" + OUString::number(i), false);
+         }
++        const OUString aNew(mrModel.T(u"joba_new"_ustr, u"New project"_ustr));
++        const bool bHot = Hot(b, u"joba:new"_ustr, aNew);
++        const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(b), P(9)));
++        jazFill(rDev, aShape, bHot ? (mp.bDark ? mp.aSoft : Color(0xE2, 0xE9, 0xF5)) : mp.aHover);
++        if (mp.bPlain)
++            jazOutline(rDev, aShape, mp.aText);
++        const tools::Long nPlus = P(14), nGap = P(7);
++        const tools::Long nText = std::min<tools::Long>(TextWidth(rDev, aNew, 13, WEIGHT_SEMIBOLD),
++                                                        b.GetWidth() - nPlus - nGap - P(20));
++        const tools::Long x = b.Center().X() - (nPlus + nGap + nText) / 2;
++        jazStrokeSvg(rDev, u"M12 5v14M5 12h14",
++                     basegfx::B2DRange(x, b.Center().Y() - nPlus / 2.0, x + nPlus, b.Center().Y() + nPlus / 2.0),
++                     mp.aLink, 2.4);
++        Text(rDev, tools::Rectangle(Point(x + nPlus + nGap, b.Top()), Size(nText + P(2), b.GetHeight())), aNew, 13,
++             WEIGHT_SEMIBOLD, mp.aLink);
+     }
+ 
+     void PaintNews(OutputDevice& rDev, const tools::Rectangle& r)
+@@ -2797,7 +2858,6 @@
+     bool mbKeyboard = false;
+     int mnFocus = -1;
+     int mnPage = 0;
+-    int mnTip = 0;
+     int mnDocFilter = 0;
+     bool mbEsepHidden = false;
+     tools::Long mnNeed = 0;
+@@ -2805,7 +2865,6 @@
+ 
+ public:
+     bool mbPdf = true;
+-    void SetTip(int nTip) { mnTip = nTip; }
+ };
+ 
+ // increase size of the text in the buttons on the left fMultiplier-times
+@@ -3531,10 +3590,13 @@
+     catch (const Exception&)
+     {
+     }
++    // v7.2: the recent projects of Jaz Joba (a small file, read every 3 seconds with the settings)
++    const OUString aJobaProgram(jazJobaProgram());
++    const OUString aJoba(aJobaProgram.isEmpty() ? OUString() : jazJobaRecent());
+     const Date aDate(Date::SYSTEM);
+     const OUString aStamp(OUString::number(aDate.GetDate())); // YYYYMMDD
+     const OUString aKey(aStamp + "\x01" + aToday + "\x01" + aTemplates + "\x01" + aTip + "\x01" + aStatus
+-                        + "\x01" + aBento);
++                        + "\x01" + aBento + "\x01" + aJoba + "\x01" + OUString::boolean(!aJobaProgram.isEmpty()));
+     if (!bForce && aKey == maJazSideKey)
+         return;
+     maJazSideKey = aKey;
+@@ -3542,7 +3604,8 @@
+     // v7: the tiles of the home page
+     if (mpJazModel)
+     {
+-        mpJazModel->Parse(aBento, aTemplates, aTip, aStatus);
++        mpJazModel->Parse(aBento, aTemplates, aStatus);
++        mpJazModel->SetProjects(aJoba, !aJobaProgram.isEmpty());
+         mxJazSearch->set_placeholder_text(mpJazModel->T(u"search"_ustr, u"Search documents"_ustr));
+         if (mxJazMoreMenu)
+         {
+@@ -3554,7 +3617,7 @@
+                 { u"help"_ustr, u"Help"_ustr } };
+             for (const auto& [aId, aDefault] : aItems)
+                 mxJazMoreMenu->set_label("jm_" + aId, mpJazModel->T("menu_" + aId, aDefault));
+-            mxJazMoreMenu->set_visible(u"jm_joba"_ustr, !jazJobaProgram().isEmpty());
++            mxJazMoreMenu->set_visible(u"jm_joba"_ustr, !aJobaProgram.isEmpty());
+         }
+         refreshJazDocs();
+     }
+@@ -4419,6 +4482,16 @@
+         dispatchURL(u"private:factory/simpress?slot=6686"_ustr);
+     else if (rAction == "new:pdf")
+         jazStart(jazPdfProgram());
++    else if (rAction == "joba:new")
++        jazStart(jazJobaProgram());
++    else if (rAction == "joba:open")
++        jazStart(jazJobaProgram(), u"--open"_ustr);
++    else if (rAction.startsWith("joba:recent:"))
++    {
++        const sal_Int32 n = o3tl::toInt32(rAction.subView(12));
++        if (n >= 0 && o3tl::make_unsigned(n) < mpJazModel->aProjects.size())
++            jazStart(jazJobaProgram(), "\"" + mpJazModel->aProjects[n].aPath + "\"");
++    }
+     else if (rAction.startsWith("uno:"))
+     {
+         Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);

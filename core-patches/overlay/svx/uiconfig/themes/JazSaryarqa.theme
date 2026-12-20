@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Saryarqa">
+    <theme-colors name="Jaz Saryarqa">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#263238" />
+        <color name="light2" color="#FBF5E6" />
+        <color name="accent1" color="#E0A100" />
+        <color name="accent2" color="#00838F" />
+        <color name="accent3" color="#6D8B2F" />
+        <color name="accent4" color="#C75B12" />
+        <color name="accent5" color="#455A64" />
+        <color name="accent6" color="#F4D35E" />
+        <color name="hyperlink" color="#00838F" />
+        <color name="followed-hyperlink" color="#6D8B2F" />
+    </theme-colors>
+</theme>

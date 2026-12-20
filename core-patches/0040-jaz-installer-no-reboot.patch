@@ -1,0 +1,41 @@
+Jaz Office 0040: installing over a running Jaz Office without "close programs / restart" questions
+
+1. Files-in-use dialog: the default choice is now "Close the applications and try to restart them after
+   setup" (Windows Restart Manager, MsiUIRMOption = UseRM) instead of "Do not close applications. A reboot
+   will be required" (DontUseRM). Pressing OK no longer leads to a reboot; Windows closes Jaz Office (and
+   Explorer if needed) and starts them again.
+2. The optional Windows Explorer extension (thumbnails and properties of ODF files, shlxthdl) is no longer
+   installed by default. Explorer and every Open/Save dialog of any program load it, so its files were
+   almost always "in use" during an update and Windows asked for a reboot. Jaz saves DOCX/XLSX/PPTX by
+   default; for those Explorer shows its own icons. It can still be chosen in "Custom" setup or with
+   msiexec ADDLOCAL=gm_o_Winexplorerext. On computers where it is already installed the upgrade keeps it
+   (Upgrade table attribute 513 migrates feature states).
+The upgrade itself is unchanged: OLDPRODUCTS has VersionMax = this version inclusive (attribute 513), so a
+new Jaz build of the same LibreOffice version 26.8.2 replaces the installed one (ProductCode is new for
+each build).
+
+Files: instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt,
+scp2/source/winexplorerext/module_winexplorerext.scp
+
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
+@@ -27,7 +27,7 @@
+ Manufacturer	MANUFACTURERTEMPLATE
+ MSIFASTINSTALL	1
+ MSIRESTARTMANAGERCONTROL	0
+-MsiUIRMOption	DontUseRM
++MsiUIRMOption	UseRM
+ PIDTemplate	12345<###-%%%%%%%>@@@@@
+ ProductCode	PRODUCTCODETEMPLATE
+ ProductID	none
+--- a/scp2/source/winexplorerext/module_winexplorerext.scp
++++ b/scp2/source/winexplorerext/module_winexplorerext.scp
+@@ -24,7 +24,7 @@
+ Module gid_Module_Optional_Winexplorerext
+     MOD_NAME_DESC ( MODULE_OPTIONAL_WINDOWS_EXPLORER_EXTENSIONS );
+     Sortkey = "1205";
+-    Default = YES;
++    Default = NO;
+     ParentID = gid_Module_Optional;
+     Dirs = (gid_Dir_Shlxthdl);
+     Files = (auto_winexplorerextbinarytable_ALL,

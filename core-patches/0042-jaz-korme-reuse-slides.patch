@@ -1,0 +1,119 @@
+Jaz Office 0042: Korme "Slides from Other Presentations" (jaz-settings 0.6.7, jaz_reuse.py)
+
+1. sd/source/ui/func/fuinsfil.cxx -- fix of a LibreOffice bug: sdraw.sdi declares
+   ImportFromFile(FileName ID_VAL_DUMMY1, FilterName ID_VAL_DUMMY2), but FuInsertFile read the file
+   name from ID_VAL_DUMMY0, so calling .uno:ImportFromFile with arguments from a macro or an
+   extension crashed (null pointer; reproduced on LibreOffice 24.2). Now DUMMY1/DUMMY2 are read
+   (DUMMY0 kept as a fallback) and a missing file name just returns.
+2. FilterName "jaz-all-slides" (the filter is guessed from the file anyway, the argument was not
+   used for presentations) inserts all slides of the file after the current slide without the
+   "Insert Slides/Objects" dialog: OpenBookmarkDoc + InsertFileAsPage (objects scaled to this
+   presentation's slide size, no scale question), then CloseBookmarkDoc and
+   RemoveUnnecessaryMasterPages -- the same calls the dialog path makes. jaz_reuse.py writes the
+   chosen slides into a temporary ODP and calls the command with it; one undo step.
+3. Ribbon (sd notebookbar.ui): "Reuse Slides" (vnd.jaz.tools:reuse) next to "Slide" on the Insert tab
+   (not on Home: text buttons there widen the tab, see 0041). Label from jaz-settings Commands.xcu;
+   button-no-label line in solenv/sanitizers/ui/modules/simpress.suppr.
+
+Files: sd/source/ui/func/fuinsfil.cxx, sd/source/ui/inc/fuinsfil.hxx, sd/uiconfig/simpress/ui/notebookbar.ui,
+solenv/sanitizers/ui/modules/simpress.suppr
+--- a/sd/source/ui/func/fuinsfil.cxx
++++ b/sd/source/ui/func/fuinsfil.cxx
+@@ -238,11 +238,29 @@
+     }
+     else
+     {
+-        const SfxStringItem* pFileName = rReq.GetArg<SfxStringItem>(ID_VAL_DUMMY0);
+-        assert(pFileName && "must be present");
++        // Jaz: sdraw.sdi declares ImportFromFile(FileName ID_VAL_DUMMY1, FilterName ID_VAL_DUMMY2);
++        // reading ID_VAL_DUMMY0 crashed when the command was called with arguments from a macro.
++        const SfxStringItem* pFileName = rReq.GetArg<SfxStringItem>(ID_VAL_DUMMY1);
++        const SfxStringItem* pFilterName = rReq.GetArg<SfxStringItem>(ID_VAL_DUMMY2);
++        if (!pFileName)
++        {
++            pFileName = rReq.GetArg<SfxStringItem>(ID_VAL_DUMMY0);
++            pFilterName = nullptr;
++        }
++        if (!pFileName)
++            return;
+         aFile = pFileName->GetValue();
+-        if (const SfxStringItem* pFilterName = rReq.GetArg<SfxStringItem>(ID_VAL_DUMMY1))
++        if (pFilterName)
++        {
+             aFilterName = pFilterName->GetValue();
++            // Jaz: "jaz-all-slides" -- insert all slides of the file after the current one without
++            // the "Insert Slides/Objects" dialog (Jaz Korme "Slides from Other Presentations")
++            if (aFilterName == "jaz-all-slides")
++            {
++                mbJazAllSlides = true;
++                aFilterName.clear();
++            }
++        }
+     }
+ 
+     mpDocSh->SetWaitCursor( true );
+@@ -315,6 +333,27 @@
+ {
+     bool bOK = false;
+ 
++    if (mbJazAllSlides)
++    {
++        // Jaz: all slides of the file after the current slide, objects scaled to this slide size,
++        // their own masters kept (unused ones removed); the document takes the medium
++        if (!mrDoc.OpenBookmarkDoc(pMedium))
++            return false;
++        SdPage* pCur = nullptr;
++        if (::sd::View* pCurView = mrViewShell.GetView())
++            if (SdrPageView* pPV = pCurView->GetSdrPageView())
++                pCur = static_cast<SdPage*>(pPV->GetPage());
++        sal_uInt16 nInsPos = 0xFFFF;
++        if (pCur && !pCur->IsMasterPage() && pCur->GetPageKind() == PageKind::Standard)
++            nInsPos = pCur->GetPageNum() + 2;
++        std::vector<OUString> aAllPages, aExchange;
++        if (mpView->GetExchangeList(aExchange, aAllPages, 0))
++            bOK = mrDoc.InsertFileAsPage(aAllPages, &aExchange, false, nInsPos, nullptr, true);
++        mrDoc.CloseBookmarkDoc();
++        mrDoc.RemoveUnnecessaryMasterPages();
++        return bOK;
++    }
++
+     mpDocSh->SetWaitCursor( false );
+     SdAbstractDialogFactory* pFact = SdAbstractDialogFactory::Create();
+     weld::Window* pParent = mrViewShell.GetFrameWeld();
+--- a/sd/source/ui/inc/fuinsfil.hxx
++++ b/sd/source/ui/inc/fuinsfil.hxx
+@@ -48,6 +48,7 @@
+     OUString        aLayoutName;    ///< layout name of the currently inserted page
+     OUString        aFilterName;    ///< chosen file filter
+     OUString        aFile;          ///< chosen file name
++    bool            mbJazAllSlides = false; ///< Jaz: insert all slides of aFile without the dialog
+ 
+     void            InsTextOrRTFinOlMode(SfxMedium* pMedium);
+     bool            InsSDDinOlMode(SfxMedium* pMedium);
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui
+@@ -4089,6 +4089,17 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertReuseSlides">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:reuse</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">0</property>
+--- a/solenv/sanitizers/ui/modules/simpress.suppr
++++ b/solenv/sanitizers/ui/modules/simpress.suppr
+@@ -665,3 +665,4 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeInsertSlide'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeDuplicatePage'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomePresentationLayout'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazInsertReuseSlides'] button-no-label

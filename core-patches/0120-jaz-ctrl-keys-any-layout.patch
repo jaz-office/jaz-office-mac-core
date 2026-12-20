@@ -1,0 +1,54 @@
+Jaz Office 0120: Ctrl shortcuts on punctuation keys work with the Russian (and any) keyboard layout
+
+Found while checking Excel/Word habits (Plan No. 251, journal sheet "Udobstvo", No. 40). Jaz recognised the
+punctuation keys (; [ ] ` , . ' and others) only through the current keyboard layout (SalData::initKeyCodeMap,
+VkKeyScanW). With the Russian layout these keys are letters (Zh, Kh, Hard sign, Yo, B, Yu, E), so Ctrl+; (date in
+Keste), Ctrl+Shift+; (time), Ctrl+[ and Ctrl+] (font size), Ctrl+` (formulas) did nothing until the user switched to
+English. Microsoft Office recognises such keys by their place. Now, when Ctrl (without Alt, so not AltGr) is held
+and the key is not known in the current layout, Jaz takes it by its place on the keyboard (US layout).
+Typing text is not affected: only Ctrl shortcuts.
+
+Files: vcl/win/window/salframe.cxx
+
+diff -ruN a/vcl/win/window/salframe.cxx b/vcl/win/window/salframe.cxx
+--- a/vcl/win/window/salframe.cxx	2026-12-18 06:25:10.921865968 +0000
++++ b/vcl/win/window/salframe.cxx	2026-12-18 06:25:10.940865968 +0000
+@@ -3499,6 +3499,27 @@
+     return nKeyCode;
+ }
+ 
++// Jaz: the punctuation keys by their place on the keyboard (US layout). Used for Ctrl shortcuts when the key
++// gives a letter in the current layout (Russian: Zh, Kh, Hard sign, Yo, B, Yu, E), so that Ctrl+; (date in Keste),
++// Ctrl+[ and Ctrl+] (font size), Ctrl+` and the like work with any layout, as in Microsoft Office.
++static sal_uInt16 ImplJazOemKeyCode( WPARAM wParam )
++{
++    switch ( wParam )
++    {
++        case VK_OEM_1:      return KEY_SEMICOLON;
++        case VK_OEM_PLUS:   return KEY_EQUAL;
++        case VK_OEM_COMMA:  return KEY_COMMA;
++        case VK_OEM_MINUS:  return KEY_SUBTRACT;
++        case VK_OEM_PERIOD: return KEY_POINT;
++        case VK_OEM_2:      return KEY_DIVIDE;
++        case VK_OEM_3:      return KEY_QUOTELEFT;
++        case VK_OEM_4:      return KEY_BRACKETLEFT;
++        case VK_OEM_6:      return KEY_BRACKETRIGHT;
++        case VK_OEM_7:      return KEY_QUOTERIGHT;
++        default:            return 0;
++    }
++}
++
+ static void ImplUpdateInputLang( WinSalFrame* pFrame )
+ {
+     UINT nLang = LOWORD( GetKeyboardLayout( 0 ) );
+@@ -3914,6 +3935,10 @@
+             nLastModKeyCode = ModKeyFlags::NONE; // make sure no modkey messages are sent if they belong to a hotkey (see above)
+             aKeyEvt.mnCharCode = 0;
+             aKeyEvt.mnCode = ImplSalGetKeyCode( wParam );
++            // Jaz: Ctrl (without Alt, so not AltGr) on a punctuation key that is a letter in the current layout -
++            // recognise the key by its place, as Microsoft Office does
++            if ( !aKeyEvt.mnCode && (nModCode & KEY_MOD1) && !(nModCode & KEY_MOD2) )
++                aKeyEvt.mnCode = ImplJazOemKeyCode( wParam );
+             if ( !bKeyUp )
+             {
+                 // check for charcode

@@ -1,0 +1,43 @@
+Jaz Office 0115: Skia - a new window surface starts in the face colour, not black
+
+Asylbek, 14.12.2026 20:43 (screenshot, Jaz Office 2026.12.14.1, Windows 11 26300, Intel + NVIDIA graphics): "when
+Matin, Keste and the others open, a black screen shows for 1 second, always" - the menu bar, ruler and status bar are
+already drawn, the document area is black. Cause: SkiaSalGraphicsImpl::createWindowSurface() leaves the new window
+surface uninitialised (transparent black; only DBG_UTIL builds prefill it), the first flush copies the whole surface
+to the window, and every part VCL has not painted yet (the document view, which is painted after the ribbon is built)
+shows black. The same happens to the newly uncovered part of a window while resizing (tdf#136241, upstream still
+open) and very likely to the Start Center restored from the taskbar (Kanat 11.12.2026, Plan No.183).
+Now the new window surface is cleared with StyleSettings::GetFaceColor() (light look - light grey, dark look - dark),
+before the old contents are copied back on resize (checkSurface) and before any painting. Offscreen surfaces (virtual
+devices) are not touched. Vulkan and raster alike.
+
+Files: vcl/skia/gdiimpl.cxx
+
+diff -ruN a/vcl/skia/gdiimpl.cxx b/vcl/skia/gdiimpl.cxx
+--- a/vcl/skia/gdiimpl.cxx	2026-12-14 15:44:20.487911264 +0000
++++ b/vcl/skia/gdiimpl.cxx	2026-12-14 15:44:20.500911264 +0000
+@@ -23,6 +23,7 @@
+ #include <skia/salbmp.hxx>
+ #include <vcl/idle.hxx>
+ #include <vcl/svapp.hxx>
++#include <vcl/settings.hxx>
+ #include <tools/lazydelete.hxx>
+ #include <vcl/gradient.hxx>
+ #include <vcl/skia/SkiaHelper.hxx>
+@@ -360,6 +361,16 @@
+         }
+     }
+     mIsGPU = mSurface->getCanvas()->recordingContext() != nullptr;
++    // Jaz Office 0115: a new window surface has no contents (transparent black), and until VCL paints every part
++    // of the window, Windows shows those parts black - the document area for about a second whenever Matin, Keste
++    // or Korme opens a window (Asylbek 14.12.2026), the newly uncovered part while resizing (tdf#136241) and the
++    // Start Center restored from the taskbar (Kanat 11.12.2026). Start from the face colour of the current look
++    // (light or dark) instead; VCL paints over it as usual.
++    {
++        const Color aFace = Application::GetSettings().GetStyleSettings().GetFaceColor();
++        mSurface->getCanvas()->clear(
++            SkColorSetARGB(255, aFace.GetRed(), aFace.GetGreen(), aFace.GetBlue()));
++    }
+ #ifdef DBG_UTIL
+     prefillSurface(mSurface);
+ #endif

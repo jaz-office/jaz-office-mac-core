@@ -1,0 +1,62 @@
+Jaz Office: встроенная справка в цветах Jaz (тёмно-синяя шапка вместо зелёной LibreOffice),
+без баннера «Пожалуйста, поддержите нас!», без ссылки на книги LibreOffice и их значков внизу страницы.
+Логотип и значки модулей справки заменяются файлами из core-patches/overlay/helpcontent2.
+
+--- a/helpcontent2/help3xsl/default.css
++++ b/helpcontent2/help3xsl/default.css
+@@ -32,8 +32,8 @@
+   --font-mono: Menlo, "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+   --font-body: Ubuntu, Cantarell, "Segoe UI Variable", "Segoe UI", "Noto Sans", "DejaVu Sans", "Lucida Grande", sans-serif, FreeSerif, NanumGothic, "Noto Sans Tibetan", Taprom;
+   --background-color: #f7f8f7;
+-  --heading-color: #007c3c;
+-  --hover-color: green;
++  --heading-color: #10263B; /* Jaz Office: Tun */
++  --hover-color: #0E7AAB; /* Jaz Office: Aspan */
+   --link-color: #023a86;
+   --visited-color: purple;
+ }
+@@ -268,7 +268,7 @@
+     margin-top: 0;
+ }
+ .tableheadcell {
+-    background: green;
++    background: #0E7AAB; /* Jaz Office: Aspan */
+     color: white;
+     vertical-align: top;
+ }
+--- a/helpcontent2/help3xsl/online_transform.xsl
++++ b/helpcontent2/help3xsl/online_transform.xsl
+@@ -275,30 +275,11 @@
+         </xsl:if>
+         <xsl:apply-templates select="/helpdocument/body"/>
+     </div>
+-    <div id="DonationFrame">
+-        <a href="https://www.libreoffice.org/donate/?pk_campaign=help" target ="_blank">
+-        <div class="icontable donation">
+-            <div class="iconcell">
+-                <img class="iconimage" src="{$donate_img}" alt="{$ui_donate}" style="{$iconsizestyle}"/>
+-            </div>
+-            <div class="iconcell">
+-                <p dir="auto"><xsl:value-of select="$ui_donate"/></p>
+-            </div>
+-        </div>
+-        </a>
+-    </div>
++    <!-- Jaz Office: no LibreOffice donation banner -->
++    <div id="DonationFrame"></div>
+ 
+     <footer>
+-        <h2 style="text-align: center;"><a href="https://books.libreoffice.org" target="_blank"><xsl:value-of select="$ui_books"/></a></h2>
+-        <div class="noteicon" dir="auto" style="display:flex;justify-content:center;flex-wrap:wrap;row-gap:15px;">
+-            <img src="media/navigation/libo-writer.svg" alt="Writer Icon" style="width:60px;height:60px;"></img>
+-            <img src="media/navigation/libo-calc.svg" alt="Calc Icon" style="width:60px;height:60px;"></img>
+-            <img src="media/navigation/libo-impress.svg" alt="Impress Icon" style="width:60px;height:60px;"></img>
+-            <img src="media/navigation/libo-draw.svg" alt="Draw Icon" style="width:60px;height:60px;"></img>
+-            <img src="media/navigation/libo-base.svg" alt="Base Icon" style="width:60px;height:60px;"></img>
+-            <img src="media/navigation/libo-math.svg" alt="Math Icon" style="width:60px;height:60px;"></img>
+-            <img src="media/navigation/libo-symbol-black.svg" alt="Getting Started Icon" style="width:60px;height:60px;"></img>
+-        </div>
++        <!-- Jaz Office: no LibreOffice Books link and LibreOffice module icons -->
+         <xsl:if test="$online">
+             <p itemscope="true" itemtype="http://schema.org/Organization" dir="auto">
+             <meta itemprop="name" content="The Document Foundation"/>

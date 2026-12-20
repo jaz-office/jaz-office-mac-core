@@ -1,0 +1,221 @@
+Jaz Office 0082: Centre - the projects of Jaz Joba in the recent documents; .joba opens in Jaz Joba from Jaz Office
+
+Asylbek, 04.12.2026 (16:58): a tester "looks for Joba in the recent documents". Jaz Joba is a separate program, so
+its projects never got into the history of LibreOffice - like the PDFs of Jaz Qujat before 0075.
+- The Centre reads the list of Jaz Joba (%LOCALAPPDATA%\Jaz Office\JazJoba\recent.txt, full paths, the last one
+  first - jazjoba.exe 26.8.0.2+, 0057) every 3 seconds with its settings and adds the .joba projects opened since its
+  last look to the recent documents, the oldest first (VCLSettings/Jaz/CentreJobaSeen - the project that was on top;
+  at the first look the 5 last projects). Their picture is the icon of Joba, the second line "Joba".
+- The tile of recent documents gets the chip "Joba" (All / Matin / Keste / Korme / Qujat / Joba) when jazjoba.exe
+  is installed; a click on a project starts jazjoba.exe with it.
+- New type jaz_Joba_Project (extension joba) with the detect service and content handler
+  org.jazoffice.comp.framework.JazJobaHandler (core-patches/overlay/framework/source/dispatch/jazjoba_handler.cxx,
+  overlay/filter/source/config/fragments/types/jaz_Joba_Project.xcu and
+  contenthandlers/org_jazoffice_comp_framework_JazJobaHandler.xcu): File > Open, File > Recent Documents, the page
+  "All documents", drag and drop hand a .joba file to jazjoba.exe, as 0013 does for PDF. Before, LibreOffice
+  could not open it at all.
+
+Files: filter/Configuration_filter.mk, framework/Library_fwk.mk, framework/util/fwk.component,
+officecfg/registry/schema/org/openoffice/VCL.xcs, sfx2/source/dialog/backingwindow.cxx,
+sfx2/source/dialog/backingwindow.hxx
+
+--- a/filter/Configuration_filter.mk
++++ b/filter/Configuration_filter.mk
+@@ -266,6 +266,7 @@
+ $(eval $(call filter_Configuration_add_types,fcfg_langpack,fcfg_base_types.xcu,filter/source/config/fragments/types,\
+ 	writer_web_HTML_help \
+ 	oxt_OpenOffice_Extension \
++	jaz_Joba_Project \
+ 	wav_Wave_Audio_File \
+ 	component_Bibliography \
+ 	component_DB \
+@@ -280,6 +281,7 @@
+ 	frameloaders/com_sun_star_sdb_ContentLoader \
+ 	contenthandlers/com_sun_star_comp_framework_SoundHandler \
+ 	contenthandlers/com_sun_star_comp_framework_oxt_handler \
++	contenthandlers/org_jazoffice_comp_framework_JazJobaHandler \
+ 	contenthandlers/org_jazoffice_comp_framework_JazPdfHandler \
+ ))
+ 
+--- a/framework/Library_fwk.mk
++++ b/framework/Library_fwk.mk
+@@ -90,6 +90,7 @@
+     framework/source/dispatch/dispatchdisabler \
+     framework/source/dispatch/mailtodispatcher \
+     framework/source/dispatch/oxt_handler \
++    framework/source/dispatch/jazjoba_handler \
+     framework/source/dispatch/jazpdf_handler \
+     framework/source/dispatch/popupmenudispatcher \
+     framework/source/dispatch/servicehandler \
+--- a/framework/util/fwk.component
++++ b/framework/util/fwk.component
+@@ -282,6 +282,10 @@
+     constructor="framework_Oxt_Handler_get_implementation">
+     <service name="com.sun.star.frame.ContentHandler"/>
+   </implementation>
++  <implementation name="org.jazoffice.comp.framework.JazJobaHandler"
++    constructor="framework_JazJobaHandler_get_implementation">
++    <service name="com.sun.star.frame.ContentHandler"/>
++  </implementation>
+   <implementation name="org.jazoffice.comp.framework.JazPdfHandler"
+     constructor="framework_JazPdfHandler_get_implementation">
+     <service name="com.sun.star.frame.ContentHandler"/>
+--- a/officecfg/registry/schema/org/openoffice/VCL.xcs
++++ b/officecfg/registry/schema/org/openoffice/VCL.xcs
+@@ -199,6 +199,14 @@
+                     </info>
+                     <value/>
+                 </prop>
++                <prop oor:name="CentreJobaSeen" oor:type="xs:string" oor:nillable="false">
++                    <!-- Jaz Office 0082: sfx2/source/dialog/backingwindow.cxx -->
++                    <info>
++                        <desc>Jaz Office Centre: the project of Jaz Joba that was on top of its list (%LOCALAPPDATA%\Jaz Office\JazJoba\recent.txt) at the last look; the projects above it are added to the recent documents.</desc>
++                        <label>Centre: recent project taken from Jaz Joba</label>
++                    </info>
++                    <value/>
++                </prop>
+                 <prop oor:name="CentreToday" oor:type="xs:string" oor:nillable="false">
+                     <!-- Jaz Office Centre: sfx2/source/dialog/backingwindow.cxx; written by the extension jaz-settings -->
+                     <info>
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -3304,10 +3304,12 @@
+             const tools::Long nTitle = TextWidth(rDev, aTitle, 14, WEIGHT_SEMIBOLD);
+             Text(rDev, tools::Rectangle(Point(r.Left(), y), Size(nTitle + P(4), P(30))), aTitle, 14, WEIGHT_SEMIBOLD, mp.aText);
+             tools::Long x = r.Left() + nTitle + P(14);
+-            // 0075: Qujat - the PDF documents (request 03.12.2026: "no PDF files")
++            // 0075: Qujat - the PDF documents (request 03.12.2026: "no PDF files"); 0082: Joba - the projects
++            // (04.12.2026: "he looks for Joba in the recent documents"), when Jaz Joba is installed
+             const OUString aChips[] = { mrModel.T(u"filter_all"_ustr, u"All"_ustr), u"Matin"_ustr, u"Keste"_ustr, u"Korme"_ustr,
+-                                        u"Qujat"_ustr };
+-            for (int i = 0; i < 5; ++i)
++                                        u"Qujat"_ustr, u"Joba"_ustr };
++            const int nChips = mrModel.bJoba ? 6 : 5;
++            for (int i = 0; i < nChips; ++i)
+             {
+                 const tools::Long w2 = TextWidth(rDev, aChips[i], 12, i == mnDocFilter ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL) + P(22);
+                 if (x + w2 > aLink.Left() - P(8))
+@@ -3325,10 +3327,10 @@
+             }
+         }
+         y += P(42);
+-        static const std::u16string_view aFilters[] = { u"", u"matin", u"keste", u"korme", u"qujat" };
++        static const std::u16string_view aFilters[] = { u"", u"matin", u"keste", u"korme", u"qujat", u"joba" };
+         std::vector<size_t> aShown;
+         for (size_t i = 0; i < mrModel.aDocs.size() && aShown.size() < 6; ++i)
+-            if (mnDocFilter <= 0 || mnDocFilter > 4 || mrModel.aDocs[i].aKind == aFilters[mnDocFilter])
++            if (mnDocFilter <= 0 || mnDocFilter > 5 || mrModel.aDocs[i].aKind == aFilters[mnDocFilter])
+                 aShown.push_back(i);
+         if (aShown.empty())
+         {
+@@ -4218,8 +4220,11 @@
+         aStatus = aStatus.isEmpty() ? maJazLangNote : OUString(maJazLangNote + "\n" + aStatus);
+     if (!maJazThemeNote.isEmpty()) // 0075: the window theme of the programs waits for the next start
+         aStatus = aStatus.isEmpty() ? maJazThemeNote : OUString(maJazThemeNote + "\n" + aStatus);
+-    // 0075: the PDF documents opened in Jaz Qujat since the last look go to the recent documents
+-    if (importJazQujatRecent())
++    // 0075: the PDF documents opened in Jaz Qujat since the last look go to the recent documents;
++    // 0082: the projects opened in Jaz Joba too
++    const bool bNewPdf = importJazQujatRecent();
++    const bool bNewProjects = importJazJobaRecent();
++    if (bNewPdf || bNewProjects)
+         refreshJazRecent();
+     OUString aSeasonChosen;
+     bool bTaxPinned = false;
+@@ -5359,6 +5364,69 @@
+     return true;
+ }
+ 
++// Jaz Office 0082: the projects of Jaz Joba in the recent documents (04.12.2026: a tester looked for Joba there).
++// jazjoba.exe writes %LOCALAPPDATA%\Jaz Office\JazJoba\recent.txt - full paths, the last one first, no times
++// (0057). The Centre keeps the path that was on top at its last look (VCLSettings/Jaz/CentreJobaSeen): the paths
++// above it are new and go to the recent documents of Jaz Office, the oldest first, so the last one is on top. At
++// the first look (nothing kept) the 5 last projects go there. Only .joba files: other files that Jaz Joba opens
++// (Microsoft Project XML) are not Joba's in Jaz Office. A click opens the project in Jaz Joba (open:, and the
++// content handler org.jazoffice.comp.framework.JazJobaHandler for File > Recent Documents and the page
++// "All documents").
++bool BackingWindow::importJazJobaRecent()
++{
++    if (jazJobaProgram().isEmpty())
++        return false;
++    const OUString aList(jazJobaRecent());
++    if (aList.isEmpty())
++        return false;
++    std::vector<OUString> aPaths;
++    for (sal_Int32 nIndex = 0; nIndex >= 0 && aPaths.size() < 20;)
++    {
++        const OUString aPath(aList.getToken(0, '\n', nIndex).trim());
++        if (aPath.getLength() > 5 && aPath.endsWithIgnoreAsciiCase(".joba")
++            && std::find(aPaths.begin(), aPaths.end(), aPath) == aPaths.end())
++            aPaths.push_back(aPath);
++    }
++    if (aPaths.empty())
++        return false;
++    OUString aSeen;
++    try
++    {
++        aSeen = officecfg::VCL::VCLSettings::Jaz::CentreJobaSeen::get();
++    }
++    catch (const Exception&)
++    {
++    }
++    if (aSeen == aPaths.front())
++        return false;
++    size_t nNew = static_cast<size_t>(std::find(aPaths.begin(), aPaths.end(), aSeen) - aPaths.begin());
++    if (aSeen.isEmpty() || nNew > 5)
++        nNew = std::min<size_t>(nNew, 5);
++    for (size_t i = nNew; i-- > 0;)
++    {
++        const OUString& rPath = aPaths[i];
++        OUString aURL;
++        if (osl::FileBase::getFileURLFromSystemPath(rPath, aURL) != osl::FileBase::E_None)
++            continue;
++        osl::DirectoryItem aItem;
++        if (!rPath.startsWith("\\\\") && osl::DirectoryItem::get(aURL, aItem) != osl::FileBase::E_None)
++            continue;
++        const INetURLObject aObj(aURL);
++        SvtHistoryOptions::AppendItem(EHistoryType::PickList, aURL, OUString(),
++                                      aObj.GetLastName(INetURLObject::DecodeMechanism::WithCharset), std::nullopt, std::nullopt);
++    }
++    try
++    {
++        std::shared_ptr<comphelper::ConfigurationChanges> xChanges(comphelper::ConfigurationChanges::create());
++        officecfg::VCL::VCLSettings::Jaz::CentreJobaSeen::set(aPaths.front(), xChanges);
++        xChanges->commit();
++    }
++    catch (const Exception&)
++    {
++    }
++    return nNew > 0;
++}
++
+ // Jaz Office Centre v7: what the tiles and the top bar start
+ IMPL_LINK(BackingWindow, JazBentoActionHdl, const OUString&, rAction, void)
+ {
+@@ -5421,6 +5489,15 @@
+         if (n < 0 || o3tl::make_unsigned(n) >= mpJazModel->aDocs.size())
+             return;
+         const JazBentoModel::Doc& rDoc = mpJazModel->aDocs[n];
++        // 0082: a project of Jaz Joba opens in Jaz Joba (the content handler of 0082 does the same for the other
++        // ways to open it; here it is direct)
++        OUString aJobaPath;
++        if (rDoc.aKind == "joba" && !jazJobaProgram().isEmpty()
++            && osl::FileBase::getSystemPathFromFileURL(rDoc.aURL, aJobaPath) == osl::FileBase::E_None)
++        {
++            jazStart(jazJobaProgram(), "\"" + aJobaPath + "\"");
++            return;
++        }
+         Sequence<PropertyValue> aArgs(aOpenArgs);
+         if (rDoc.bReadOnly)
+         {
+--- a/sfx2/source/dialog/backingwindow.hxx
++++ b/sfx2/source/dialog/backingwindow.hxx
+@@ -233,6 +233,8 @@
+     void refreshJazDocs();
+     // 0075: the PDF documents opened in Jaz Qujat go to the recent documents
+     bool importJazQujatRecent();
++    // 0082: the projects opened in Jaz Joba go to the recent documents
++    bool importJazJobaRecent();
+     // 0075: the season of the picture chosen with its dots (empty - by the calendar)
+     void setJazCentreSeason(const OUString& rSeason);
+     void jazSetLanguage(const OUString& rId);

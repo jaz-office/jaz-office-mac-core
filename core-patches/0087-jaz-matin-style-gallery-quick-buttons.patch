@@ -1,0 +1,264 @@
+Jaz Office 0087: Matin Home tab - a smaller style gallery and frequently used buttons next to it, like Word
+
+Feedback 06.12.2026 (Asylbek, screenshot of Matin, Home > Style): "the styles take too much space; leave e.g.
+Обычный, Основной текст, Заголовок 1 - the rest by scrolling - and in the free space put 3-5 frequently used
+buttons". On a wide screen the gallery stretched over all the free width of the tab.
+- svx/source/tbxctrls/StylesPreviewWindow.cxx (StylesPreviewWindow_Impl::SetOptimalSize): the gallery is three
+  tiles wide (a tile is the 100 x 30 px preview with 3 px padding on each side) plus the vertical scrollbar; the
+  first three styles of Writer are Standard, Text Body, Heading 1 (StylesPreviewToolBoxControl), the rest scroll.
+- sw/uiconfig/swriter/ui/notebookbar.ui: the gallery and its group no longer expand (hexpand / expand False);
+  a new group right after "Style" (blank label, like the EDS / mail column of 0078), small buttons with icon and
+  label in two rows: Table (with the grid drop-down), Image | Page Break, Page Number (0021 wizard) | Styles
+  (the Styles deck of the sidebar, all styles). Labels and icons come from the commands (already translated in
+  kk / ru / en). On a narrow window the group goes to the ">>" overflow of the tab, like the other groups.
+- solenv/sanitizers/ui/modules/swriter.suppr: button-no-label lines for the five new tool buttons.
+Checked in LibreOffice 26.2 with this notebookbar.ui from the user profile: 1900 px - all five buttons next to
+the gallery; 1500 px - the group is under ">>".
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, svx/source/tbxctrls/StylesPreviewWindow.cxx,
+solenv/sanitizers/ui/modules/swriter.suppr
+
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -567,6 +567,11 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSendMail'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazTable'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazImage'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazPageBreak'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazPageNumber'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazStyles'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingual'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualCheck'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualSplit'] button-no-label
+diff -ruN a/svx/source/tbxctrls/StylesPreviewWindow.cxx b/svx/source/tbxctrls/StylesPreviewWindow.cxx
+--- a/svx/source/tbxctrls/StylesPreviewWindow.cxx
++++ b/svx/source/tbxctrls/StylesPreviewWindow.cxx
+@@ -732,6 +732,20 @@
+     InterimItemWindow::dispose();
+ }
+ 
+-void StylesPreviewWindow_Impl::SetOptimalSize() { SetSizePixel(get_preferred_size()); }
++void StylesPreviewWindow_Impl::SetOptimalSize()
++{
++    // Jaz Office 0087: the gallery shows three styles in a row ("Обычный", "Основной текст",
++    // "Заголовок 1"), the rest scroll, like the style gallery of Word; the ribbon no longer stretches
++    // it over the free width, there are frequently used buttons next to it (notebookbar.ui).
++    // A tile is the 100 x 30 px preview (GetCachedPreview) plus 3 px padding on each side; then
++    // the vertical scrollbar and the frame.
++    Size aSize(get_preferred_size());
++    const tools::Long nJazTile = 100 + 2 * 3;
++    const tools::Long nJazWidth
++        = 3 * nJazTile + GetSettings().GetStyleSettings().GetScrollBarSize() + 8;
++    if (aSize.Width() < nJazWidth)
++        aSize.setWidth(nJazWidth);
++    SetSizePixel(aSize);
++}
+ 
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab cinoptions=b1,g0,N-s cinkeys+=0=break: */
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -4021,7 +4021,6 @@
+                         <property name="margin-end">3</property>
+                         <property name="margin-top">6</property>
+                         <property name="margin-bottom">6</property>
+-                        <property name="hexpand">True</property>
+                         <child>
+                           <object class="GtkLabel" id="lbHomeStyle">
+                             <property name="visible">True</property>
+@@ -4059,7 +4058,6 @@
+                           <object class="sfxlo-NotebookbarToolBox" id="bxHomeStylesPreview">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="hexpand">True</property>
+                             <property name="vexpand">True</property>
+                             <property name="toolbar-style">icons</property>
+                             <property name="show-arrow">False</property>
+@@ -4070,7 +4068,7 @@
+                                 <property name="action-name">.uno:StylesPreview</property>
+                               </object>
+                               <packing>
+-                                <property name="expand">True</property>
++                                <property name="expand">False</property>
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
+@@ -4091,6 +4089,175 @@
+                         <property name="position">4</property>
+                       </packing>
+                     </child>
++                    <child>
++                      <!-- Jaz Office 0087: frequently used buttons in the place the style gallery freed -->
++                      <!-- n-columns=4 n-rows=3 -->
++                      <object class="GtkGrid" id="gdHomeJazQuick">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">3</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbHomeJazQuick">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label"> </property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdHomeJazQuick"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazTable">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazTable">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:InsertTable</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazImage">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazImage">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:InsertGraphic</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazPageBreak">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazPageBreak">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:InsertPagebreak</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazPageNumber">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazPageNumber">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:PageNumberWizard</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazStyles">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazStyles">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:DesignerDialog</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbHomeJazQuick"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">5</property>
++                      </packing>
++                    </child>
+                   </object>
+                   <packing>
+                     <property name="expand">True</property>

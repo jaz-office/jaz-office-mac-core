@@ -1,0 +1,74 @@
+Jaz Office 0112: the ribbon - a group that comes back from the ">>" popup keeps its own background (no black block)
+
+Asylbek, 14.12.2026 13:10 (sandbox, Matin, Insert tab, screenshots 2-3): "after pressing the arrows at the side it
+became dark" - the partly shown group "Text" (Text Box, Special Character) was a black block. NotebookbarPopup gives
+the windows it shows the dialog colour (ApplyBackground) and, when it closes, a transparent wallpaper
+(RemoveBackground) - on Windows that is drawn black. Since 0092 the partly shown group comes back to the ribbon at
+once, so the black was visible. Now ApplyBackground remembers what each window had (a wallpaper or none) and
+RemoveBackground gives exactly that back and repaints the window.
+
+Files: vcl/source/control/NotebookbarPopup.cxx
+
+diff -ruN a/vcl/source/control/NotebookbarPopup.cxx b/vcl/source/control/NotebookbarPopup.cxx
+--- a/vcl/source/control/NotebookbarPopup.cxx	2026-12-14 08:15:03.788371352 +0000
++++ b/vcl/source/control/NotebookbarPopup.cxx	2026-12-14 08:15:13.054371156 +0000
+@@ -13,6 +13,27 @@
+ #include <IPrioritable.hxx>
+ #include <NotebookbarPopup.hxx>
+ 
++#include <map>
++
++namespace
++{
++// Jaz Office 0112: what a window had before the popup of ">>" gave it its own background. Asylbek, 14.12.2026
++// (Matin, Insert tab): after ">>" the partly shown group "Text" came back black - RemoveBackground gave every window a
++// transparent wallpaper, which is drawn black on Windows. Now each window gets back exactly what it had. The windows
++// are keys only (never dereferenced from here); an entry is dropped when its background is given back.
++struct JazSavedBackground
++{
++    bool bHad;
++    Wallpaper aWallpaper;
++};
++
++std::map<const vcl::Window*, JazSavedBackground>& jazSavedBackgrounds()
++{
++    static std::map<const vcl::Window*, JazSavedBackground> aSaved;
++    return aSaved;
++}
++}
++
+ NotebookbarPopup::NotebookbarPopup(const VclPtr<VclHBox>& pParent)
+     : FloatingWindow(pParent, u"Popup"_ustr, u"sfx/ui/notebookbarpopup.ui"_ustr)
+     , m_pParent(pParent)
+@@ -115,6 +136,9 @@
+ 
+ void NotebookbarPopup::ApplyBackground(vcl::Window* pWindow)
+ {
++    // Jaz Office 0112: remember the background to give it back after the popup (the first one stays)
++    jazSavedBackgrounds().emplace(pWindow,
++                                  JazSavedBackground{ pWindow->IsBackground(), pWindow->GetBackground() });
+     pWindow->SetBackground(GetSettings().GetStyleSettings().GetDialogColor());
+ 
+     sal_Int32 nNext = 0;
+@@ -132,7 +156,20 @@
+ 
+ void NotebookbarPopup::RemoveBackground(vcl::Window* pWindow)
+ {
+-    pWindow->SetBackground(Wallpaper(COL_TRANSPARENT));
++    // Jaz Office 0112: the background the window had before the popup, not a transparent one (black on Windows)
++    auto& rSaved = jazSavedBackgrounds();
++    auto it = rSaved.find(pWindow);
++    if (it != rSaved.end())
++    {
++        if (it->second.bHad)
++            pWindow->SetBackground(it->second.aWallpaper);
++        else
++            pWindow->SetBackground();
++        rSaved.erase(it);
++    }
++    else
++        pWindow->SetBackground(Wallpaper(COL_TRANSPARENT));
++    pWindow->Invalidate();
+ 
+     sal_Int32 nNext = 0;
+     VclPtr<vcl::Window> pChild = pWindow->GetChild(nNext);

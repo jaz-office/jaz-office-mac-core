@@ -1,0 +1,57 @@
+Jaz Office 0060: the "Dark Mode" button switches back to light (View tab of Matin, Keste, Korme)
+
+Feedback 01.12.2026 (pilot): with Windows in dark mode, Keste was dark and the "Dark Mode" button on the
+View tab did nothing. The LibreOffice UI theme is off by default (Appearance/LibreOfficeTheme = 0), so
+ThemeColors never gets a name; the command took the empty name for a "custom theme", which the button
+must not override, and changed nothing.
+- FN_CHANGE_THEME: an empty ThemeColors name means the scheme of the colour settings (or Automatic), so
+  the button toggles Light <-> Dark as intended (the colour scheme and Appearance: Light / Dark).
+- Windows: after the switch the system settings are merged again (as after a change of the Windows
+  colours), so the Jaz soft look, the selection colours and the icons follow at once, not after a restart.
+
+File: sfx2/source/appl/appserv.cxx
+--- a/sfx2/source/appl/appserv.cxx
++++ b/sfx2/source/appl/appserv.cxx
+@@ -75,6 +75,7 @@
+ #include <vcl/EnumContext.hxx>
+ #include <vcl/themecolors.hxx>
+ #include <vcl/svapp.hxx>
++#include <vcl/settings.hxx>
+ 
+ #include <unotools/moduleoptions.hxx>
+ #include <unotools/securityoptions.hxx>
+@@ -706,6 +707,13 @@
+         {
+             const SfxStringItem* pNewThemeArg = rReq.GetArg(FN_PARAM_NEW_THEME);
+             OUString sSchemeName = ThemeColors::GetThemeColors().GetThemeName();
++            // Jaz Office: the LibreOffice UI theme is off by default (Appearance/LibreOfficeTheme = 0),
++            // then ThemeColors has no name, the empty name counted as a "custom theme" and the
++            // "Dark Mode" button did nothing - take the scheme of the colour settings instead
++            if (sSchemeName.isEmpty())
++                sSchemeName = aEditableConfig.GetCurrentSchemeName();
++            if (sSchemeName.isEmpty())
++                sSchemeName = svtools::AUTOMATIC_COLOR_SCHEME;
+             AppearanceMode eAppearnceMode = MiscSettings::GetAppColorMode();
+ 
+             if (!pNewThemeArg)
+@@ -752,6 +760,20 @@
+                     aEditableConfig.LoadScheme(sSchemeName);
+             }
+ 
++#ifdef _WIN32
++            // Jaz Office: on Windows the window colours (the Jaz soft look, icons) follow the light or
++            // dark mode when the system settings are merged; merge them again, as after a change of the
++            // Windows colours, so the whole window switches at once and not only after a restart
++            if (!bIsLOK)
++            {
++                AllSettings aSettings = Application::GetSettings();
++                Application::MergeSystemSettings(aSettings);
++                if (Application* pApp = GetpApp())
++                    pApp->OverrideSystemSettings(aSettings);
++                Application::SetSettings(aSettings);
++            }
++#endif
++
+             Invalidate(FN_CHANGE_THEME);
+             break;
+         }

@@ -1,0 +1,227 @@
+Jaz Office 0123: Review tab of Matin, Keste and Korme - "Tasks in Jaz Joba" from @mentions in comments
+
+Asylbek 18.12.2026: "tasks in Joba from @mentions in comments". A comment such as "@Aigerim prepare the estimate by
+25.12" becomes a Jaz Joba task: the person mentioned is the assignee, the date is the deadline, the note keeps the
+comment, its author, the document path and the place (quoted text, cell, slide). The command is
+vnd.jaz.tools:joba-tasks of jaz-settings 0.38.0 (code: jaz_jobatasks.py); this patch only puts its
+button into the Comments group of the Review tab:
+- Matin: new column 3 of gdReviewComments (separator moves to 4, group label spans 4 columns);
+- Keste: new column 4 (separator to 5, label spans 5), next to "Next / Previous Comment" (0109);
+- Korme: free place (3, 1) under "Show Comments".
+Icon: link to the existing checkbox picture in colibre, colibre_dark, sukapura, sukapura_dark.
+Made on top of 0121 (sc notebookbar.ui and links.txt).
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, sc/uiconfig/scalc/ui/notebookbar.ui,
+sd/uiconfig/simpress/ui/notebookbar.ui, icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt,
+solenv/sanitizers/ui/modules/{scalc,swriter,simpress}.suppr (the new buttons have no own label, like other Jaz ribbon buttons)
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt
++++ b/icon-themes/colibre/links.txt
+@@ -2906,3 +2906,8 @@
+ cmd/32/duplicate.png cmd/32/duplicatepage.png
+ cmd/lc_duplicate.png cmd/lc_duplicatepage.png
+ cmd/sc_duplicate.png cmd/sc_duplicatepage.png
++
++# Jaz Office 0123: Jaz Joba tasks from @mentions in comments (vnd.jaz.tools:joba-tasks) - Review tab
++cmd/32/joba-tasks.png cmd/32/checkbox.png
++cmd/lc_joba-tasks.png cmd/lc_checkbox.png
++cmd/sc_joba-tasks.png cmd/sc_checkbox.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt
++++ b/icon-themes/colibre_dark/links.txt
+@@ -2891,3 +2891,8 @@
+ cmd/32/duplicate.png cmd/32/duplicatepage.png
+ cmd/lc_duplicate.png cmd/lc_duplicatepage.png
+ cmd/sc_duplicate.png cmd/sc_duplicatepage.png
++
++# Jaz Office 0123: Jaz Joba tasks from @mentions in comments (vnd.jaz.tools:joba-tasks) - Review tab
++cmd/32/joba-tasks.png cmd/32/checkbox.png
++cmd/lc_joba-tasks.png cmd/lc_checkbox.png
++cmd/sc_joba-tasks.png cmd/sc_checkbox.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt
++++ b/icon-themes/sukapura/links.txt
+@@ -2926,3 +2926,8 @@
+ cmd/32/duplicate.png cmd/32/duplicatepage.png
+ cmd/lc_duplicate.png cmd/lc_duplicatepage.png
+ cmd/sc_duplicate.png cmd/sc_duplicatepage.png
++
++# Jaz Office 0123: Jaz Joba tasks from @mentions in comments (vnd.jaz.tools:joba-tasks) - Review tab
++cmd/32/joba-tasks.png cmd/32/checkbox.png
++cmd/lc_joba-tasks.png cmd/lc_checkbox.png
++cmd/sc_joba-tasks.png cmd/sc_checkbox.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt
++++ b/icon-themes/sukapura_dark/links.txt
+@@ -2916,3 +2916,8 @@
+ cmd/32/duplicate.png cmd/32/duplicatepage.png
+ cmd/lc_duplicate.png cmd/lc_duplicatepage.png
+ cmd/sc_duplicate.png cmd/sc_duplicatepage.png
++
++# Jaz Office 0123: Jaz Joba tasks from @mentions in comments (vnd.jaz.tools:joba-tasks) - Review tab
++cmd/32/joba-tasks.png cmd/32/checkbox.png
++cmd/lc_joba-tasks.png cmd/lc_checkbox.png
++cmd/sc_joba-tasks.png cmd/sc_checkbox.png
+diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -8956,7 +8956,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -8966,7 +8966,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -9157,6 +9157,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz123Box2">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewJobaTasksCalc">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:joba-tasks</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbReviewComments"/>
+                         </accessibility>
+diff -ruN a/sd/uiconfig/simpress/ui/notebookbar.ui b/sd/uiconfig/simpress/ui/notebookbar.ui
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui
+@@ -6842,6 +6842,30 @@
+                             <property name="height">2</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz123Box3">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewJobaTasksImpress">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:joba-tasks</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbReviewComments"/>
+                         </accessibility>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -827,3 +827,4 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFormulaHelp'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazDataReconcile'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazDataToNumber'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewJobaTasksCalc'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/simpress.suppr b/solenv/sanitizers/ui/modules/simpress.suppr
+--- a/solenv/sanitizers/ui/modules/simpress.suppr
++++ b/solenv/sanitizers/ui/modules/simpress.suppr
+@@ -674,3 +674,4 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazFileVersions'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazInsertStamp'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewJobaTasksImpress'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -602,3 +602,4 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazInsertPhotoReport'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazFileAnon'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazInsertRegNo'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewJobaTasks'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -8022,7 +8022,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">3</property>
++                            <property name="width">4</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -8035,7 +8035,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -8165,6 +8165,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz123Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewJobaTasks">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:joba-tasks</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbReviewComments"/>
+                         </accessibility>

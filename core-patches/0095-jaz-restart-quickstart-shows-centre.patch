@@ -1,0 +1,58 @@
+Jaz Office 0095: after a restart the quick starter shows the Centre again
+
+Asylbek, 08.12.2026: "when I change the language in the Jaz Centre, the Centre closes". Checked on his PC: Jaz Office
+runs as the quick starter (jaz-settings 0.30: 12 GB of memory and more - quickstart.exe at Windows logon starts
+soffice --quickstart, the tray icon). Қаз / Рус / Eng in the Centre restarts Jaz Office (0072, OfficeRestartManager),
+and the new process gets the same command line - "--quickstart" - so it came back only as the tray icon: the Centre
+was gone, and only "Jaz Office" from the Start menu showed it again (already in the new language). A normal start
+(Matin, the Centre shortcut) was not affected - there the restart opens the Centre (07.12, checked).
+- DoRestartActionsIfNecessary remembers that this run comes from a restart (Setup/Office/OfficeRestartInProgress).
+- Desktop::OpenClients: a quick starter that was restarted, with no window and nothing else to open, shows the
+  Centre (ShowBackingComponent) instead of staying in the tray. A start at Windows logon is not a restart - no window,
+  as before.
+
+Files: desktop/source/app/app.cxx
+
+diff -ruN a/desktop/source/app/app.cxx b/desktop/source/app/app.cxx
+--- a/desktop/source/app/app.cxx	2026-12-08 10:59:51.214627458 +0500
++++ b/desktop/source/app/app.cxx	2026-12-08 11:00:06.840280500 +0500
+@@ -324,6 +324,9 @@
+     }
+ }
+ 
++// Jaz Office 0095: this run of the office comes from a restart (the interface language in the Centre, Options ...)
++bool g_bJazRestarted = false;
++
+ void DoRestartActionsIfNecessary(bool quickstart) {
+     if (!quickstart)
+         return;
+@@ -335,6 +338,7 @@
+             officecfg::Setup::Office::OfficeRestartInProgress::set(
+                 false, batch);
+             batch->commit();
++            g_bJazRestarted = true;
+             css::office::Quickstart::createStart(
+                 comphelper::getProcessComponentContext(),
+                 shouldLaunchQuickstart());
+@@ -2222,6 +2226,21 @@
+ 
+     if ( rArgs.IsQuickstart() || rArgs.IsInvisible() || Application::AnyInput( VclInputFlags::APPEVENT ) )
+     {
++        // Jaz Office 0095 (Asylbek, 08.12.2026: "I change the language in the Centre - the Centre closes"): the office
++        // that runs as the quick starter (quickstart.exe -> soffice --quickstart, the tray icon) restarts with the
++        // same command line, so after a restart it came back only as the tray icon. A restart is always asked for
++        // from a window - show the Centre again.
++        if (g_bJazRestarted && rArgs.IsQuickstart() && !rArgs.IsInvisible()
++            && !Application::AnyInput(VclInputFlags::APPEVENT))
++        {
++            g_bJazRestarted = false;
++            SvtModuleOptions aOpt;
++            if (aOpt.IsModuleInstalled(SvtModuleOptions::EModule::STARTMODULE))
++            {
++                ShowBackingComponent(nullptr);
++                return;
++            }
++        }
+         EnsureStartCenterFallbackMenubar();
+         // soffice was started as tray icon ...
+         return;

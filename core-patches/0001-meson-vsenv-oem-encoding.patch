@@ -1,0 +1,16 @@
+Jaz Office: meson читает вывод vcvars в кодировке консоли (OEM).
+На русской Windows вывод команды SET идёт в cp866, а meson декодировал его как cp1251 и падал
+(UnicodeDecodeError 0x98) при сборке harfbuzz. Основа: libreoffice-26.8.2.2
+
+--- a/external/meson/UnpackedTarball_meson.mk
++++ b/external/meson/UnpackedTarball_meson.mk
+@@ -25,7 +25,8 @@
+ endif
+ 
+ $(eval $(call gb_UnpackedTarball_set_post_action,meson,\
+-    sed -i -e "s/-latest/$(meson_vsversion)/" mesonbuild/utils/vsenv.py \
++    sed -i -e "s/-latest/$(meson_vsversion)/" \
++        -e "s/encoding=locale.getpreferredencoding(False)/encoding='oem'/" mesonbuild/utils/vsenv.py \
+ ))
+ endif
+ # vim: set noet sw=4 ts=4:

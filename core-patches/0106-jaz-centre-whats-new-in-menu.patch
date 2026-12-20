@@ -1,0 +1,145 @@
+Jaz Office 0106: Centre - "What's new" moved from the home page to the "..." menu
+
+Asylbek, 09.12.2026 (17:32): "move What's new somewhere into a menu - it is not needed on the home page, nobody
+will read it". The right column of the home page does not show "What's new" any more (before: a folded head on
+top, 0067/0096). The top tile is only for the server announcements; without them the shortcuts (wide page, 0096)
+or the company links / templates (narrow page) start at the top of the column.
+"..." (top right) -> "What's new" (the Centre text "whats_new"; for two weeks after an update with the mark
+"New" - "whats_new_badge" from jaz-settings) opens the home page and shows "What's new" unfolded in its usual
+place (over the announcements, if there are any); the arrow in its head closes it again. The item is hidden when
+jaz-settings sends no "What's new" lines.
+
+Files: sfx2/source/dialog/backingwindow.cxx, sfx2/uiconfig/ui/startcenter.ui
+
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-09 17:41:11.435960560 +0500
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-09 17:41:11.445625327 +0500
+@@ -1747,6 +1747,14 @@
+     }
+     /// where the last action was started (to open a menu under it)
+     const tools::Rectangle& GetActionRect() const { return maActionRect; }
++    /// 0106: "... -> What's new" - the tile is shown (unfolded) until its arrow closes it; the page does not change
++    /// its height
++    void ShowWhatsNew()
++    {
++        mbNewsOpen = true;
++        mbNewSeen = true;
++        Invalidate();
++    }
+ 
+     /// 0089: the sizes of the panels chosen by the person (VCLSettings/Jaz/CentreLayout: "side=0.22;split=0.5;top=0.4";
+     /// empty or a share out of its limits - as the five columns)
+@@ -2621,8 +2629,9 @@
+         if (!mrModel.aLinks.empty())
+             return KbTile::Templates;
+         // "What's new" goes here when the top tile has the announcements; otherwise it is up there already
+-        // (before 0067 it was then shown twice) and the templates above take the whole place
+-        return mrModel.aNews.empty() ? KbTile::None : KbTile::WhatsNew;
++        // (before 0067 it was then shown twice) and the templates above take the whole place.
++        // 0106: and only after "... -> What's new" - it is not on the home page by itself any more
++        return (mrModel.aNews.empty() || !mbNewsOpen) ? KbTile::None : KbTile::WhatsNew;
+     }
+ 
+     struct Tiles
+@@ -2735,13 +2744,18 @@
+             // 0096: the third column - "What's new" (or the announcements) on top, the shortcuts in the middle, the
+             // knowledge base or "Work together" at the bottom; the templates have their own column now
+             t.eKb = !mrModel.aKb.empty() ? KbTile::Kb : (!mrModel.bServer && !mrModel.bNoServer) ? KbTile::Promo : KbTile::None;
+-            t.bNewFolded = !mbNewsOpen && bTopNew;
+-            const tools::Long nTopH = t.bNewFolded ? P(56) : std::min<tools::Long>(P(236), aCol.GetHeight() / 2);
++            // 0106 (09.12.2026, 17:32: "nobody reads What's new on the home page - move it to a menu"): the top
++            // tile is only for the announcements; "What's new" is shown there (over the announcements) only after
++            // "... -> What's new", and its arrow closes it. Nothing on top - the shortcuts take the place
++            const bool bTopTile = !bTopNew || mbNewsOpen;
++            t.bNewFolded = false;
++            const tools::Long nTopH = bTopTile ? std::min<tools::Long>(P(236), aCol.GetHeight() / 2) : 0;
+             const tools::Long nKbH = t.eKb == KbTile::None ? 0 : std::min<tools::Long>(P(176), aCol.GetHeight() / 3);
+-            t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nTopH));
++            if (bTopTile)
++                t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nTopH));
+             if (nKbH > 0)
+                 t.aKb = tools::Rectangle(Point(aCol.Left(), aCol.Bottom() + 1 - nKbH), Size(aCol.GetWidth(), nKbH));
+-            const tools::Long nMidTop = t.aNews.Bottom() + 1 + nGap;
++            const tools::Long nMidTop = bTopTile ? t.aNews.Bottom() + 1 + nGap : aCol.Top();
+             const tools::Long nMidBottom = nKbH > 0 ? t.aKb.Top() - nGap - 1 : aCol.Bottom();
+             if (nMidBottom - nMidTop >= P(110))
+                 t.aShortcuts = tools::Rectangle(Point(aCol.Left(), nMidTop), Point(aCol.Right(), nMidBottom));
+@@ -2749,14 +2763,15 @@
+         else
+         {
+             t.eKb = KbKind();
+-            t.bNewFolded = !mbNewsOpen && (bTopNew || t.eKb == KbTile::WhatsNew);
+-            const tools::Long nFold = P(56);
+-            const tools::Long nTopH = bTopNew && t.bNewFolded ? nFold : nRowH;
+-            const tools::Long nKbH = t.eKb == KbTile::None ? 0 : t.eKb == KbTile::WhatsNew && t.bNewFolded ? nFold : nRowH;
+-            t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nTopH));
++            // 0106: no folded "What's new" any more - it is there only after "... -> What's new" (unfolded)
++            const bool bTopTile = !bTopNew || mbNewsOpen;
++            t.bNewFolded = false;
++            const tools::Long nKbH = t.eKb == KbTile::None ? 0 : nRowH;
++            if (bTopTile)
++                t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nRowH));
+             if (nKbH > 0)
+                 t.aKb = tools::Rectangle(Point(aCol.Left(), aCol.Bottom() + 1 - nKbH), Size(aCol.GetWidth(), nKbH));
+-            t.aLinks = tools::Rectangle(Point(aCol.Left(), t.aNews.Bottom() + 1 + nGap),
++            t.aLinks = tools::Rectangle(Point(aCol.Left(), bTopTile ? t.aNews.Bottom() + 1 + nGap : aCol.Top()),
+                                         Point(aCol.Right(), nKbH > 0 ? t.aKb.Top() - nGap - 1 : aCol.Bottom()));
+         }
+         const tools::Long nGrid = nGridEnd;
+@@ -3095,7 +3110,12 @@
+                                     Point(r.Right() - P(fPadX), r.Bottom() - P(fPadY)));
+         };
+         PaintCreate(rDev, inner(t.aCreate));
+-        if (!mrModel.aNews.empty())
++        // 0106: no announcements and "What's new" is closed - no top tile; "What's new" opened from the menu is
++        // shown over the announcements (unless it has the bottom tile of a narrow page)
++        if (t.aNews.IsEmpty())
++        {
++        }
++        else if (!mrModel.aNews.empty() && !(mbNewsOpen && t.eKb != KbTile::WhatsNew))
+             PaintNews(rDev, inner(t.aNews));
+         else if (t.bNewFolded)
+             PaintWhatsNewFolded(rDev, t.aNews, fR);
+@@ -5406,6 +5426,12 @@
+                                      bKidsHidden ? mpJazModel->T(u"menu_kids_show"_ustr, u"Show Jaz Kids on the home page"_ustr)
+                                                  : mpJazModel->T(u"menu_kids_hide"_ustr, u"Remove Jaz Kids from the home page"_ustr));
+             mxJazMoreMenu->set_visible(u"jm_kids"_ustr, !mpJazModel->aKids.isEmpty());
++            // 0106: "What's new" is not on the home page any more - here; for two weeks after an update with the
++            // mark "New" (jaz-settings sends "whats_new_badge" only then)
++            const OUString aBadge(mpJazModel->T(u"whats_new_badge"_ustr, OUString()));
++            const OUString aWhatsNew(mpJazModel->T(u"whats_new"_ustr, u"What's new"_ustr));
++            mxJazMoreMenu->set_label(u"jm_whatsnew"_ustr, aBadge.isEmpty() ? aWhatsNew : OUString(aWhatsNew + u" · " + aBadge));
++            mxJazMoreMenu->set_visible(u"jm_whatsnew"_ustr, !mpJazModel->aNew.empty());
+         }
+         // 0105: the left button "Syzba" starts Jaz Syzba (diagrams); its text from the Centre texts
+         const OUString aSyzbaText(mpJazModel->T(u"nav_syzba"_ustr, OUString()));
+@@ -6805,6 +6831,13 @@
+             ExtLinkClickHdl(nullptr, *mxExtensionsButton);
+         else if (aId == "jm_help")
+             ClickHelpHdl(*mxHelpButton);
++        else if (aId == "jm_whatsnew" && mxJazBento)
++        {
++            // 0106: on the home page, in its usual place (the top of the right column)
++            if (mnJazPage != 0)
++                setJazPage(0);
++            mxJazBento->ShowWhatsNew();
++        }
+     }
+ }
+ 
+--- a/sfx2/uiconfig/ui/startcenter.ui	2026-12-09 17:41:11.437878066 +0500
++++ b/sfx2/uiconfig/ui/startcenter.ui	2026-12-09 17:41:11.446271344 +0500
+@@ -185,6 +185,14 @@
+         <property name="use-underline">True</property>
+       </object>
+     </child>
++    <child>
++      <object class="GtkMenuItem" id="jm_whatsnew">
++        <property name="visible">False</property>
++        <property name="can-focus">False</property>
++        <property name="label" translatable="yes" context="startcenter|jaz_more_whatsnew">What’s new</property>
++        <property name="use-underline">True</property>
++      </object>
++    </child>
+   </object>
+   <object class="GtkBox" id="StartCenter">
+     <property name="visible">True</property>

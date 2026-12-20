@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Ornek">
+    <theme-colors name="Jaz Ornek">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#1C2541" />
+        <color name="light2" color="#F6F1E7" />
+        <color name="accent1" color="#B22222" />
+        <color name="accent2" color="#1F4E9C" />
+        <color name="accent3" color="#D4AF37" />
+        <color name="accent4" color="#2E7D32" />
+        <color name="accent5" color="#6A1B9A" />
+        <color name="accent6" color="#E07A1F" />
+        <color name="hyperlink" color="#1F4E9C" />
+        <color name="followed-hyperlink" color="#6A1B9A" />
+    </theme-colors>
+</theme>

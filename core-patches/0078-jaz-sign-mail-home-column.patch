@@ -1,0 +1,304 @@
+Jaz Office 0078: Home tab - "Sign with EDS" and "Send by Email" as two half-height buttons in one column;
+no second "Sign with EDS" in the quick access bar (jaz-settings 0.16.0)
+
+Feedback of 04.12.2026 (items 2 and 3): the quick access bar (next to Print, 0062) and the Home tab both showed
+"Sign with EDS" - two buttons for one thing. And next to "Sign with EDS" people want "Send by Email" that opens
+the default mail program of Windows, without making the group wider.
+- Quick access bar of Matin, Keste, Korme and Syzba: "Sign with EDS" removed (it stays on the Home tab, on the
+  Review tab and in the File menu; the classic Standard toolbar keeps it as well).
+- Home tab, the group right after Clipboard: the big "Sign with EDS" button (0062) becomes two small buttons with
+  icon and label, one above the other, like Cut and Copy in Clipboard: "Sign with EDS" on top,
+  "Send by Email" under it. The group keeps about the same width, each button takes half of the height.
+- "Send by Email" is vnd.jaz.tools:sendmail (jaz-settings 0.16.0, jaz_tools.py): it runs .uno:SendMail on the
+  document, so jaz_mail.py takes care of computers without a MAPI mail program (Outlook, Thunderbird, mailto).
+  Short label and full tooltip in ru/kk/en - jaz-settings Commands.xcu; the icon is the standard
+  cmd/sc_sendmail.png (LibreOffice derives the image name from the command, as for "sign" in 0062).
+- UI sanitizer: button-no-label line for the new tool button (label from the command).
+
+Files: {sw/uiconfig/swriter,sc/uiconfig/scalc,sd/uiconfig/simpress,sd/uiconfig/sdraw}/ui/notebookbar.ui,
+{same}/toolbar/notebookbarshortcuts.xml, solenv/sanitizers/ui/modules/{swriter,scalc,simpress,sdraw}.suppr
+
+diff -ruN a/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml b/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
+--- a/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
++++ b/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
+@@ -14,5 +14,4 @@
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Print"/>
+-  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -3109,17 +3109,13 @@
+                           <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="valign">center</property>
+-                            <property name="vexpand">True</property>
+-                            <property name="toolbar-style">both</property>
++                            <property name="toolbar-style">both-horiz</property>
+                             <property name="show-arrow">False</property>
+-                            <property name="icon_size">3</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeJazSign">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">vnd.jaz.tools:sign</property>
+-                                <property name="icon-name">cmd/lc_sign.png</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -3130,7 +3126,29 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">0</property>
+-                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSendMail">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSendMail">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sendmail</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+                         <child>
+diff -ruN a/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml b/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
+--- a/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
++++ b/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
+@@ -13,5 +13,4 @@
+   <toolbar:toolbaritem xlink:href=".uno:Save"/>
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
+-  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sd/uiconfig/sdraw/ui/notebookbar.ui b/sd/uiconfig/sdraw/ui/notebookbar.ui
+--- a/sd/uiconfig/sdraw/ui/notebookbar.ui
++++ b/sd/uiconfig/sdraw/ui/notebookbar.ui
+@@ -3208,17 +3208,13 @@
+                           <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="valign">center</property>
+-                            <property name="vexpand">True</property>
+-                            <property name="toolbar-style">both</property>
++                            <property name="toolbar-style">both-horiz</property>
+                             <property name="show-arrow">False</property>
+-                            <property name="icon_size">3</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeJazSign">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">vnd.jaz.tools:sign</property>
+-                                <property name="icon-name">cmd/lc_sign.png</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -3229,7 +3225,29 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">0</property>
+-                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSendMail">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSendMail">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sendmail</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+                         <child>
+diff -ruN a/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml b/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
+--- a/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
++++ b/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
+@@ -14,5 +14,4 @@
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Presentation"/>
+-  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sd/uiconfig/simpress/ui/notebookbar.ui b/sd/uiconfig/simpress/ui/notebookbar.ui
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui
+@@ -3172,17 +3172,13 @@
+                           <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="valign">center</property>
+-                            <property name="vexpand">True</property>
+-                            <property name="toolbar-style">both</property>
++                            <property name="toolbar-style">both-horiz</property>
+                             <property name="show-arrow">False</property>
+-                            <property name="icon_size">3</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeJazSign">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">vnd.jaz.tools:sign</property>
+-                                <property name="icon-name">cmd/lc_sign.png</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -3193,7 +3189,29 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">0</property>
+-                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSendMail">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSendMail">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sendmail</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+                         <child>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -804,3 +804,4 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsKz'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutJazWatermark'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSendMail'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/sdraw.suppr b/solenv/sanitizers/ui/modules/sdraw.suppr
+--- a/solenv/sanitizers/ui/modules/sdraw.suppr
++++ b/solenv/sanitizers/ui/modules/sdraw.suppr
+@@ -623,3 +623,4 @@
+ sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeDuplicatePage'] button-no-label
+ sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeDrawingLayout'] button-no-label
+ sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
++sd/uiconfig/sdraw/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSendMail'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/simpress.suppr b/solenv/sanitizers/ui/modules/simpress.suppr
+--- a/solenv/sanitizers/ui/modules/simpress.suppr
++++ b/solenv/sanitizers/ui/modules/simpress.suppr
+@@ -670,4 +670,5 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutJazWatermark'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSendMail'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -566,6 +566,7 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSendMail'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingual'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualCheck'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualSplit'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml b/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
+--- a/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
++++ b/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
+@@ -14,5 +14,4 @@
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Print"/>
+-  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:sign"/>
+ </toolbar:toolbar>
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -3291,17 +3291,13 @@
+                           <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSign">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="valign">center</property>
+-                            <property name="vexpand">True</property>
+-                            <property name="toolbar-style">both</property>
++                            <property name="toolbar-style">both-horiz</property>
+                             <property name="show-arrow">False</property>
+-                            <property name="icon_size">3</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeJazSign">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">vnd.jaz.tools:sign</property>
+-                                <property name="icon-name">cmd/lc_sign.png</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -3312,7 +3308,29 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">0</property>
+-                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazSendMail">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnHomeJazSendMail">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sendmail</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+                         <child>

@@ -1,0 +1,290 @@
+Jaz Office 0111: the light look - white title bar, menu bar and ribbon, the selected ribbon tab in the colour of the program
+
+Asylbek, 14.12.2026 11:14: "I like the interface of the new office programs - light, white. Can we do that?";
+11:25, after the mockup (canvas "Jaz Office - light interface"): "Very beautiful. Let's do it. Let Jaz Office be
+like this by default". Our own look: Jaz colours and icons, nothing copied.
+
+- NotebookBar::UpdateBackground: in the light mode the ribbon is white instead of tinted with the colour of the
+  module; the menu bar and the title bar (Windows 11) follow it (lcl_JazTintFrame, 0008)
+- the selected ribbon tab is underlined in the colour of the program from the brand book: Matin #1F5FBF,
+  Keste #18804F, Korme #D9682A, Syzba #6E4FC9 (jaz::moduleAccent). The notebook bar keeps it as its accent
+  colour, TabControl::ImplDrawItem passes it to DrawNativeControl as the background colour, the Jaz drawing of
+  the tab item (salnativewidgets-luna.cxx) uses it for the bar. With another window theme (Kol, Dala...) - the
+  accent of the theme
+- the area around the page is lighter: #F0F3F6 instead of #E9EEF2 (salframe.cxx)
+- the setting /org.openoffice.VCL/VCLSettings/Jaz/LightLook (VCL.xcs, on by default; false - the ribbon tinted
+  as before); dark mode, high contrast and the national themes (surface colour) stay as they were
+
+Files: officecfg/registry/schema/org/openoffice/VCL.xcs, vcl/inc/win/jaztheme.hxx,
+vcl/source/control/notebookbar.cxx, vcl/source/control/tabctrl.cxx, vcl/win/gdi/salnativewidgets-luna.cxx,
+vcl/win/window/salframe.cxx
+
+diff -ruN a/officecfg/registry/schema/org/openoffice/VCL.xcs b/officecfg/registry/schema/org/openoffice/VCL.xcs
+--- a/officecfg/registry/schema/org/openoffice/VCL.xcs	2026-12-14 06:33:23.606499893 +0000
++++ b/officecfg/registry/schema/org/openoffice/VCL.xcs	2026-12-14 06:34:58.364497897 +0000
+@@ -149,6 +149,19 @@
+                     </info>
+                     <value>aspan</value>
+                 </prop>
++                <prop oor:name="LightLook" oor:type="xs:boolean" oor:nillable="false">
++                    <!-- Jaz Office 0111: vcl/inc/win/jaztheme.hxx -->
++                    <info>
++                        <desc>Jaz Office: the light look - white title bar, menu bar and ribbon, the
++                        selected ribbon tab underlined in the colour of the program (Matin blue, Keste
++                        green, Korme orange, Syzba violet; with another window theme - its accent), a
++                        lighter area around the page. Only in the light mode and with the themes without
++                        a surface colour. false: the ribbon tinted in the colour of the program, as before.
++                        Applied after a restart.</desc>
++                        <label>Light look</label>
++                    </info>
++                    <value>true</value>
++                </prop>
+                 <prop oor:name="KeepStartCenter" oor:type="xs:boolean" oor:nillable="false">
+                     <!-- Jaz Office: framework/source/loadenv/loadenv.cxx -->
+                     <info>
+diff -ruN a/vcl/inc/win/jaztheme.hxx b/vcl/inc/win/jaztheme.hxx
+--- a/vcl/inc/win/jaztheme.hxx	2026-12-14 06:33:23.627499893 +0000
++++ b/vcl/inc/win/jaztheme.hxx	2026-12-14 06:34:58.364497897 +0000
+@@ -136,6 +136,52 @@
+     return winThemeHasTint(rTheme) ? mixColor(rWorkspace, rTheme.aTint, bDark ? 0.28 : 0.45) : rWorkspace;
+ }
+ 
++// Jaz Office 0111, the light look (Asylbek 14.12.2026: "light, white"): white title bar, menu bar and
++// ribbon (NotebookBar::UpdateBackground), the selected ribbon tab underlined in the colour of the program
++// (TabControl::ImplDrawItem, salnativewidgets-luna.cxx), a lighter area around the page (salframe.cxx).
++// The setting /org.openoffice.VCL/VCLSettings/Jaz/LightLook (on by default) is read once, like WinTheme.
++inline bool lightLookWanted()
++{
++    static int nRead = -1;
++    if (nRead < 0)
++    {
++        try
++        {
++            nRead = officecfg::VCL::VCLSettings::Jaz::LightLook::get() ? 1 : 0;
++        }
++        catch (...)
++        {
++            return true;
++        }
++    }
++    return nRead == 1;
++}
++
++// the light look with this window theme (nullptr = Aspan): not with the national themes, their
++// surfaces are tinted on purpose
++inline bool lightLookFor(const WinTheme* pTheme)
++{
++    return lightLookWanted() && !(pTheme && winThemeHasTint(*pTheme));
++}
++
++// the colour of the program (brand book): the underline of the selected ribbon tab;
++// COL_TRANSPARENT for the other modules
++inline Color moduleAccent(std::u16string_view aModule)
++{
++    if (aModule == u"com.sun.star.text.TextDocument")
++        return Color(0x1F, 0x5F, 0xBF); // Matin
++    if (aModule == u"com.sun.star.sheet.SpreadsheetDocument")
++        return Color(0x18, 0x80, 0x4F); // Keste
++    if (aModule == u"com.sun.star.presentation.PresentationDocument")
++        return Color(0xD9, 0x68, 0x2A); // Korme
++    if (aModule == u"com.sun.star.drawing.DrawingDocument")
++        return Color(0x6E, 0x4F, 0xC9); // Syzba
++    return COL_TRANSPARENT;
++}
++
++inline constexpr Color LIGHT_LOOK_HEADER(0xFF, 0xFF, 0xFF); // title bar, menu bar, ribbon
++inline constexpr Color LIGHT_LOOK_WORKSPACE(0xF0, 0xF3, 0xF6); // around the page
++
+ // text on that selection: neutral, so that it reads on every tint
+ inline Color winThemeHighlightText(bool bDark)
+ {
+diff -ruN a/vcl/source/control/notebookbar.cxx b/vcl/source/control/notebookbar.cxx
+--- a/vcl/source/control/notebookbar.cxx	2026-12-14 06:33:23.644499892 +0000
++++ b/vcl/source/control/notebookbar.cxx	2026-12-14 06:35:12.083497607 +0000
+@@ -34,6 +34,9 @@
+ #include <com/sun/star/frame/FrameAction.hpp>
+ #include <com/sun/star/ui/ContextChangeEventMultiplexer.hpp>
+ #include <comphelper/lok.hxx>
++#ifdef _WIN32
++#include <win/jaztheme.hxx>
++#endif
+ 
+ /**
+  * split from the main class since it needs different ref-counting mana
+@@ -352,18 +355,49 @@
+ 
+     const sal_uInt8 cTrans = officecfg::Office::Common::Misc::NotebookbarColorTransparency::get();
+ 
+-    if (m_sModule == "com.sun.star.text.TextDocument")
+-        aColor.Merge(Color(0x1a, 0x85, 0xd1), cTrans); // #1a85d1
+-    else if (m_sModule == "com.sun.star.sheet.SpreadsheetDocument")
+-        aColor.Merge(Color(0x3c, 0xbc, 0x45), cTrans); // #3cbc45
+-    else if (m_sModule == "com.sun.star.presentation.PresentationDocument")
+-        aColor.Merge(Color(0xe7, 0x57, 0x29), cTrans); // #e75729
+-    else if (m_sModule == "com.sun.star.drawing.DrawingDocument")
+-        aColor.Merge(Color(0xe5, 0xb4, 0x43), cTrans); // #e5b443
++    // Jaz Office 0111: the light look - a white ribbon, and with it the menu bar and the title bar
++    // (lcl_JazTintFrame); the selected tab underlined in the colour of the program (with another
++    // window theme - in its accent). Dark mode, high contrast and the national themes as before.
++    bool bJazLight = false;
++    Color aJazTabAccent = COL_TRANSPARENT;
++#ifdef _WIN32
++    {
++        const StyleSettings& rJazStyle = GetSettings().GetStyleSettings();
++        const jaz::WinTheme* pJazTheme = jaz::currentWinTheme();
++        bJazLight = !rJazStyle.GetHighContrastMode() && !ThemeColors::VclPluginCanUseThemeColors()
++                    && !aColor.IsDark() && jaz::lightLookFor(pJazTheme);
++        if (bJazLight)
++        {
++            aColor = jaz::LIGHT_LOOK_HEADER;
++            if (!pJazTheme)
++                aJazTabAccent = jaz::moduleAccent(m_sModule);
++        }
++    }
++#endif
++
++    if (!bJazLight)
++    {
++        if (m_sModule == "com.sun.star.text.TextDocument")
++            aColor.Merge(Color(0x1a, 0x85, 0xd1), cTrans); // #1a85d1
++        else if (m_sModule == "com.sun.star.sheet.SpreadsheetDocument")
++            aColor.Merge(Color(0x3c, 0xbc, 0x45), cTrans); // #3cbc45
++        else if (m_sModule == "com.sun.star.presentation.PresentationDocument")
++            aColor.Merge(Color(0xe7, 0x57, 0x29), cTrans); // #e75729
++        else if (m_sModule == "com.sun.star.drawing.DrawingDocument")
++            aColor.Merge(Color(0xe5, 0xb4, 0x43), cTrans); // #e5b443
++    }
+ 
+     SetBackground(Wallpaper(aColor));
+     lcl_JazTintFrame(this, m_pSystemWindow.get(), aColor, true);
+     UpdateDefaultSettings();
++    // Jaz Office 0111: the tab control reads the colour of the program from the accent of the
++    // notebook bar (TabControl::ImplDrawItem)
++    if (aJazTabAccent != COL_TRANSPARENT)
++    {
++        StyleSettings aJazSet(DefaultSettings.GetStyleSettings());
++        aJazSet.SetAccentColor(aJazTabAccent);
++        DefaultSettings.SetStyleSettings(aJazSet);
++    }
+     GetOutDev()->SetSettings( DefaultSettings );
+ 
+     Invalidate(tools::Rectangle(Point(0,0), GetSizePixel()));
+diff -ruN a/vcl/source/control/tabctrl.cxx b/vcl/source/control/tabctrl.cxx
+--- a/vcl/source/control/tabctrl.cxx	2026-12-14 06:33:23.658499892 +0000
++++ b/vcl/source/control/tabctrl.cxx	2026-12-14 06:34:58.373497896 +0000
+@@ -908,9 +908,29 @@
+         if (nState & ControlState::SELECTED)
+             aCtrlRegion.AdjustBottom(TabPaneValue::m_nOverlap);
+ 
++        // Jaz Office 0111: the selected tab of the ribbon underlined in the colour of the program -
++        // NotebookBar::UpdateBackground puts it into the accent of the notebook bar (light look);
++        // COL_AUTO: the accent of the window theme
++        Color aJazAccent = COL_AUTO;
++#ifdef _WIN32
++        if (dynamic_cast<const NotebookbarTabControlBase*>(this))
++        {
++            for (const vcl::Window* pJazParent = GetParent(); pJazParent;
++                 pJazParent = pJazParent->GetParent())
++            {
++                if (dynamic_cast<const NotebookBar*>(pJazParent))
++                {
++                    const Color aBar = pJazParent->GetSettings().GetStyleSettings().GetAccentColor();
++                    if (aBar != Application::GetSettings().GetStyleSettings().GetAccentColor())
++                        aJazAccent = aBar;
++                    break;
++                }
++            }
++        }
++#endif
+         bNativeOK
+             = rRenderContext.DrawNativeControl(ControlType::TabItem, ControlPart::Entire,
+-                                               aCtrlRegion, nState, tiValue, OUString());
++                                               aCtrlRegion, nState, tiValue, OUString(), aJazAccent);
+     }
+ 
+     if (!bNativeOK)
+diff -ruN a/vcl/win/gdi/salnativewidgets-luna.cxx b/vcl/win/gdi/salnativewidgets-luna.cxx
+--- a/vcl/win/gdi/salnativewidgets-luna.cxx	2026-12-14 06:33:23.677499892 +0000
++++ b/vcl/win/gdi/salnativewidgets-luna.cxx	2026-12-14 06:34:58.375497896 +0000
+@@ -1535,7 +1535,8 @@
+                             ControlState nState,
+                             const ImplControlValue& aValue,
+                             OUString const & aCaption,
+-                            bool bUseDarkMode )
++                            bool bUseDarkMode,
++                            const Color& rJazTabAccent = COL_AUTO )
+ {
+     // a listbox dropdown is actually a combobox dropdown
+     if( nType == ControlType::Listbox )
+@@ -1560,9 +1561,12 @@
+     const StyleSettings& rJazStyle = Application::GetSettings().GetStyleSettings();
+     const bool bJazDark = (nType == ControlType::MenuPopup ? rJazStyle.GetMenuColor()
+                                                            : rJazStyle.GetFaceColor()).IsDark();
++    jaz::Palette aJazPalette = jaz::makePalette(bJazDark, rJazStyle.GetFieldColor());
++    // Jaz Office 0111: the selected ribbon tab in the colour of the program (TabControl::ImplDrawItem)
++    if (nType == ControlType::TabItem && rJazTabAccent != COL_AUTO)
++        aJazPalette.aAccent = rJazTabAccent;
+     if (!bCanUseThemeColors && !rJazStyle.GetHighContrastMode()
+-        && jaz::drawControl(hDC, rc, nType, nPart, nState, aValue,
+-                            jaz::makePalette(bJazDark, rJazStyle.GetFieldColor())))
++        && jaz::drawControl(hDC, rc, nType, nPart, nState, aValue, aJazPalette))
+     {
+         jaz::log("jaz-drawn", nType, nPart, nState, bJazDark ? 1 : 0);
+         return true;
+@@ -2379,7 +2383,7 @@
+                                         ControlState nState,
+                                         const ImplControlValue& aValue,
+                                         const OUString& aCaption,
+-                                        const Color& /*rBackgroundColor*/ )
++                                        const Color& rBackgroundColor )
+ {
+     bool bOk = false;
+     HTHEME hTheme = nullptr;
+@@ -2388,6 +2392,10 @@
+     if (nType == ControlType::ListNet)
+         return true;
+ 
++    // Jaz Office 0111: the colour of the program for the selected ribbon tab comes as the background
++    // colour (TabControl::ImplDrawItem); tab items are never cached (ControlCacheKey::canCacheControl)
++    const Color aJazTabAccent = nType == ControlType::TabItem ? rBackgroundColor : COL_AUTO;
++
+     tools::Rectangle buttonRect = rControlRegion;
+     tools::Rectangle cacheRect = rControlRegion;
+     Size keySize = cacheRect.GetSize();
+@@ -2564,7 +2572,8 @@
+         // set default text alignment
+         int ta = SetTextAlign(getHDC(), TA_LEFT|TA_TOP|TA_NOUPDATECP);
+ 
+-        bOk = ImplDrawNativeControl(getHDC(), hTheme, rc, nType, nPart, nState, aValue, aCaptionStr, bUseDarkMode);
++        bOk = ImplDrawNativeControl(getHDC(), hTheme, rc, nType, nPart, nState, aValue, aCaptionStr, bUseDarkMode,
++                                    aJazTabAccent);
+ 
+         // restore alignment
+         SetTextAlign(getHDC(), ta);
+@@ -2581,8 +2590,8 @@
+         SetTextAlign(aWhiteDC.getCompatibleHDC(), TA_LEFT|TA_TOP|TA_NOUPDATECP);
+         aWhiteDC.fill(RGB(0xff, 0xff, 0xff));
+ 
+-        if (ImplDrawNativeControl(aBlackDC.getCompatibleHDC(), hTheme, rc, nType, nPart, nState, aValue, aCaptionStr, bUseDarkMode) &&
+-            ImplDrawNativeControl(aWhiteDC.getCompatibleHDC(), hTheme, rc, nType, nPart, nState, aValue, aCaptionStr, bUseDarkMode))
++        if (ImplDrawNativeControl(aBlackDC.getCompatibleHDC(), hTheme, rc, nType, nPart, nState, aValue, aCaptionStr, bUseDarkMode, aJazTabAccent) &&
++            ImplDrawNativeControl(aWhiteDC.getCompatibleHDC(), hTheme, rc, nType, nPart, nState, aValue, aCaptionStr, bUseDarkMode, aJazTabAccent))
+         {
+             bOk = pImpl->RenderAndCacheNativeControl(aWhiteDC, aBlackDC, cacheRect.Left(), cacheRect.Top(), aControlCacheKey);
+         }
+diff -ruN a/vcl/win/window/salframe.cxx b/vcl/win/window/salframe.cxx
+--- a/vcl/win/window/salframe.cxx	2026-12-14 06:33:23.695499891 +0000
++++ b/vcl/win/window/salframe.cxx	2026-12-14 06:34:58.375497896 +0000
+@@ -2794,8 +2794,11 @@
+ 
+     aStyleSettings.SetWorkspaceColor(aStyleSettings.GetFaceColor());
+     // Jaz Office: a soft cool background around the page (as in Word and Pages)
++    // Jaz Office 0111: lighter in the light look (white ribbon)
+     if (bJazStyle)
+-        aStyleSettings.SetWorkspaceColor(bJazDark ? Color(0x1D, 0x21, 0x25) : Color(0xE9, 0xEE, 0xF2));
++        aStyleSettings.SetWorkspaceColor(bJazDark ? Color(0x1D, 0x21, 0x25)
++                                         : jaz::lightLookFor(pJazTheme) ? jaz::LIGHT_LOOK_WORKSPACE
++                                                                        : Color(0xE9, 0xEE, 0xF2));
+     if (pJazTheme)
+         aStyleSettings.SetWorkspaceColor(
+             jaz::winThemeWorkspace(*pJazTheme, aStyleSettings.GetWorkspaceColor(), bJazDark));

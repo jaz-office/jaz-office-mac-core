@@ -1,0 +1,34 @@
+Jaz Office 0069: Centre - Enter after a mouse click first shows the keyboard focus
+
+Testing 02.12.2026 ("Тестирование" No. 35): after a click in the Centre the focus ring is not drawn, and Enter
+opened the document under "Continue" without any warning. Now the first Enter or Space after a mouse click only
+draws the focus ring (where the focus is); the next Enter or Space presses it. With the arrow keys, Home and End
+the ring appears at once, as before.
+
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1725,6 +1725,7 @@
+         const vcl::KeyCode& rKey = rEvent.GetKeyCode();
+         if (rKey.GetModifier())
+             return false;
++        const bool bShown = mbKeyboard; // 0069: the focus ring was visible before this key
+         mbKeyboard = true;
+         const int nCount = int(maHits.size());
+         switch (rKey.GetCode())
+@@ -1747,6 +1748,14 @@
+             case KEY_SPACE:
+                 if (mnFocus >= 0 && mnFocus < nCount)
+                 {
++                    // 0069: after a mouse click the focus ring is not drawn - the first Enter or Space only shows
++                    // where the focus is, the next one presses it (it used to open the document under "Continue"
++                    // without warning)
++                    if (!bShown)
++                    {
++                        Invalidate();
++                        return true;
++                    }
+                     Activate(mnFocus);
+                     return true;
+                 }

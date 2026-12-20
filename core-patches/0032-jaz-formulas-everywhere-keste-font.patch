@@ -1,0 +1,67 @@
+Jaz Office 0032: formulas in every module, Keste default font as in Excel
+
+Formulas (the former Esep editor) are inserted from the ribbon in every module:
+Matin and Keste have Insert > Formula, Korme (Impress) and Syzba (Draw) have the Formula button
+(.uno:InsertMath) in the Insert tab. The drop-down list of ready formulas comes from the
+jaz-equations extension. (The first version of this patch added a second Formula button with
+.uno:InsertObjectStarMath to Korme and Syzba; that command has no label or icon there, the
+button was empty, so it was removed again on 26.11.2026.)
+
+Keste: new spreadsheets use Calibri 11 pt, as in Excel. The font list for LATIN_SPREADSHEET
+starts with Calibri (installed with Windows) and then Carlito (OFL, metric-compatible, bundled
+with LibreOffice); neither font is added by this patch, only their names. The default cell font
+height is 11 pt (220 twips) instead of 10 pt; the standard row height follows the default font
+(ScGlobal::InitTextHeight).
+
+Keste: the "Functions" group of the formulas tab gets its own label, "Function Library" (as in
+Excel), so that the tab itself can be called "Formulas" in the Russian and Kazakh translations
+(build/core/jaz-names.ps1) without the group repeating the tab name.
+
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -7025,7 +7025,7 @@
+                             <property name="can-focus">False</property>
+                             <property name="valign">end</property>
+                             <property name="vexpand">True</property>
+-                            <property name="label" translatable="yes" context="TabbedCalc|FunctionsTabLabel">~Functions</property>
++                            <property name="label" translatable="yes" context="TabbedCalc|FunctionLibraryLabel">Function Library</property>
+                             <attributes>
+                               <attribute name="style" value="italic"/>
+                               <attribute name="scale" value="0.9"/>
+--- a/sc/source/core/data/docpool.cxx
++++ b/sc/source/core/data/docpool.cxx
+@@ -95,7 +95,7 @@
+         ItemInfoArrayScDocument maItemInfos {{
+             // m_nWhich, m_pItem, m_nSlotID, m_nItemInfoFlags
+             { ATTR_FONT, nullptr, SID_ATTR_CHAR_FONT, SFX_ITEMINFOFLAG_SUPPORT_SURROGATE },
+-            { ATTR_FONT_HEIGHT, new SvxFontHeightItem( 200, 100, ATTR_FONT_HEIGHT ), SID_ATTR_CHAR_FONTHEIGHT, SFX_ITEMINFOFLAG_NONE },
++            { ATTR_FONT_HEIGHT, new SvxFontHeightItem( 220, 100, ATTR_FONT_HEIGHT ) /* Jaz Office: 11 pt, as in Excel */, SID_ATTR_CHAR_FONTHEIGHT, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_FONT_WEIGHT, new SvxWeightItem( WEIGHT_NORMAL, ATTR_FONT_WEIGHT ), SID_ATTR_CHAR_WEIGHT, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_FONT_POSTURE, new SvxPostureItem( ITALIC_NONE, ATTR_FONT_POSTURE ), SID_ATTR_CHAR_POSTURE, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_FONT_UNDERLINE, new SvxUnderlineItem( LINESTYLE_NONE, ATTR_FONT_UNDERLINE ), SID_ATTR_CHAR_UNDERLINE, SFX_ITEMINFOFLAG_NONE },
+@@ -106,12 +106,12 @@
+             { ATTR_FONT_COLOR, new SvxColorItem( COL_AUTO, ATTR_FONT_COLOR ), SID_ATTR_CHAR_COLOR, SFX_ITEMINFOFLAG_SUPPORT_SURROGATE },
+             { ATTR_FONT_LANGUAGE, new SvxLanguageItem( LANGUAGE_DONTKNOW, ATTR_FONT_LANGUAGE ), SID_ATTR_CHAR_LANGUAGE, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CJK_FONT, nullptr, SID_ATTR_CHAR_CJK_FONT, SFX_ITEMINFOFLAG_SUPPORT_SURROGATE },
+-            { ATTR_CJK_FONT_HEIGHT, new SvxFontHeightItem( 200, 100, ATTR_CJK_FONT_HEIGHT ), SID_ATTR_CHAR_CJK_FONTHEIGHT, SFX_ITEMINFOFLAG_NONE },
++            { ATTR_CJK_FONT_HEIGHT, new SvxFontHeightItem( 220, 100, ATTR_CJK_FONT_HEIGHT ), SID_ATTR_CHAR_CJK_FONTHEIGHT, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CJK_FONT_WEIGHT, new SvxWeightItem( WEIGHT_NORMAL, ATTR_CJK_FONT_WEIGHT ), SID_ATTR_CHAR_CJK_WEIGHT, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CJK_FONT_POSTURE, new SvxPostureItem( ITALIC_NONE, ATTR_CJK_FONT_POSTURE ), SID_ATTR_CHAR_CJK_POSTURE, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CJK_FONT_LANGUAGE, new SvxLanguageItem( LANGUAGE_DONTKNOW, ATTR_CJK_FONT_LANGUAGE ), SID_ATTR_CHAR_CJK_LANGUAGE, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CTL_FONT, nullptr, SID_ATTR_CHAR_CTL_FONT, SFX_ITEMINFOFLAG_SUPPORT_SURROGATE },
+-            { ATTR_CTL_FONT_HEIGHT, new SvxFontHeightItem( 200, 100, ATTR_CTL_FONT_HEIGHT ), SID_ATTR_CHAR_CTL_FONTHEIGHT, SFX_ITEMINFOFLAG_NONE },
++            { ATTR_CTL_FONT_HEIGHT, new SvxFontHeightItem( 220, 100, ATTR_CTL_FONT_HEIGHT ), SID_ATTR_CHAR_CTL_FONTHEIGHT, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CTL_FONT_WEIGHT, new SvxWeightItem( WEIGHT_NORMAL, ATTR_CTL_FONT_WEIGHT ), SID_ATTR_CHAR_CTL_WEIGHT, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CTL_FONT_POSTURE, new SvxPostureItem( ITALIC_NONE, ATTR_CTL_FONT_POSTURE ), SID_ATTR_CHAR_CTL_POSTURE, SFX_ITEMINFOFLAG_NONE },
+             { ATTR_CTL_FONT_LANGUAGE, new SvxLanguageItem( LANGUAGE_DONTKNOW, ATTR_CTL_FONT_LANGUAGE ), SID_ATTR_CHAR_CTL_LANGUAGE, SFX_ITEMINFOFLAG_NONE },
+--- a/officecfg/registry/data/org/openoffice/VCL.xcu
++++ b/officecfg/registry/data/org/openoffice/VCL.xcu
+@@ -36,7 +36,7 @@
+         <value>Liberation Sans;Albany AMT;Albany;Arial;Arimo;Nimbus Sans L;DejaVu Sans;Helvetica;Lucida;Geneva;Helmet;Arial Unicode MS;Lucida Sans Unicode;Tahoma;SansSerif</value>
+       </prop>
+       <prop oor:name="LATIN_SPREADSHEET" oor:type="xs:string" oor:op="replace">
+-        <value>Liberation Sans;Albany AMT;Albany;Arial;Arimo;Nimbus Sans L;DejaVu Sans;Helvetica;Lucida;Geneva;Helmet;Arial Unicode MS;Lucida Sans Unicode;Tahoma;SansSerif</value>
++        <value>Calibri;Carlito;Liberation Sans;Albany AMT;Albany;Arial;Arimo;Nimbus Sans L;DejaVu Sans;Helvetica;Lucida;Geneva;Helmet;Arial Unicode MS;Lucida Sans Unicode;Tahoma;SansSerif</value>
+       </prop>
+       <prop oor:name="LATIN_TEXT" oor:type="xs:string" oor:op="replace">
+         <value>Liberation Serif;Thorndale AMT;Thorndale;Times New Roman;Tinos;Nimbus Roman No9 L;DejaVu Serif;Times;Lucida Serif;Lucida Bright;Timmons;New York;Serif</value>

@@ -1,0 +1,112 @@
+Jaz Office 0084: installer - "PDF Documents (Jaz Qujat)" on the "File Type" page
+
+Asylbek, 05.12.2026 (photo of the installer page "File Type": Word, Excel, PowerPoint, Visio): "say about PDF here
+too".
+- A fifth check box "PDF Documents (Jaz Qujat)" (property SELECT_PDF, checked by default; the four boxes are a bit
+  closer to fit it). Checked: the installer makes JazOffice.PdfDocument (patch 0012) the machine-wide program for
+  .pdf (HKCR\.pdf). Unchecked: Jaz Qujat is only in "Open with" and "Default apps", as before.
+- Windows 10 and 11 keep the person's own choice (UserChoice) above that: if PDF files already open in another
+  program, the installer does not change it (only the person can), and the start page of Jaz Qujat offers the
+  Windows "Open with" window (pdfdefault set).
+- The registry item has its own hidden module gid_Module_Root_Reg_Jaz_Pdf_Default (CONDITIONAL_MODULE_ENTRY, like
+  the MSO types): registry items of one module share one MSI component, and the condition belongs to the component.
+- Silent installation: SELECT_PDF=0 leaves PDF alone (tools/deploy/README.md).
+- Texts: the page title and its explanation now speak of Microsoft Office and PDF (OOO_CONTROL_274, 275), the new
+  box OOO_CONTROL_329. Russian and Kazakh - build/core/jaz-names.ps1.
+
+Files: instsetoo_native/inc_openoffice/windows/msi_templates/Control.idt, CheckBox.idt, Property.idt,
+instsetoo_native/inc_openoffice/windows/msi_languages/Control.ulf, scp2/source/ooo/registryitem_ooo.scp
+
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_languages/Control.ulf b/instsetoo_native/inc_openoffice/windows/msi_languages/Control.ulf
+--- a/instsetoo_native/inc_openoffice/windows/msi_languages/Control.ulf
++++ b/instsetoo_native/inc_openoffice/windows/msi_languages/Control.ulf
+@@ -632,10 +632,10 @@
+ en-US = "Microsoft &Visio Documents"
+ 
+ [OOO_CONTROL_274]
+-en-US = "Set [DEFINEDPRODUCT] to be the default application for Microsoft Office file types."
++en-US = "Set [DEFINEDPRODUCT] to be the default application for Microsoft Office and PDF file types."
+ 
+ [OOO_CONTROL_275]
+-en-US = "[ProductName] can be set as the default application to open Microsoft Office file types. This means, for instance, that if you double click on one of these files, [ProductName] will open it, not the program that opens it now."
++en-US = "The checked file types will open in [ProductName] when you double-click them, not in the program that opens them now. In Windows 10 and 11 only you can change the program for PDF files: if they open in another program, Jaz Qujat will offer it when it first starts."
+ 
+ [OOO_CONTROL_278]
+ en-US = "{&DialogDefaultBold}File Type"
+@@ -702,3 +702,6 @@
+ 
+ [OOO_CONTROL_328]
+ en-US = "The [ProductName] Help must be installed in the same directory as the program."
++
++[OOO_CONTROL_329]
++en-US = "&PDF Documents (Jaz Qujat)"
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/CheckBox.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/CheckBox.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/CheckBox.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/CheckBox.idt
+@@ -3,3 +3,4 @@
+ CheckBox	Property
+ CREATEDESKTOPLINK	1
+ QUICKSTART	1
++SELECT_PDF	1
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/Control.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/Control.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Control.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Control.idt
+@@ -106,10 +106,11 @@
+ FileTypeDialog	Banner	Bitmap	0	0	474	44	1		BannerBmp		
+ FileTypeDialog	BannerLine	Line	0	44	474	0	1				
+ FileTypeDialog	Cancel	PushButton	401	243	66	17	3		OOO_CONTROL_138	CheckBox1	
+-FileTypeDialog	CheckBox1	CheckBox	41	106	300	10	3	SELECT_WORD	 OOO_CONTROL_270	CheckBox2	
+-FileTypeDialog	CheckBox2	CheckBox	41	131	300	10	3	SELECT_EXCEL	 OOO_CONTROL_271	CheckBox3	
+-FileTypeDialog	CheckBox3	CheckBox	41	156	300	10	3	SELECT_POWERPOINT	 OOO_CONTROL_272	CheckBox4	
+-FileTypeDialog	CheckBox4	CheckBox	41	181	300	10	3	SELECT_VISIO	 OOO_CONTROL_273	Back	
++FileTypeDialog	CheckBox1	CheckBox	41	104	300	10	3	SELECT_WORD	 OOO_CONTROL_270	CheckBox2	
++FileTypeDialog	CheckBox2	CheckBox	41	123	300	10	3	SELECT_EXCEL	 OOO_CONTROL_271	CheckBox3	
++FileTypeDialog	CheckBox3	CheckBox	41	142	300	10	3	SELECT_POWERPOINT	 OOO_CONTROL_272	CheckBox4	
++FileTypeDialog	CheckBox4	CheckBox	41	161	300	10	3	SELECT_VISIO	 OOO_CONTROL_273	CheckBox5	
++FileTypeDialog	CheckBox5	CheckBox	41	180	300	10	3	SELECT_PDF	 OOO_CONTROL_329	Back	
+ FileTypeDialog	DlgDesc	Text	21	20	372	25	65539		OOO_CONTROL_274		
+ FileTypeDialog	DlgLine	Line	0	234	474	0	1				
+ FileTypeDialog	DlgText	Text	21	56	426	40	3		OOO_CONTROL_275		
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
+@@ -42,12 +42,13 @@
+ REINSTALLMODE	emus
+ RebootYesNo	Yes
+ ReinstallModeText	omus
+-SecureCustomProperties	NEWPRODUCTS;OLDPRODUCTS;WINMAJORVER;INSTALLLOCATION;TARGETDIR;COMPANYNAME;USERNAME;ALLUSERSPROFILE;USERPROFILE;LANG_SELECTED;APP_SELECTED;FILETYPEDIALOGUSED;SOURCEDIR;ROOTDRIVE;REGISTER_XLW;REGISTER_VST;REGISTER_VSD;CREATEDESKTOPLINK;SELECT_WORD;SELECT_EXCEL;SELECT_POWERPOINT;SELECT_VISIO;JAZ_SETUP_SAFE;JAZ_EXPLOREREXT
++SecureCustomProperties	NEWPRODUCTS;OLDPRODUCTS;WINMAJORVER;INSTALLLOCATION;TARGETDIR;COMPANYNAME;USERNAME;ALLUSERSPROFILE;USERPROFILE;LANG_SELECTED;APP_SELECTED;FILETYPEDIALOGUSED;SOURCEDIR;ROOTDRIVE;REGISTER_XLW;REGISTER_VST;REGISTER_VSD;CREATEDESKTOPLINK;SELECT_WORD;SELECT_EXCEL;SELECT_POWERPOINT;SELECT_VISIO;SELECT_PDF;JAZ_SETUP_SAFE;JAZ_EXPLOREREXT
+ SetupType	Typical
+ SELECT_WORD	0
+ SELECT_EXCEL	0
+ SELECT_POWERPOINT	0
+ SELECT_VISIO	0
++SELECT_PDF	1
+ STR_NEW_DISPLAY_NAME	OOO_STR_NEW_DISPLAY_NAME
+ STR_EDIT	OOO_STR_EDIT
+ STR_MS_WORD_DOCUMENT	OOO_STR_MS_WORD_DOCUMENT
+diff -ruN a/scp2/source/ooo/registryitem_ooo.scp b/scp2/source/ooo/registryitem_ooo.scp
+--- a/scp2/source/ooo/registryitem_ooo.scp
++++ b/scp2/source/ooo/registryitem_ooo.scp
+@@ -721,6 +721,21 @@
+     Value = " ";
+ End
+ 
++// Jaz Office (patch 0084): the "PDF Documents (Jaz Qujat)" check box on the installer's "File Type" page
++// (SELECT_PDF, checked by default) makes Jaz Qujat the machine-wide program for .pdf. Windows uses it until
++// the person has chosen a PDF program themselves (UserChoice); the installer never changes that choice - Jaz
++// Qujat offers the Windows "Open with" window on its start page instead. Own hidden module: registry items
++// share one MSI component per module, and only a component can carry a condition (like the MSO types).
++CONDITIONAL_MODULE_ENTRY(Jaz_Pdf_Default, gid_Module_Root_Brand)
++
++RegistryItem gid_Regitem_Jaz_Pdf_Default
++    ParentID = PREDEFINED_HKEY_CLASSES_ROOT;
++    ModuleID = gid_Module_Root_Reg_Jaz_Pdf_Default;
++    Subkey = ".pdf";
++    Value = "JazOffice.PdfDocument";
++    ComponentCondition = "SELECT_PDF=1";
++End
++
+ RegistryItem gid_Regitem_Jaz_Pdf_Applications_FriendlyAppName
+     ParentID = PREDEFINED_HKEY_CLASSES_ROOT;
+     ModuleID = gid_Module_Root_Brand;

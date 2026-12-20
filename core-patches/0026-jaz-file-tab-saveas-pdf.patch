@@ -1,0 +1,238 @@
+Jaz Office 0026: File tab like in Microsoft Office - "Save As" and "Export as PDF..." on the ribbon
+
+Jaz Matin (Writer) and Jaz Keste (Calc), tabbed toolbar, File tab:
+1. Big "Save As..." button right after "Save" (before only in the tab's drop-down menu, users did
+   not find it; in Microsoft Word / Excel it is on the File tab). Together with 0025 the Save As
+   dialog also offers PDF and the other export formats.
+2. "Export as PDF..." (with the PDF options dialog) is shown next to "Export Directly as PDF".
+   Matin had the button but hidden; Keste did not have it on the tab at all.
+3. UI sanitizer (gla11y): the new buttons take their label from the command, like the other
+   ribbon buttons - suppression entries in swriter.suppr and scalc.suppr (as in 0018).
+
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -2535,7 +2535,7 @@
+                       </packing>
+                     </child>
+                     <child>
+-                      <!-- n-columns=5 n-rows=3 -->
++                      <!-- n-columns=6 n-rows=3 -->
+                       <object class="GtkGrid" id="gdFileFile">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -2563,7 +2563,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -2623,6 +2623,34 @@
+                           </packing>
+                         </child>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFileSaveAs">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnFileSaveAs">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:SaveAs</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="sfxlo-NotebookbarToolBox" id="bxFileExportTo">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+@@ -2646,7 +2674,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">2</property>
+                           </packing>
+@@ -2671,6 +2699,7 @@
+                             </child>
+                             <child>
+                               <object class="GtkToolButton" id="btnFileExportToPDF">
++                                <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ExportToPDF</property>
+                                 <property name="use-underline">True</property>
+@@ -2682,7 +2711,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -2717,7 +2746,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+@@ -2728,7 +2757,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -2306,7 +2306,7 @@
+                       </packing>
+                     </child>
+                     <child>
+-                      <!-- n-columns=5 n-rows=3 -->
++                      <!-- n-columns=6 n-rows=3 -->
+                       <object class="GtkGrid" id="gdFileFile">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -2332,7 +2332,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -2392,6 +2392,34 @@
+                           </packing>
+                         </child>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFileSaveAs">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnFileSaveAs">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:SaveAs</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="sfxlo-NotebookbarToolBox" id="bxFileExportTo">
+                             <property name="visible">True</property>
+                             <property name="can-focus">True</property>
+@@ -2414,7 +2442,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">2</property>
+                           </packing>
+@@ -2437,9 +2465,21 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="btnFileExportToPDF">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:ExportToPDF</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -2450,7 +2490,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -2475,7 +2515,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -170,6 +170,7 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnFileSaveAsTemplate'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnFileOpen'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnFileSave'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnFileSaveAs'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnFileExportTo'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnFileExportDirectToPDF'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnFileExportToPDF'] button-no-label
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -400,8 +400,10 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileSaveAsTemplate'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileOpen'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileSave'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileSaveAs'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileExportTo'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileExportDirectToPDF'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileExportToPDF'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFileSendMail'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFilePrint'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFilePrintDefault'] button-no-label

@@ -1,0 +1,152 @@
+# Jaz Office для macOS — ядро (LibreOffice + правки Jaz). Открытый репозиторий: здесь только то, что лицензия
+# MPL 2.0 требует публиковать (правки LibreOffice) и картинки бренда. Свой код Jaz добавляет упаковка в закрытом
+# репозитории jaz-office/jaz-office-mac.
+# Каждый запуск: сборка на раннере GitHub, ccache между запусками (полная сборка дольше 6 часов — повторный запуск
+# идет с кешем и успевает), результат — выпуск (Release) core-<arch>-<номер запуска> с DMG и архивом программы.
+name: core-macos
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'intel или arm'
+        default: intel
+
+permissions:
+  contents: write
+
+concurrency:
+  group: core-${{ inputs.arch || 'intel' }}
+  cancel-in-progress: false
+
+env:
+  LO_TAG: libreoffice-26.8.3.1
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 6G
+  CCACHE_COMPRESS: '1'
+
+jobs:
+  build:
+    runs-on: ${{ (inputs.arch || 'intel') == 'arm' && 'macos-15' || 'macos-15-intel' }}
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Место на диске
+        run: |
+          df -h /
+          # лишние Xcode, симуляторы и Android SDK — освобождаем место для сборки (~30 ГБ нужно)
+          ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v "$(xcode-select -p | sed 's#/Contents/Developer##')" | xargs -r sudo rm -rf || true
+          sudo rm -rf /Library/Developer/CoreSimulator ~/Library/Android /usr/local/share/dotnet ~/.dotnet || true
+          df -h /
+
+      - name: Инструменты сборки
+        run: |
+          brew install --quiet autoconf automake libtool bison flex gperf nasm make ccache librsvg gnu-tar
+          echo "$(brew --prefix bison)/bin" >> $GITHUB_PATH
+          echo "$(brew --prefix flex)/bin" >> $GITHUB_PATH
+          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
+          xcodebuild -version
+
+      - name: Кеш компиляции (ccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.arch }}-${{ env.LO_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-${{ runner.arch }}-${{ env.LO_TAG }}-
+
+      - name: Скачанные библиотеки LibreOffice (tarballs)
+        uses: actions/cache@v4
+        with:
+          path: lo/external/tarballs
+          key: tarballs-${{ env.LO_TAG }}
+
+      - name: Исходники и правки Jaz
+        run: |
+          chmod +x build/mac/*.sh
+          build/mac/prepare.sh "$GITHUB_WORKSPACE/lo"
+
+      - name: Настройка (autogen)
+        working-directory: lo
+        run: |
+          ./autogen.sh > autogen.log 2>&1 || { tail -n 80 autogen.log; exit 1; }
+          tail -n 20 autogen.log
+
+      - name: Сборка (make)
+        id: make
+        working-directory: lo
+        run: |
+          ccache -z
+          start=$(date +%s)
+          # 320 минут, чтобы успеть сохранить кеш до лимита задачи
+          set +e
+          timeout 19200 make > build.log 2>&1
+          rc=$?
+          set -e
+          echo "Время: $(( ($(date +%s) - start) / 60 )) мин, код $rc"
+          ccache -s | head -20
+          tail -n 60 build.log
+          echo "rc=$rc" >> $GITHUB_OUTPUT
+          if [ $rc -eq 124 ]; then echo "::warning::Не успели за 320 минут — перезапустите: кеш сохранен"; exit 1; fi
+          [ $rc -eq 0 ]
+
+      - name: Сохранить ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.arch }}-${{ env.LO_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Ошибки сборки
+        if: failure()
+        working-directory: lo
+        run: |
+          for f in autogen.log build.log; do [ -f $f ] && { echo "== $f"; grep -n -i -B3 -A12 "error\b\|error:\|\*\*\*" $f | tail -n 200; }; done || true
+
+      - name: Журнал сборки
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ runner.arch }}-${{ github.run_number }}
+          path: |
+            lo/autogen.log
+            lo/build.log
+            lo/config.log
+          if-no-files-found: ignore
+
+      - name: Пакет программы
+        id: pack
+        working-directory: lo
+        run: |
+          set -x
+          ls instdir || true
+          app=$(ls -d instdir/*.app | head -1)
+          echo "Программа: $app"
+          tar -C "$(dirname "$app")" -czf "$GITHUB_WORKSPACE/JazOffice-core-${{ runner.arch }}.app.tar.gz" "$(basename "$app")"
+          dmg=$(find workdir/installation -name '*.dmg' ! -name '*langpack*' ! -name '*helppack*' 2>/dev/null | head -1 || true)
+          [ -n "$dmg" ] && cp "$dmg" "$GITHUB_WORKSPACE/JazOffice-core-${{ runner.arch }}.dmg" || true
+          ls -la "$GITHUB_WORKSPACE"/JazOffice-core-*
+
+      - name: Проверка в чистой macOS (запуск без экрана)
+        working-directory: lo
+        run: |
+          app=$(ls -d instdir/*.app | head -1)
+          bin="$app/Contents/MacOS/soffice"
+          "$bin" --version || true
+          printf 'Jaz Office macOS test\n' > /tmp/t.txt
+          "$bin" --headless --convert-to pdf --outdir /tmp /tmp/t.txt && ls -la /tmp/t.pdf
+
+      - name: Выпуск (Release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: core-${{ runner.arch }}-${{ github.run_number }}
+          name: Jaz Office core macOS ${{ runner.arch }} №${{ github.run_number }}
+          prerelease: true
+          body: |
+            Ядро Jaz Office для macOS (${{ runner.arch }}): LibreOffice ${{ env.LO_TAG }} + правки Jaz (core-patches).
+            Без пакетов Jaz и без подписи Apple — служебная сборка для упаковки, не для пользователей.
+          files: |
+            JazOffice-core-*.app.tar.gz
+            JazOffice-core-*.dmg

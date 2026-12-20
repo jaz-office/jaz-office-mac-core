@@ -1,0 +1,117 @@
+Jaz Office 0030: Esep is not a separate product; one Jaz Office in the Start menu
+
+The formula editor (LibreOffice Math, "Jaz Esep") typesets mathematical formulas inside documents,
+like the Equation editor of Word and PowerPoint. As in Microsoft Office it is used from inside
+Matin, Keste and Korme (Insert > Formula) and is not offered as a program of its own:
+- Start Center: the "Formula Esep" button under "Create" is hidden
+- File > New (menu and the "New" button): no "Formula" document
+- Start menu: no "Jaz Esep" shortcut
+- installer: the formula editor is always installed and is not shown as a separate component
+.odf files still open in the formula editor.
+
+Start menu: the "Jaz Office (Troubleshoot Mode)" shortcut is removed, so the Start menu has one
+Jaz Office. Troubleshoot mode stays available in Help > Restart in Troubleshoot Mode.
+
+--- a/officecfg/registry/data/org/openoffice/Office/Common.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/Common.xcu
+@@ -148,17 +148,6 @@
+           <value>_default</value>
+         </prop>
+       </node>
+-      <node oor:name="m4" oor:op="replace" install:module="math">
+-        <prop oor:name="URL" oor:type="xs:string">
+-          <value>private:factory/smath</value>
+-        </prop>
+-        <prop oor:name="Title">
+-          <value xml:lang="en-US">F~ormula</value>
+-        </prop>
+-        <prop oor:name="TargetName" oor:type="xs:string">
+-          <value>_default</value>
+-        </prop>
+-      </node>
+       <node oor:name="m5" oor:op="replace" install:module="base">
+         <prop oor:name="URL" oor:type="xs:string">
+           <value>private:factory/sdatabase?Interactive</value>
+--- a/scp2/source/math/folderitem_math.scp
++++ b/scp2/source/math/folderitem_math.scp
+@@ -18,23 +18,5 @@
+ 
+ #include "macros.inc"
+ 
+-#ifndef ENABLE_SILENT_MSI
+-FolderItem gid_Folderitem_Smath
+-    ALL_LANG(Name, STR_FI_NAME_JAZ_MATH);    // Jaz Office: module name in the Start menu
+-    ModuleID = gid_Module_Prg_Math_Bin;
+-    FolderID = gid_Folder_Staroffice51;
+-    FileID = auto_math_brand_exe_smath;
+-    IconFile = auto_math_brand_exe_smath;
+-    IconID = 0;
+-    WkDir = gid_Brand_Dir_Program;
+-    Parameter = "";
+-    Styles = (NON_ADVERTISED);
+-    ALL_LANG(Tooltip, STR_FI_TOOLTIP_MATH);
+-End
+-
+-FolderItemProperty gid_Fip_Smath_AppID
+-    ShortcutID = gid_Folderitem_Smath;
+-    Key = "System.AppUserModel.ID";
+-    Value = "TheDocumentFoundation.LibreOffice.Math";
+-End
+-#endif
++// Jaz Office: the formula editor (Esep) is part of Matin, Keste and Korme (Insert > Formula),
++// not a separate program, so it has no Start menu shortcut (0030).
+--- a/scp2/source/math/module_math.scp
++++ b/scp2/source/math/module_math.scp
+@@ -25,7 +25,7 @@
+     MOD_NAME_DESC ( MODULE_PRG_MATH );
+     ParentID = gid_Module_Prg;
+     Sortkey = "600";
+-    Styles =(APPLICATIONMODULE);
++    Styles =(APPLICATIONMODULE, HIDDEN_ROOT);    // Jaz Office: installed always, not shown as a separate product (0030)
+ End
+ 
+ Module gid_Module_Prg_Math_Bin
+--- a/scp2/source/ooo/folderitem_ooo.scp
++++ b/scp2/source/ooo/folderitem_ooo.scp
+@@ -66,28 +66,8 @@
+     Value = "TheDocumentFoundation.LibreOffice.Startcenter";
+ End
+ 
+-FolderItem gid_Folderitem_LibreOffice_SafeMode
+-    ALL_LANG(Name, STR_FI_NAME_SAFEMODE);
+-    ModuleID = gid_Module_Root;
+-#ifdef ENABLE_SILENT_MSI
+-    FolderID = PREDEFINED_STARTMENU;
+-#else
+-    FolderID = gid_Folder_Staroffice51;
+-#endif
+-    FileID = auto_brand_exe_soffice_exe;
+-    IconFile = auto_brand_exe_soffice_exe;
+-    IconID = 0;
+-    WkDir = gid_Brand_Dir_Program;
+-    Parameter = "--safe-mode";
+-    Styles = (NON_ADVERTISED);
+-    ALL_LANG(Tooltip, STR_FI_TOOLTIP_SOFFICE);
+-End
+-
+-FolderItemProperty gid_Fip_LibreOffice_SafeMode
+-    ShortcutID = gid_Folderitem_LibreOffice_SafeMode;
+-    Key = "System.AppUserModel.ID";
+-    Value = "TheDocumentFoundation.LibreOffice.SafeMode";
+-End
++// Jaz Office: no "Jaz Office (Troubleshoot Mode)" shortcut - one Jaz Office in the Start menu;
++// troubleshoot mode stays in Help > Restart in Troubleshoot Mode (0030).
+ 
+ // Jaz Office: Jaz PDF in the Start menu (separate window, like Adobe Reader)
+ FolderItem gid_Folderitem_Jazpdf
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -376,7 +376,7 @@
+                     <child>
+                       <object class="GtkButton" id="math_all">
+                         <property name="label" translatable="yes" context="startcenter|math_all">_Math Formula</property>
+-                        <property name="visible">True</property>
++                        <property name="visible">False</property>
+                         <property name="can-focus">True</property>
+                         <property name="receives-default">True</property>
+                         <property name="margin-start">6</property>

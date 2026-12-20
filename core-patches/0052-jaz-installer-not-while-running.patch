@@ -1,0 +1,207 @@
+Jaz Office 0052: setup does not install over a running Jaz Office
+
+Why: installing over a running Jaz Office (an open window, the Centre or a soffice.bin left in the
+background) had two bad results seen on 30.11.2026 (MsiInstaller events 1038 "restart required", reason 1
+"files in use"):
+1. Without a reboot the old program stays in memory, and starting Jaz Office only hands the request to
+   the old process - the old version opens.
+2. After the reboot Jaz Office could not start (crash in cppu3.dll: a UNO type description missing).
+   RemoveExistingProducts runs early (sequence 675, before InstallInitialize): the old product is
+   removed first, files in use are only scheduled for deletion at the reboot. The new product then sees
+   those files still in place with the same version (all Jaz builds are 26.8.2.2) and does not copy
+   them again (REINSTALLMODE omus) - so at the reboot they are deleted and missing.
+What it does: the custom action JazCheckRunning (shlxtmsi.dll, new file jazrunning.cxx) looks for any
+running program from the installation folder (INSTALLLOCATION, or a path containing
+"\Jaz Office\program\"), in the wizard (InstallUISequence 556) and in the installation itself
+(InstallExecuteSequence 556; a Jaz Office that has just been closed gets 20 seconds to end, in the full
+wizard 2 seconds). If found, JazRunningError (type 19, sequence 557) stops setup with the message
+OOO_CUSTOMACTION_3 "Jaz Office is running ... close all Jaz Office windows and start the setup again"
+(Russian and Kazakh texts: build\core\jaz-names.ps1, section 2v+). Nothing is changed on the computer.
+Silent installations (msiexec /qn, Active Directory, automatic update) end with code 1603 and the
+message in the log instead of a broken installation; the automatic update (jaz-settings 0.10.3) waits
+for Jaz Office to close and does not start setup while it still runs.
+Uninstall (REMOVE=ALL) is not affected.
+
+Files: setup_native/source/win32/customactions/shellextensions/jazrunning.cxx (new), shlxtmsi.def,
+setup_native/Library_shlxtmsi.mk, scp2/source/ooo/windowscustomaction_ooo.scp,
+instsetoo_native/inc_openoffice/windows/msi_templates/CustomAc.idt, InstallU.idt, InstallE.idt,
+instsetoo_native/inc_openoffice/windows/msi_languages/CustomAc.ulf
+
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_languages/CustomAc.ulf b/instsetoo_native/inc_openoffice/windows/msi_languages/CustomAc.ulf
+--- a/instsetoo_native/inc_openoffice/windows/msi_languages/CustomAc.ulf	2026-11-30 22:45:12.112165392 +0500
++++ b/instsetoo_native/inc_openoffice/windows/msi_languages/CustomAc.ulf	2026-11-30 22:45:32.489169144 +0500
+@@ -21,3 +21,6 @@
+ 
+ [OOO_CUSTOMACTION_2]
+ en-US  = "The same version of this product is already installed."
++
++[OOO_CUSTOMACTION_3]
++en-US  = "[ProductName] is running (a window, the Centre or a background process). Save your documents, close all [ProductName] windows and start the setup again."
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/CustomAc.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/CustomAc.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/CustomAc.idt	2026-11-30 22:45:12.091414303 +0500
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/CustomAc.idt	2026-11-30 22:45:32.488894353 +0500
+@@ -7,6 +7,7 @@
+ SetARPInstallLocation	51	ARPINSTALLLOCATION	[INSTALLLOCATION]	
+ NewProductFound	19		OOO_CUSTOMACTION_1	
+ SameProductFound	19		OOO_CUSTOMACTION_2	
++JazRunningError	19		OOO_CUSTOMACTION_3	
+ SetLanguageSelected	51	LANG_SELECTED	1	
+ ResetLanguageSelected	51	LANG_SELECTED	0	
+ SetApplicationSelected	51	APP_SELECTED	1	
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt	2026-11-30 22:45:12.105286668 +0500
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt	2026-11-30 22:45:32.489079035 +0500
+@@ -21,6 +21,7 @@
+ InstallValidate		650
+ ISInitAllUsers	Not Installed And Privileged	525
+ IsolateComponents		450
++JazRunningError	JAZRUNNING And Not REMOVE="ALL"	557
+ LaunchConditions		50
+ MigrateFeatureStates		600
+ MoveFiles		1900
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt	2026-11-30 22:45:12.098410776 +0500
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt	2026-11-30 22:45:32.488990141 +0500
+@@ -11,6 +11,7 @@
+ InstallWelcome	Not Installed	650
+ ISInitAllUsers	Not Installed And Privileged	575
+ IsolateComponents		500
++JazRunningError	JAZRUNNING And Not REMOVE="ALL"	557
+ LaunchConditions		50
+ MaintenanceWelcome	Installed And Not RESUME And Not Preselected And Not PATCH	750
+ MigrateFeatureStates		600
+diff -ruN a/scp2/source/ooo/windowscustomaction_ooo.scp b/scp2/source/ooo/windowscustomaction_ooo.scp
+--- a/scp2/source/ooo/windowscustomaction_ooo.scp	2026-11-30 22:45:12.084463038 +0500
++++ b/scp2/source/ooo/windowscustomaction_ooo.scp	2026-11-30 22:45:32.488762988 +0500
+@@ -284,4 +284,15 @@
+     Assignment1 = ("InstallExecuteSequence", "(\&gm_o_Onlineupdate=3 Or (\!gm_o_Onlineupdate=3 And \&gm_o_Onlineupdate=-1)) And REMOVE=\"ALL\"", "UnpublishComponents");
+ End
+ 
++// Jaz Office (0052): stop setup while Jaz Office is running (JAZRUNNING, then JazRunningError from CustomAc.idt)
++WindowsCustomAction gid_Customaction_Jaz_Check_Running
++	Name = "JazCheckRunning";
++	Typ = "65";
++	Source = "shlxtmsi.dll";
++	Target = "JazCheckRunning";
++	Inbinarytable = 1;
++	Assignment1 = ("InstallExecuteSequence", "Not REMOVE=\"ALL\"", "556");
++	Assignment2 = ("InstallUISequence", "Not REMOVE=\"ALL\"", "556");
++End
++
+ #endif
+diff -ruN a/setup_native/Library_shlxtmsi.mk b/setup_native/Library_shlxtmsi.mk
+--- a/setup_native/Library_shlxtmsi.mk	2026-11-30 22:45:12.068705770 +0500
++++ b/setup_native/Library_shlxtmsi.mk	2026-11-30 22:45:32.488474558 +0500
+@@ -31,6 +31,7 @@
+     setup_native/source/win32/customactions/shellextensions/completeinstallpath \
+     setup_native/source/win32/customactions/shellextensions/checkdirectory \
+     setup_native/source/win32/customactions/shellextensions/checkpatches \
++    setup_native/source/win32/customactions/shellextensions/jazrunning \
+ ))
+ 
+ $(eval $(call gb_Library_use_static_libraries,shlxtmsi,\
+diff -ruN a/setup_native/source/win32/customactions/shellextensions/jazrunning.cxx b/setup_native/source/win32/customactions/shellextensions/jazrunning.cxx
+--- a/setup_native/source/win32/customactions/shellextensions/jazrunning.cxx	1970-01-01 05:00:00.000000000 +0500
++++ b/setup_native/source/win32/customactions/shellextensions/jazrunning.cxx	2026-11-30 22:45:54.242998516 +0500
+@@ -0,0 +1,93 @@
++/* -*- Mode: C++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- */
++/*
++ * This file is part of the LibreOffice project.
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++// Jaz Office: is Jaz Office running from the installation folder?
++// Installing over a running Jaz Office leaves the old program in memory (a new start only hands the
++// request to the old process, so the old version opens until a reboot), and Windows replaces the files
++// in use only at the next reboot - with the old product removed first, files of the same version can
++// then be missing after the reboot (Jaz Office does not start). So setup checks first: property
++// JAZRUNNING = 1 if any program from the installation folder is running; the custom action
++// JazRunningError (type 19) then stops setup with a clear message. A Jaz Office that has just been
++// closed (automatic update) gets up to 20 seconds to end; in the full wizard 2 seconds.
++
++#include <malloc.h>
++
++#include "shlxtmsi.hxx"
++
++#include <tlhelp32.h>
++
++#include <cstdlib>
++#include <cwctype>
++#include <string>
++
++namespace
++{
++std::wstring lower(std::wstring s)
++{
++    for (auto& c : s)
++        c = static_cast<wchar_t>(std::towlower(c));
++    return s;
++}
++
++bool isJazPath(const std::wstring& path, const std::wstring& dir)
++{
++    if (!dir.empty() && path.compare(0, dir.size(), dir) == 0)
++        return true;
++    return path.find(L"\\jaz office\\program\\") != std::wstring::npos;
++}
++
++bool jazRunning(const std::wstring& dir)
++{
++    bool found = false;
++    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
++    if (snap == INVALID_HANDLE_VALUE)
++        return false;
++    PROCESSENTRY32W pe;
++    pe.dwSize = sizeof(pe);
++    for (BOOL ok = Process32FirstW(snap, &pe); ok && !found; ok = Process32NextW(snap, &pe))
++    {
++        if (pe.th32ProcessID == 0 || pe.th32ProcessID == GetCurrentProcessId())
++            continue;
++        HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
++        if (!proc)
++            continue;
++        WCHAR path[4 * MAX_PATH];
++        DWORD len = 4 * MAX_PATH;
++        if (QueryFullProcessImageNameW(proc, 0, path, &len))
++            found = isJazPath(lower(std::wstring(path, len)), dir);
++        CloseHandle(proc);
++    }
++    CloseHandle(snap);
++    return found;
++}
++}
++
++extern "C" __declspec(dllexport) UINT __stdcall JazCheckRunning(MSIHANDLE handle)
++{
++    std::wstring dir = lower(GetMsiPropertyW(handle, L"INSTALLLOCATION"));
++    if (!dir.empty() && dir.back() != L'\\')
++        dir += L'\\';
++    const int uiLevel = _wtoi(GetMsiPropertyW(handle, L"UILevel").c_str());
++    const DWORD maxWait = uiLevel >= 5 ? 2000 : 20000;
++    DWORD waited = 0;
++    bool running = jazRunning(dir);
++    while (running && waited < maxWait)
++    {
++        Sleep(500);
++        waited += 500;
++        running = jazRunning(dir);
++    }
++    if (running)
++        SetMsiPropertyW(handle, L"JAZRUNNING", L"1");
++    else
++        UnsetMsiPropertyW(handle, L"JAZRUNNING");
++    return ERROR_SUCCESS;
++}
++
++/* vim:set shiftwidth=4 softtabstop=4 expandtab: */
+diff -ruN a/setup_native/source/win32/customactions/shellextensions/shlxtmsi.def b/setup_native/source/win32/customactions/shellextensions/shlxtmsi.def
+--- a/setup_native/source/win32/customactions/shellextensions/shlxtmsi.def	2026-11-30 22:45:12.077385138 +0500
++++ b/setup_native/source/win32/customactions/shellextensions/shlxtmsi.def	2026-11-30 22:45:32.488232503 +0500
+@@ -7,3 +7,4 @@
+ 			InstallStartmenuFolderIcon
+ 			DeinstallStartmenuFolderIcon
+ 			SetProductInstallMode
++			JazCheckRunning

@@ -1,0 +1,63 @@
+Jaz Office 0016: Kazakh, Russian and English spelling dictionaries in the installer
+
+The installer takes the dictionaries listed for its UI languages in spellchecker_selection.txt.
+"kk" was missing there, so dict-kk (patch 0009) was built but never packed into the MSI, while
+German, Spanish, French and Ukrainian were. Jaz Office (en-US, ru, kk) now installs exactly
+kk, ru and en.
+
+packinfo_office.txt: the installer also needs a package description for every dictionary it packs.
+Upstream has none for Kazakh (dict-kk is a Jaz addition, patch 0009), so the MSI build stopped with
+"Could not find package info for module gid_Module_Root_Extension_Dictionary_Kk". Added, same as Russian.
+
+--- a/setup_native/source/packinfo/packinfo_office.txt
++++ b/setup_native/source/packinfo/packinfo_office.txt
+@@ -823,6 +823,21 @@
+ End
+ 
+ Start
++module = "gid_Module_Root_Extension_Dictionary_Kk"
++solarispackagename = "%PACKAGEPREFIX%SOLARISBRANDPACKAGENAME%BRANDPACKAGEVERSION-dict-kk"
++solarisrequires = "%SOLSUREPACKAGEPREFIX%BRANDPACKAGEVERSION-ure, %BASISPACKAGEPREFIX%WITHOUTDOTPRODUCTVERSION-core, %PACKAGEPREFIX%SOLARISBRANDPACKAGENAME%BRANDPACKAGEVERSION"
++packagename = "%UNIXPACKAGENAME%BRANDPACKAGEVERSION-dict-kk"
++requires = "%UREPACKAGEPREFIX%BRANDPACKAGEVERSION-ure %PACKAGEVERSION %PACKAGEVERSION-%PACKAGEREVISION,%BASISPACKAGEPREFIX%PRODUCTVERSION-core %PACKAGEVERSION %PACKAGEVERSION-%PACKAGEREVISION,%UNIXPACKAGENAME%BRANDPACKAGEVERSION %PACKAGEVERSION %PACKAGEVERSION-%PACKAGEREVISION"
++linuxpatchrequires = ""
++copyright = "2026 The Document Foundation"
++solariscopyright = "solariscopyrightfile"
++vendor = "The Document Foundation"
++description = "Kazakh dictionary for %PRODUCTNAME %PRODUCTVERSION"
++destpath = "/opt"
++packageversion = "%PACKAGEVERSION"
++End
++
++Start
+ module = "gid_Module_Root_Extension_Dictionary_Kmr_Latn"
+ solarispackagename = "%PACKAGEPREFIX%WITHOUTDOTUNIXPRODUCTNAME%BRANDPACKAGEVERSION-dict-kmr-Latn"
+ solarisrequires = "%SOLSUREPACKAGEPREFIX%BRANDPACKAGEVERSION-ure, %BASISPACKAGEPREFIX%WITHOUTDOTPRODUCTVERSION-core, %PACKAGEPREFIX%WITHOUTDOTUNIXPRODUCTNAME%BRANDPACKAGEVERSION"
+--- a/setup_native/source/packinfo/spellchecker_selection.txt
++++ b/setup_native/source/packinfo/spellchecker_selection.txt
+@@ -41,7 +41,7 @@
+ da = "da,de"
+ de = "de,fr,it"
+ el = "el"
+-en-US = "en,es,fr"
++en-US = "en,ru,kk"
+ en-GB = "en,es,fr"
+ en-ZA = "en,es,fr"
+ eo = "eo"
+@@ -60,6 +60,7 @@
+ is = "is"
+ it = "it,de,fr"
+ ja = "EMPTY"
++kk = "kk,ru,en"
+ kmr-Latn = "kmr-Latn-TR"
+ ko = "ko"
+ lo = "lo"
+@@ -75,7 +76,7 @@
+ pt-BR = "pt-BR,es"
+ pt = "pt-PT,es"
+ ro = "ro,de,hu"
+-ru = "ru,de,uk"
++ru = "ru,kk,en"
+ si = "si"
+ sk = "sk"
+ sl = "sl"

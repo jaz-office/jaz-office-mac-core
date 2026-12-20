@@ -1,0 +1,110 @@
+Jaz Office 0108: Centre - "..." keeps only Jaz; the rest is in "File", "Tools" and "Help"
+
+Asylbek, 09.12.2026 (17:50, a photo of the "..." menu): "we need to sort out this button and the button Tools" -
+"..." repeated what the menus of the Centre already have. Chosen (18:00): split them. "..." (top right) has only Jaz:
+Jaz Joba - projects, Jaz Syzba, Jaz Jinaq - database, Remove / Show Jaz Kids on the home page and What's new (0106).
+Not repeated any more: My Documents (the button on the left), Remote Files (File -> Open Remote File), Recent
+Documents (the home page), Templates (their column), Extensions (Tools) and Help (Help, F1). The items stay in the
+menu hidden (in the .ui and once more when the Centre texts arrive), their handlers are untouched. "Remove Jaz Kids
+from the home page" moved after Jaz Jinaq. The menu "Tools" is unchanged: Extensions, Customize, Prayer times,
+Options.
+
+Files: sfx2/source/dialog/backingwindow.cxx, sfx2/uiconfig/ui/startcenter.ui
+
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-09 18:01:13.624093568 +0500
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-09 18:01:13.797407639 +0500
+@@ -5432,6 +5432,14 @@
+             const OUString aWhatsNew(mpJazModel->T(u"whats_new"_ustr, u"What's new"_ustr));
+             mxJazMoreMenu->set_label(u"jm_whatsnew"_ustr, aBadge.isEmpty() ? aWhatsNew : OUString(aWhatsNew + u" · " + aBadge));
+             mxJazMoreMenu->set_visible(u"jm_whatsnew"_ustr, !mpJazModel->aNew.empty());
++            // 0108 (Asylbek 09.12.2026, 17:50, about "..." and the menu "Tools": "we need to sort these out"; chosen: split
++            // them): "..." keeps only Jaz - the programs Jaz Joba, Jaz Syzba, Jaz Jinaq, Jaz Kids on the home page and
++            // "What's new". What the home page and the menus "File", "Tools" and "Help" already have is not repeated
++            // here: My Documents (the button on the left), Remote Files (File -> Open Remote), Recent Documents (the
++            // home page), Templates (their column), Extensions (Tools) and Help (Help, F1)
++            for (const auto& rId : { u"jm_mydocs"_ustr, u"jm_remote"_ustr, u"jm_recent"_ustr, u"jm_templates"_ustr,
++                                     u"jm_extensions"_ustr, u"jm_help"_ustr })
++                mxJazMoreMenu->set_visible(rId, false);
+         }
+         // 0105: the left button "Syzba" starts Jaz Syzba (diagrams); its text from the Centre texts
+         const OUString aSyzbaText(mpJazModel->T(u"nav_syzba"_ustr, OUString()));
+--- a/sfx2/uiconfig/ui/startcenter.ui	2026-12-09 18:01:13.748742232 +0500
++++ b/sfx2/uiconfig/ui/startcenter.ui	2026-12-09 18:01:24.496925842 +0500
+@@ -107,7 +107,7 @@
+     <property name="can-focus">False</property>
+     <child>
+       <object class="GtkMenuItem" id="jm_mydocs">
+-        <property name="visible">True</property>
++        <property name="visible">False</property>
+         <property name="can-focus">False</property>
+         <property name="label" translatable="yes" context="startcenter|jaz_more_mydocs">My Documents</property>
+         <property name="use-underline">True</property>
+@@ -115,7 +115,7 @@
+     </child>
+     <child>
+       <object class="GtkMenuItem" id="jm_remote">
+-        <property name="visible">True</property>
++        <property name="visible">False</property>
+         <property name="can-focus">False</property>
+         <property name="label" translatable="yes" context="startcenter|jaz_more_remote">Remote Files</property>
+         <property name="use-underline">True</property>
+@@ -123,7 +123,7 @@
+     </child>
+     <child>
+       <object class="GtkMenuItem" id="jm_recent">
+-        <property name="visible">True</property>
++        <property name="visible">False</property>
+         <property name="can-focus">False</property>
+         <property name="label" translatable="yes" context="startcenter|jaz_more_recent">Recent Documents</property>
+         <property name="use-underline">True</property>
+@@ -131,7 +131,7 @@
+     </child>
+     <child>
+       <object class="GtkMenuItem" id="jm_templates">
+-        <property name="visible">True</property>
++        <property name="visible">False</property>
+         <property name="can-focus">False</property>
+         <property name="label" translatable="yes" context="startcenter|jaz_more_templates">Templates</property>
+         <property name="use-underline">True</property>
+@@ -146,14 +146,6 @@
+       </object>
+     </child>
+     <child>
+-      <object class="GtkMenuItem" id="jm_kids">
+-        <property name="visible">False</property>
+-        <property name="can-focus">False</property>
+-        <property name="label" translatable="yes" context="startcenter|jaz_more_kids">Jaz Kids</property>
+-        <property name="use-underline">True</property>
+-      </object>
+-    </child>
+-    <child>
+       <object class="GtkMenuItem" id="jm_draw">
+         <property name="visible">True</property>
+         <property name="can-focus">False</property>
+@@ -170,8 +162,16 @@
+       </object>
+     </child>
+     <child>
++      <object class="GtkMenuItem" id="jm_kids">
++        <property name="visible">False</property>
++        <property name="can-focus">False</property>
++        <property name="label" translatable="yes" context="startcenter|jaz_more_kids">Jaz Kids</property>
++        <property name="use-underline">True</property>
++      </object>
++    </child>
++    <child>
+       <object class="GtkMenuItem" id="jm_extensions">
+-        <property name="visible">True</property>
++        <property name="visible">False</property>
+         <property name="can-focus">False</property>
+         <property name="label" translatable="yes" context="startcenter|jaz_more_extensions">Extensions</property>
+         <property name="use-underline">True</property>
+@@ -179,7 +179,7 @@
+     </child>
+     <child>
+       <object class="GtkMenuItem" id="jm_help">
+-        <property name="visible">True</property>
++        <property name="visible">False</property>
+         <property name="can-focus">False</property>
+         <property name="label" translatable="yes" context="startcenter|jaz_more_help">Help</property>
+         <property name="use-underline">True</property>

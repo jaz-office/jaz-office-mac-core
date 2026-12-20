@@ -1,0 +1,279 @@
+Jaz Office 0041: ribbon buttons for the first-wave Jaz features (jaz-settings 0.6.7, jaz_tools.py, jaz_numbering.py)
+
+Matin (sw notebookbar.ui):
+- Tools: "Default font" (vnd.jaz.tools:defaultfont), "Kazakh fonts" (vnd.jaz.tools:kzfonts) and "Paste text only"
+  (vnd.jaz.tools:pastemode, Ctrl+V on/off) after Options. Not on Home: text buttons there made the Font group so
+  wide that in a narrow window the whole group went into the ">>" overflow (seen 29.11).
+- Layout: "Kazakhstan standard" (vnd.jaz.tools:standard) next to Page Setup, then "KZ Numbering"
+  (vnd.jaz.tools:numbering: 1. 1.1. 1.1.1., legal acts 1. 1), chapters, dashes).
+- Review: "Mixed Letters" (vnd.jaz.tools:mixed) next to Spelling, then "Fix Numbering" (vnd.jaz.tools:fixnum,
+  typed numbers -> real numbering); "Clean Before Sending" (vnd.jaz.tools:cleanup)
+  next to Accept All.
+Keste (sc notebookbar.ui):
+- Tools: "Kazakh fonts" and "Paste values only" (Ctrl+V on/off) after Options.
+- Insert: "Checkbox" (vnd.jaz.tools:checkbox; cells become ☐/☑, a click toggles) and "Date Picker"
+  (vnd.jaz.tools:datepick) next to Special Character.
+- View: "Zero Values" (vnd.jaz.tools:zeros) next to Grid Lines.
+- Review: "Mixed Letters" and "Clean Before Sending" next to Spelling.
+"Duplicates" (.uno:HandleDuplicateRecords) is already on the Data tab. Labels and tooltips (ru/kk/en) come from
+jaz-settings config/Commands.xcu; the commands do nothing harmful without jaz-settings (the button stays disabled).
+
+UI sanitizer: the new tool buttons take their label from the command, like the other ribbon buttons
+(button-no-label lines in solenv/sanitizers/ui/modules/swriter.suppr and scalc.suppr; without them the build
+stops with "FATAL WARNING ... does not have its own label").
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, sc/uiconfig/scalc/ui/notebookbar.ui,
+solenv/sanitizers/ui/modules/swriter.suppr, solenv/sanitizers/ui/modules/scalc.suppr
+
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -6337,6 +6337,28 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazLayoutStandard">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:standard</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazLayoutNumbering">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:numbering</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="expand">False</property>
+@@ -7122,6 +7144,28 @@
+                               </packing>
+                             </child>
+                             <child>
++                              <object class="GtkToolButton" id="jazReviewMixed">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:mixed</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewFixNum">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fixnum</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
+                               <object class="GtkToolButton" id="btnReviewThesaurusDialog">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+@@ -7674,6 +7718,17 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewCleanup">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:cleanup</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">3</property>
+@@ -15810,6 +15865,39 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazToolsDefaultFont">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:defaultfont</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazToolsKzFonts">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:kzfonts</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazToolsPasteMode">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:pastemode</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="expand">False</property>
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -4563,6 +4563,28 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertCheckbox">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:checkbox</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertDate">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:datepick</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">1</property>
+@@ -8165,6 +8187,28 @@
+                               </packing>
+                             </child>
+                             <child>
++                              <object class="GtkToolButton" id="jazReviewMixed">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:mixed</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewCleanup">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:cleanup</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
+                               <object class="GtkToolButton" id="btnReviewThesaurusDialog">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+@@ -9281,6 +9325,17 @@
+                                 <property name="homogeneous">False</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazViewZeros">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:zeros</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">2</property>
+@@ -14623,6 +14678,28 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazToolsKzFonts">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:kzfonts</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazToolsPasteMode">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:pastemode</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="expand">False</property>
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -554,3 +554,11 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnReviewMergeDocuments'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableHeadingRowsRepeat'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableConvertTableToText'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazLayoutStandard'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazLayoutNumbering'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewFixNum'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewMixed'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewCleanup'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazToolsDefaultFont'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazToolsKzFonts'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazToolsPasteMode'] button-no-label
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -783,3 +783,10 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnFunctionsAutomaticCalculation'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewNormalViewMode'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewPagebreakMode'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazInsertCheckbox'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazInsertDate'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewMixed'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewCleanup'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazViewZeros'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazToolsKzFonts'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazToolsPasteMode'] button-no-label

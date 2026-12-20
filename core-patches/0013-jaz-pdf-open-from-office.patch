@@ -1,0 +1,307 @@
+Jaz Office 0013: PDF opens in Jaz PDF from inside Jaz Office; "Jaz PDF" button on the Start Center
+
+- framework: content handler org.jazoffice.comp.framework.JazPdfHandler for the type
+  pdf_Portable_Document_Format (source: core-patches/overlay/framework/source/dispatch/jazpdf_handler.cxx,
+  registration: overlay/filter/source/config/fragments/contenthandlers/org_jazoffice_comp_framework_JazPdfHandler.xcu).
+  File > Open, Start Center, recent documents, drag and drop and files from Explorer / the command line
+  go through LoadDispatcher, which asks content handlers before frame loaders: the PDF is handed to
+  program/jazpdf.exe. Hybrid PDFs (ODF inside) and installs without jazpdf.exe open as before.
+  Printing and conversion load hidden and are not affected.
+- sfx2 Start Center: button "Jaz PDF" (open_jazpdf) after "Remote Files", starts program/jazpdf.exe;
+  hidden when jazpdf.exe is not installed
+
+--- a/framework/Library_fwk.mk
++++ b/framework/Library_fwk.mk
+@@ -90,6 +90,7 @@
+     framework/source/dispatch/dispatchdisabler \
+     framework/source/dispatch/mailtodispatcher \
+     framework/source/dispatch/oxt_handler \
++    framework/source/dispatch/jazpdf_handler \
+     framework/source/dispatch/popupmenudispatcher \
+     framework/source/dispatch/servicehandler \
+     framework/source/dispatch/systemexec \
+--- a/framework/util/fwk.component
++++ b/framework/util/fwk.component
+@@ -282,6 +282,10 @@
+     constructor="framework_Oxt_Handler_get_implementation">
+     <service name="com.sun.star.frame.ContentHandler"/>
+   </implementation>
++  <implementation name="org.jazoffice.comp.framework.JazPdfHandler"
++    constructor="framework_JazPdfHandler_get_implementation">
++    <service name="com.sun.star.frame.ContentHandler"/>
++  </implementation>
+   <implementation name="com.sun.star.comp.framework.PopupMenuControllerDispatcher"
+     constructor="framework_PopupMenuDispatcher_get_implementation">
+     <service name="com.sun.star.frame.ProtocolHandler"/>
+--- a/filter/Configuration_filter.mk
++++ b/filter/Configuration_filter.mk
+@@ -280,6 +280,7 @@
+ 	frameloaders/com_sun_star_sdb_ContentLoader \
+ 	contenthandlers/com_sun_star_comp_framework_SoundHandler \
+ 	contenthandlers/com_sun_star_comp_framework_oxt_handler \
++	contenthandlers/org_jazoffice_comp_framework_JazPdfHandler \
+ ))
+ 
+ ifneq ($(ENABLE_WASM_STRIP_DBACCESS),TRUE)
+--- a/sfx2/source/dialog/backingwindow.hxx
++++ b/sfx2/source/dialog/backingwindow.hxx
+@@ -58,6 +58,7 @@
+     std::unique_ptr<weld::Button> mxOpenButton;
+     std::unique_ptr<weld::ToggleButton> mxRecentButton;
+     std::unique_ptr<weld::Button> mxRemoteButton;
++    std::unique_ptr<weld::Button> mxJazPdfButton;
+     std::unique_ptr<weld::ToggleButton> mxTemplateButton;
+ 
+     std::unique_ptr<weld::Label> mxCreateLabel;
+@@ -111,6 +112,7 @@
+     DECL_LINK(FilterHdl, weld::ComboBox&, void);
+     DECL_LINK(ClickHdl, weld::Button&, void);
+     DECL_LINK(ClickHelpHdl, weld::Button&, void);
++    DECL_LINK(ClickJazPdfHdl, weld::Button&, void);
+     DECL_LINK(MenuSelectHdl, const OUString&, void);
+     DECL_STATIC_LINK(BackingWindow, ExtLinkClickHdl, weld::Button&, void);
+     DECL_LINK(CreateContextMenuHdl, TemplateViewItem*, void);
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -72,6 +72,7 @@
+ #include <sfx2/sfxresid.hxx>
+ #include <bitmaps.hlst>
+ #include <rtl/bootstrap.hxx>
++#include <osl/file.hxx>
+ #include <vcl/virdev.hxx>
+ #include <vcl/graph.hxx>
+ #include <vcl/graphicfilter.hxx>
+@@ -163,6 +164,23 @@
+     }
+ };
+ 
++namespace
++{
++/// Jaz Office: system path of program/jazpdf.exe (Jaz PDF), empty if it is not installed
++OUString jazPdfProgram()
++{
++    OUString aURL(u"$BRAND_BASE_DIR/" LIBO_BIN_FOLDER "/jazpdf.exe"_ustr);
++    rtl::Bootstrap::expandMacros(aURL);
++    osl::DirectoryItem aItem;
++    if (osl::DirectoryItem::get(aURL, aItem) != osl::FileBase::E_None)
++        return OUString();
++    OUString aPath;
++    if (osl::FileBase::getSystemPathFromFileURL(aURL, aPath) != osl::FileBase::E_None)
++        return OUString();
++    return aPath;
++}
++}
++
+ // increase size of the text in the buttons on the left fMultiplier-times
+ float const g_fMultiplier = 1.2f;
+ 
+@@ -171,6 +189,7 @@
+     , mxOpenButton(m_xBuilder->weld_button(u"open_all"_ustr))
+     , mxRecentButton(m_xBuilder->weld_toggle_button(u"open_recent"_ustr))
+     , mxRemoteButton(m_xBuilder->weld_button(u"open_remote"_ustr))
++    , mxJazPdfButton(m_xBuilder->weld_button(u"open_jazpdf"_ustr))
+     , mxTemplateButton(m_xBuilder->weld_toggle_button(u"templates_all"_ustr))
+     , mxCreateLabel(m_xBuilder->weld_label(u"create_label"_ustr))
+     , mxAltHelpLabel(m_xBuilder->weld_label(u"althelplabel"_ustr))
+@@ -331,6 +350,7 @@
+     mxDropTarget.clear();
+     mxOpenButton.reset();
+     mxRemoteButton.reset();
++    mxJazPdfButton.reset();
+     mxRecentButton.reset();
+     mxTemplateButton.reset();
+     mxCreateLabel.reset();
+@@ -413,6 +433,12 @@
+     else
+         mxRemoteButton->connect_clicked(LINK(this, BackingWindow, ClickHdl));
+ 
++    // Jaz Office: Jaz PDF is a separate program (program/jazpdf.exe), shown where it is installed
++    if (jazPdfProgram().isEmpty())
++        mxJazPdfButton->set_visible(false);
++    else
++        mxJazPdfButton->connect_clicked(LINK(this, BackingWindow, ClickJazPdfHdl));
++
+     mxWriterAllButton->connect_clicked(LINK(this, BackingWindow, ClickHdl));
+     mxDrawAllButton->connect_clicked(LINK(this, BackingWindow, ClickHdl));
+     mxCalcAllButton->connect_clicked(LINK(this, BackingWindow, ClickHdl));
+@@ -460,6 +486,7 @@
+     // setup larger fonts
+     setLargerFont(mxOpenButton, aButtonFont);
+     setLargerFont(mxRemoteButton, aButtonFont);
++    setLargerFont(mxJazPdfButton, aButtonFont);
+     setLargerFont(mxRecentButton, aButtonFont);
+     setLargerFont(mxTemplateButton, aButtonFont);
+     setLargerFont(mxWriterAllButton, aButtonFont);
+@@ -740,6 +767,24 @@
+     }
+ }
+ 
++IMPL_LINK_NOARG(BackingWindow, ClickJazPdfHdl, weld::Button&, void)
++{
++    const OUString aProgram = jazPdfProgram();
++    if (aProgram.isEmpty())
++        return;
++    try
++    {
++        Reference<css::system::XSystemShellExecute> const xSystemShellExecute(
++            css::system::SystemShellExecute::create(::comphelper::getProcessComponentContext()));
++        xSystemShellExecute->execute(aProgram, OUString(),
++                                     css::system::SystemShellExecuteFlags::DEFAULTS);
++    }
++    catch (const Exception&)
++    {
++        TOOLS_WARN_EXCEPTION("sfx.dialog", "Jaz PDF could not be started");
++    }
++}
++
+ IMPL_LINK (BackingWindow, MenuSelectHdl, const OUString&, rId, void)
+ {
+     if (rId == "clear_all")
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -70,6 +70,11 @@
+     <property name="can-focus">False</property>
+     <property name="icon-name">framework/res/remote-documents.png</property>
+   </object>
++  <object class="GtkImage" id="open_jazpdf_image">
++    <property name="visible">True</property>
++    <property name="can-focus">False</property>
++    <property name="icon-name">cmd/lc_exportdirecttopdf.png</property>
++  </object>
+   <object class="GtkImage" id="templates_all_image">
+     <property name="visible">True</property>
+     <property name="can-focus">False</property>
+@@ -152,6 +157,25 @@
+                       </packing>
+                     </child>
+                     <child>
++                      <object class="GtkButton" id="open_jazpdf">
++                        <property name="label">Jaz Qujat</property>
++                        <property name="visible">True</property>
++                        <property name="can-focus">True</property>
++                        <property name="receives-default">True</property>
++                        <property name="margin-start">6</property>
++                        <property name="margin-end">6</property>
++                        <property name="image">open_jazpdf_image</property>
++                        <property name="relief">none</property>
++                        <property name="xalign">0</property>
++                        <property name="always-show-image">True</property>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">2</property>
++                      </packing>
++                    </child>
++                    <child>
+                       <object class="GtkSeparator" id="separator3">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -161,7 +185,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">2</property>
++                        <property name="position">3</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -181,7 +205,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">3</property>
++                        <property name="position">4</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -201,7 +225,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">4</property>
++                        <property name="position">5</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -214,7 +238,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">5</property>
++                        <property name="position">6</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -229,7 +253,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">6</property>
++                        <property name="position">7</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -249,7 +273,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">7</property>
++                        <property name="position">8</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -269,7 +293,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">8</property>
++                        <property name="position">9</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -289,7 +313,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">9</property>
++                        <property name="position">10</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -309,7 +333,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">10</property>
++                        <property name="position">11</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -329,7 +353,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">11</property>
++                        <property name="position">12</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -349,7 +373,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">12</property>
++                        <property name="position">13</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -362,7 +386,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">15</property>
++                        <property name="position">16</property>
+                       </packing>
+                     </child>
+                   </object>

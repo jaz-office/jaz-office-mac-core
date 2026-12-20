@@ -1,0 +1,158 @@
+Jaz Office 0083: Centre - everything fits a laptop window: Jaz Kids in "Create", all the chips of recent documents
+
+Asylbek, 05.12.2026 (photos of a home laptop, Windows 10, Jaz Office Standard with Jaz Kids): Jaz Kids was not on
+the home page; it appeared only when the Centre window was made wider. "Needs proper UX/UI work."
+- Why: an inside of 1000-1500 px (a laptop at 100-125 %) is the wide layout, where "Create" is one row high and
+  two columns wide: 7 buttons (Matin, Keste, Korme, Qujat, Joba, Esep, Jaz Kids) are 4 rows, and the last row -
+  Jaz Kids - did not fit (0079 skipped it rather than drawing half a button).
+- Now the buttons of "Create" are one list for the layout and the painting (CreateItems); in the wide layout the
+  top row (the picture of the season and "Create") grows by what "Create" lacks for rows of at least 42 px, and the
+  two tiles under it (continue, recent documents - they have room to spare) get lower by the same, never more than
+  a third of their height. Nothing changes where everything fitted already.
+- Recent documents: the chips All / Matin / Keste / Korme / Qujat / Joba that did not fit after the title were
+  dropped one by one (on the photo "Qujat" was missing). Now all of them are shown - after the title if they fit,
+  otherwise on the line under it (and further lines if needed).
+
+Files: sfx2/source/dialog/backingwindow.cxx (after 0082)
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -2408,6 +2408,19 @@
+         {
+             t.aContinue = cell(0, 1, 2, 2);
+             t.aFeed = cell(2, 1, 2, 2);
++            // 0083: a laptop (1000-1500 px inside) gives "Create" two columns: with Jaz Kids its 7 buttons are 4
++            // rows, and the last row (Jaz Kids) did not fit. Now the top row (the picture and "Create") grows
++            // by what is missing, and the two tiles under it get lower by the same - the recent documents
++            // have room to spare; never more than a third of their height
++            const tools::Long nNeed = CreateNeed(t.aCreate.GetWidth() - P(32)) + P(32);
++            const tools::Long nMore = std::min<tools::Long>(nNeed - t.aCreate.GetHeight(), t.aFeed.GetHeight() / 3);
++            if (nMore > 0)
++            {
++                t.aSeason.AdjustBottom(nMore);
++                t.aCreate.AdjustBottom(nMore);
++                t.aContinue.AdjustTop(nMore);
++                t.aFeed.AdjustTop(nMore);
++            }
+         }
+         else
+         {
+@@ -2862,20 +2875,18 @@
+         jazDrawOrnament(rDev, rSize.Width(), nBand, jazMix(Color(0xC9, 0x97, 0x1F), c.aNear, 0.25));
+     }
+ 
+-    void PaintCreate(OutputDevice& rDev, const tools::Rectangle& r)
++    struct CreateItem
+     {
+-        // 0066: Matin, Keste, Korme, Qujat, Joba and Esep together; "From a template" in the head (where
+-        // "Ctrl+N" was), so that two or three rows of programs fit the tile
+-        tools::Long y = Head(rDev, r, u"create", mrModel.T(u"create"_ustr, u"Create"_ustr),
+-                             mrModel.T(u"from_template"_ustr, u"From a template…"_ustr), u"templates"_ustr);
+-        y += P(10);
+-        struct Item
+-        {
+-            std::u16string_view aKind, aApp, aAction;
+-            OUString aName;
+-            OUString aSub;      // 0079: the second line instead of aApp (Jaz Kids: "Download", "Gift")
+-            bool bDim = false;  // 0079: grey - Jaz Kids is not installed yet
+-        };
++        std::u16string_view aKind, aApp, aAction;
++        OUString aName;
++        OUString aSub;      // 0079: the second line instead of aApp (Jaz Kids: "Download", "Gift")
++        bool bDim = false;  // 0079: grey - Jaz Kids is not installed yet
++    };
++
++    // 0083: the buttons of "Create" - the same list for the layout (how high the tile must be) and the painting
++    std::vector<CreateItem> CreateItems() const
++    {
++        using Item = CreateItem;
+         std::vector<Item> aItems{
+             { u"matin", u"Matin", u"new:writer", mrModel.T(u"new_doc"_ustr, u"Document"_ustr) },
+             { u"keste", u"Keste", u"new:calc", mrModel.T(u"new_sheet"_ustr, u"Spreadsheet"_ustr) },
+@@ -2898,7 +2909,31 @@
+             }
+             aItems.push_back(aKids);
+         }
+-        const int nCols = r.GetWidth() >= P(560) ? 3 : r.GetWidth() >= P(300) ? 2 : 1;
++        return aItems;
++    }
++
++    // 0083: columns of "Create" for the width of its inside
++    int CreateCols(tools::Long nWidth) const { return nWidth >= P(560) ? 3 : nWidth >= P(300) ? 2 : 1; }
++
++    // 0083 (photo of a laptop 05.12.2026: Jaz Kids was not on the home page, only in a wider window): how high
++    // the inside of "Create" must be for all its buttons - the head, then rows of buttons not lower than 42 px
++    tools::Long CreateNeed(tools::Long nWidth) const
++    {
++        const int nCount = int(CreateItems().size());
++        const int nRows = (nCount + CreateCols(nWidth) - 1) / CreateCols(nWidth);
++        return P(28) + P(10) + nRows * P(42) + (nRows - 1) * P(8);
++    }
++
++    void PaintCreate(OutputDevice& rDev, const tools::Rectangle& r)
++    {
++        // 0066: Matin, Keste, Korme, Qujat, Joba and Esep together; "From a template" in the head (where
++        // "Ctrl+N" was), so that two or three rows of programs fit the tile
++        tools::Long y = Head(rDev, r, u"create", mrModel.T(u"create"_ustr, u"Create"_ustr),
++                             mrModel.T(u"from_template"_ustr, u"From a template…"_ustr), u"templates"_ustr);
++        y += P(10);
++        using Item = CreateItem;
++        const std::vector<Item> aItems(CreateItems());
++        const int nCols = CreateCols(r.GetWidth());
+         const int nRows = (int(aItems.size()) + nCols - 1) / nCols;
+         const tools::Long nGap = P(8), w = (r.GetWidth() - (nCols - 1) * nGap) / nCols;
+         const tools::Long h = std::clamp<tools::Long>((r.Bottom() - y - (nRows - 1) * nGap) / nRows, P(34), P(52));
+@@ -3303,18 +3338,40 @@
+             const OUString aTitle(mrModel.T(u"recent_docs"_ustr, u"Recent documents"_ustr));
+             const tools::Long nTitle = TextWidth(rDev, aTitle, 14, WEIGHT_SEMIBOLD);
+             Text(rDev, tools::Rectangle(Point(r.Left(), y), Size(nTitle + P(4), P(30))), aTitle, 14, WEIGHT_SEMIBOLD, mp.aText);
+-            tools::Long x = r.Left() + nTitle + P(14);
+             // 0075: Qujat - the PDF documents (request 03.12.2026: "no PDF files"); 0082: Joba - the projects
+             // (04.12.2026: "he looks for Joba in the recent documents"), when Jaz Joba is installed
+             const OUString aChips[] = { mrModel.T(u"filter_all"_ustr, u"All"_ustr), u"Matin"_ustr, u"Keste"_ustr, u"Korme"_ustr,
+                                         u"Qujat"_ustr, u"Joba"_ustr };
+             const int nChips = mrModel.bJoba ? 6 : 5;
++            // 0083 (photo 05.12.2026: in a laptop window "Qujat" was not there): the chips that do not fit after
++            // the title went missing one by one. Now all of them: after the title if they fit there, otherwise
++            // on the next lines under it
++            tools::Long nChipW[6] = {};
++            tools::Long nAll = 0;
+             for (int i = 0; i < nChips; ++i)
+             {
+-                const tools::Long w2 = TextWidth(rDev, aChips[i], 12, i == mnDocFilter ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL) + P(22);
+-                if (x + w2 > aLink.Left() - P(8))
+-                    break;
+-                const tools::Rectangle c(Point(x, y + P(2)), Size(w2, P(26)));
++                nChipW[i] = TextWidth(rDev, aChips[i], 12, i == mnDocFilter ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL) + P(22);
++                nAll += nChipW[i] + (i ? P(6) : 0);
++            }
++            tools::Long x = r.Left() + nTitle + P(14);
++            tools::Long nRight = aLink.Left() - P(8);
++            tools::Long yChip = y;
++            if (x + nAll > nRight)
++            {
++                x = r.Left();
++                nRight = r.Right();
++                yChip = y + P(34);
++            }
++            for (int i = 0; i < nChips; ++i)
++            {
++                const tools::Long w2 = nChipW[i];
++                if (x + w2 > nRight && x > r.Left())
++                {
++                    x = r.Left();
++                    nRight = r.Right();
++                    yChip += P(32);
++                }
++                const tools::Rectangle c(Point(x, yChip + P(2)), Size(w2, P(26)));
+                 const bool bOn = i == mnDocFilter;
+                 const bool bChipHot = Hot(c, "filter:" + OUString::number(i), aChips[i]);
+                 const Color aBack(mp.bPlain ? mp.aCard : bOn ? mp.aChipOn : bChipHot ? mp.aHover : mp.aChip);
+@@ -3325,6 +3382,7 @@
+                      mp.bPlain ? mp.aText : bOn ? mp.aOnChipOn : mp.aText, DrawTextFlags::Center | DrawTextFlags::VCenter);
+                 x += w2 + P(6);
+             }
++            y = yChip;
+         }
+         y += P(42);
+         static const std::u16string_view aFilters[] = { u"", u"matin", u"keste", u"korme", u"qujat", u"joba" };

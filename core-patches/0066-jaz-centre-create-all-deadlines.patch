@@ -1,0 +1,339 @@
+Jaz Office 0066: Centre - Joba and Esep in "Create", deadlines on the season picture
+
+Feedback 01.12.2026 (16:25, 16:28): "Joba is like Matin and Keste - put it together with them", "why is there no
+Esep?", "the deadlines can go here" (the free part of the season picture).
+- "Create" takes the place of the former "Projects" tile and holds all programs: Document (Matin), Spreadsheet
+  (Keste), Presentation (Korme), PDF (Qujat), Project (Joba, when jazjoba.exe is installed) and Report (Esep) - two
+  or three per row, the buttons as tall as the tile allows; "From a template..." moved to the head of the tile.
+  Report dispatches vnd.jaz.tools:esep: jaz-settings opens Jaz Esep on the company's Jaz Server or says how to
+  connect one. The separate "Projects" tile (0057) is gone; its recent projects stay in the data for "joba:recent".
+- Deadlines: jaz-settings (jaz_centre.py, 0.12.2) writes records "deadline" (late / today / soon, task,
+  "when - project", project file) for not finished tasks of the recent Jaz Joba projects that are overdue or due
+  within 7 days (dates as Jaz Joba counts them). The season picture shows them in a glass panel on its right part
+  (red dot - overdue, amber - today or tomorrow, green - this week), up to three and "N more"; the greeting, the
+  date and the chips stay left of the panel. A click opens the project in Jaz Joba (action "jobafile:<path>").
+
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1400,6 +1400,14 @@
+     };
+     std::vector<Project> aProjects;
+     bool bJoba = false;
++    // 0066: the nearest deadlines of Jaz Joba tasks (jaz-settings, records "deadline": state late / today /
++    // soon, task, "when · project", project file) - drawn on the season picture
++    struct Deadline
++    {
++        OUString aState, aTitle, aDetail, aPath;
++    };
++    std::vector<Deadline> aDeadlines;
++    OUString aDeadlinesMore;
+     OUString aStatus;
+     std::vector<Doc> aDocs;
+     std::vector<std::pair<OUString, OUString>> aLanguages; // id, short name
+@@ -1445,6 +1453,10 @@
+                 aHoliday = jazField(f, 1);
+             else if (aType == "chip")
+                 aChip = jazField(f, 1);
++            else if (aType == "deadline")
++                aDeadlines.push_back({ jazField(f, 1), jazField(f, 2), jazField(f, 3), jazField(f, 4) });
++            else if (aType == "deadline_more")
++                aDeadlinesMore = jazField(f, 1);
+             else if (aType == "user")
+             {
+                 aUser = jazField(f, 1);
+@@ -2222,7 +2234,7 @@
+     // ------------------------------------------------------------------ the home page
+     struct Tiles
+     {
+-        tools::Rectangle aEsep, aSeason, aCreate, aJoba, aNews, aContinue, aFeed, aLinks, aKb, aStatus;
++        tools::Rectangle aEsep, aSeason, aCreate, aNews, aContinue, aFeed, aLinks, aKb, aStatus;
+         bool bEsep = false;
+         tools::Long nNeed = 0;
+     };
+@@ -2246,14 +2258,12 @@
+         };
+         t.aEsep = tools::Rectangle(Point(nPadX, nTop), Size(nInner, P(56)));
+         t.aSeason = cell(0, 0, 2, 1);
+-        // v7.2: "Projects" of Jaz Joba next to "Create" (instead of the tip of the day); without
+-        // jazjoba.exe "Create" takes its place
+-        const bool bJoba = mrModel.bJoba;
+-        t.aCreate = cell(2, 0, bWide && !bJoba ? 2 : 1, !bWide && !bJoba ? 2 : 1);
++        // 0066 (feedback 01.12.2026: "Joba is like Matin and Keste - together with them", "where is
++        // Esep?"): no separate "Projects" tile any more - Jaz Joba and Jaz Esep are in "Create" with the
++        // other programs, and "Create" takes the place of both tiles
++        t.aCreate = cell(2, 0, bWide ? 2 : 1, bWide ? 1 : 2);
+         if (bWide)
+         {
+-            if (bJoba)
+-                t.aJoba = cell(3, 0, 1, 1);
+             t.aNews = cell(4, 0, 1, 1);
+             t.aContinue = cell(0, 1, 2, 2);
+             t.aFeed = cell(2, 1, 2, 2);
+@@ -2263,8 +2273,6 @@
+         else
+         {
+             t.aContinue = cell(0, 1, 2, 2);
+-            if (bJoba)
+-                t.aJoba = cell(2, 1, 1, 1);
+             t.aNews = cell(2, 2, 1, 1);
+             t.aFeed = cell(0, 3, 2, 2);
+             t.aLinks = cell(2, 3, 1, 1);
+@@ -2280,13 +2288,13 @@
+     {
+         const Tiles t(Layout(rSize.Width(), rSize.Height()));
+         const double fR = 18 * mfS;
+-        for (const tools::Rectangle* p : { &t.aSeason, &t.aCreate, &t.aJoba, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
++        for (const tools::Rectangle* p : { &t.aSeason, &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
+             if (!p->IsEmpty())
+                 Shadow(rDev, *p, fR);
+         if (t.bEsep)
+             PaintEsep(rDev, t.aEsep);
+         PaintSeason(rDev, t.aSeason, fR);
+-        for (const tools::Rectangle* p : { &t.aCreate, &t.aJoba, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
++        for (const tools::Rectangle* p : { &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
+             if (!p->IsEmpty())
+                 Card(rDev, *p, fR, mp.aCard);
+         auto inner = [this](const tools::Rectangle& r, double fPadX = 16, double fPadY = 16) {
+@@ -2294,8 +2302,6 @@
+                                     Point(r.Right() - P(fPadX), r.Bottom() - P(fPadY)));
+         };
+         PaintCreate(rDev, inner(t.aCreate));
+-        if (!t.aJoba.IsEmpty())
+-            PaintJoba(rDev, inner(t.aJoba));
+         if (!mrModel.aNews.empty())
+             PaintNews(rDev, inner(t.aNews));
+         else
+@@ -2412,6 +2418,12 @@
+         }
+         const Color aWhite(mp.bPlain ? mp.aText : COL_WHITE);
+         tools::Long x = r.Left() + P(22), y = r.Top() + P(18);
++        // 0066 (request 01.12.2026, "deadlines here"): the panel of deadlines takes the free right part of
++        // the picture; the greeting, the date and the chips stay left of it
++        const bool bFreshDay = mrModel.aStamp.isEmpty() || mrModel.aStamp == OUString::number(Date(Date::SYSTEM).GetDate());
++        const tools::Long nPanelLeft = std::max<tools::Long>(r.Left() + r.GetWidth() * 46 / 100, r.Left() + P(380));
++        const bool bPanel = bFreshDay && !mrModel.aDeadlines.empty() && r.Right() - P(22) - nPanelLeft >= P(240);
++        const tools::Long nTextRight = bPanel ? nPanelLeft - P(14) : r.Right() - P(22);
+         const OUString aLabel(mrModel.aSeasonLabel);
+         if (!aLabel.isEmpty())
+         {
+@@ -2422,13 +2434,13 @@
+         }
+         y += P(30);
+         const OUString aGreeting(mrModel.aGreeting.isEmpty() ? mrModel.T(u"hello"_ustr, u"Hello!"_ustr) : mrModel.aGreeting);
+-        Text(rDev, tools::Rectangle(Point(x, y), Point(r.Right() - P(22), y + P(36))), aGreeting, 26, WEIGHT_SEMIBOLD, aWhite);
++        Text(rDev, tools::Rectangle(Point(x, y), Point(nTextRight, y + P(36))), aGreeting, 26, WEIGHT_SEMIBOLD, aWhite);
+         y += P(38);
+         const bool bFresh = mrModel.aStamp.isEmpty() || mrModel.aStamp == OUString::number(Date(Date::SYSTEM).GetDate());
+         const OUString aDate(mrModel.aDate.isEmpty() || !bFresh
+                                  ? Application::GetSettings().GetUILocaleDataWrapper().getDate(Date(Date::SYSTEM))
+                                  : mrModel.aDate);
+-        Text(rDev, tools::Rectangle(Point(x, y), Point(r.Right() - P(22), y + P(20))), aDate, 13.5, WEIGHT_NORMAL, aWhite);
++        Text(rDev, tools::Rectangle(Point(x, y), Point(nTextRight, y + P(20))), aDate, 13.5, WEIGHT_NORMAL, aWhite);
+         y += P(30);
+         for (const OUString* pChip : { &mrModel.aHoliday, &mrModel.aChip })
+         {
+@@ -2436,7 +2448,7 @@
+                 continue;
+             const bool bHoliday = pChip == &mrModel.aHoliday;
+             const tools::Long nIconW = bHoliday ? P(14) + P(7) : 0;
+-            const tools::Long w = std::min<tools::Long>(r.Right() - P(22) - x,
++            const tools::Long w = std::min<tools::Long>(nTextRight - x,
+                                                         P(24) + nIconW + TextWidth(rDev, *pChip, 12.5, bHoliday ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL));
+             if (w < P(80))
+                 break;
+@@ -2448,12 +2460,61 @@
+             Text(rDev, tools::Rectangle(Point(c.Left() + P(12) + nIconW, c.Top()), Point(c.Right() - P(10), c.Bottom())), *pChip,
+                  12.5, bHoliday ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL, aWhite);
+             x = c.Right() + P(8);
+-            if (x > r.Right() - P(120))
++            if (x > nTextRight - P(100))
+             {
+                 x = r.Left() + P(22);
+                 y += P(36);
+             }
+         }
++        if (bPanel)
++            PaintDeadlines(rDev, r, nPanelLeft, aWhite);
++    }
++
++    /// 0066: "Deadlines" on the season picture - up to three tasks of Jaz Joba (overdue - red dot, today or
++    /// tomorrow - amber, this week - green); a click opens the project in Jaz Joba
++    void PaintDeadlines(OutputDevice& rDev, const tools::Rectangle& r, tools::Long nLeft, const Color& rWhite)
++    {
++        const tools::Long nRowH = P(40), nHead = P(28), nMore = mrModel.aDeadlinesMore.isEmpty() ? 0 : P(20);
++        const tools::Long nRoom = r.GetHeight() - P(36) - nHead - nMore - P(10);
++        const int nRows = int(std::min<tools::Long>(tools::Long(mrModel.aDeadlines.size()), std::max<tools::Long>(0, nRoom / nRowH)));
++        if (nRows <= 0)
++            return;
++        const tools::Rectangle aPanel(Point(nLeft, r.Top() + P(18)),
++                                      Point(r.Right() - P(22), r.Top() + P(18) + nHead + nRows * nRowH + nMore + P(10)));
++        const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(aPanel), P(16)));
++        if (mp.bPlain)
++            jazOutline(rDev, aShape, mp.aText);
++        else
++        {
++            jazFill(rDev, aShape, Color(0x0A, 0x14, 0x28), 0.5);
++            jazOutline(rDev, aShape, jazMix(Color(0x0A, 0x14, 0x28), COL_WHITE, 0.45));
++        }
++        const tools::Long px = aPanel.Left() + P(14), pr = aPanel.Right() - P(14);
++        tools::Long py = aPanel.Top() + P(8);
++        jazStrokeSvg(rDev, u"M12 7v5l3 2M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0",
++                     basegfx::B2DRange(px, py + P(3), px + P(14), py + P(17)), rWhite, 2.0);
++        Text(rDev, tools::Rectangle(Point(px + P(20), py), Point(pr, py + P(20))), mrModel.T(u"deadlines"_ustr, u"Deadlines"_ustr),
++             12.5, WEIGHT_SEMIBOLD, rWhite);
++        py = aPanel.Top() + nHead;
++        for (int i = 0; i < nRows; ++i)
++        {
++            const JazBentoModel::Deadline& rD = mrModel.aDeadlines[i];
++            const tools::Rectangle aRow(Point(aPanel.Left() + P(6), py), Point(aPanel.Right() - P(6), py + nRowH - P(3)));
++            if (!rD.aPath.isEmpty() && Hot(aRow, "jobafile:" + rD.aPath, rD.aTitle + u" \u2014 " + rD.aDetail))
++                jazFill(rDev, jazRoundRect(jazRange(aRow), P(10)), COL_WHITE, mp.bPlain ? 0.9 : 0.82);
++            const Color aDot(rD.aState == "late" ? Color(0xFF, 0x6B, 0x5E)
++                             : rD.aState == "today" ? Color(0xF5, 0xB7, 0x2E) : Color(0x7F, 0xD3, 0xA0));
++            rDev.SetLineColor();
++            rDev.SetFillColor(aDot);
++            rDev.DrawEllipse(tools::Rectangle(Point(px + P(2), py + P(8)), Size(P(9), P(9))));
++            Text(rDev, tools::Rectangle(Point(px + P(18), py + P(1)), Point(pr, py + P(20))), rD.aTitle, 13, WEIGHT_SEMIBOLD, rWhite);
++            Text(rDev, tools::Rectangle(Point(px + P(18), py + P(20)), Point(pr, py + nRowH - P(4))), rD.aDetail, 11.5,
++                 WEIGHT_NORMAL, rWhite);
++            py += nRowH;
++        }
++        if (nMore)
++            Text(rDev, tools::Rectangle(Point(px + P(18), py), Point(pr, py + nMore)), mrModel.aDeadlinesMore, 11.5, WEIGHT_NORMAL,
++                 rWhite);
+     }
+ 
+     /// a dark glass chip on the season picture
+@@ -2529,79 +2590,48 @@
+ 
+     void PaintCreate(OutputDevice& rDev, const tools::Rectangle& r)
+     {
+-        tools::Long y = Head(rDev, r, u"create", mrModel.T(u"create"_ustr, u"Create"_ustr), u"Ctrl+N"_ustr);
++        // 0066: Matin, Keste, Korme, Qujat, Joba and Esep together; "From a template" in the head (where
++        // "Ctrl+N" was), so that two or three rows of programs fit the tile
++        tools::Long y = Head(rDev, r, u"create", mrModel.T(u"create"_ustr, u"Create"_ustr),
++                             mrModel.T(u"from_template"_ustr, u"From a template…"_ustr), u"templates"_ustr);
+         y += P(10);
+-        static const std::u16string_view aKinds[] = { u"matin", u"keste", u"korme", u"qujat" };
+-        const OUString aNames[] = { mrModel.T(u"new_doc"_ustr, u"Document"_ustr), mrModel.T(u"new_sheet"_ustr, u"Spreadsheet"_ustr),
+-                                    mrModel.T(u"new_slide"_ustr, u"Presentation"_ustr), u"PDF"_ustr };
+-        static const std::u16string_view aApps[] = { u"Matin", u"Keste", u"Korme", u"Qujat" };
+-        static const std::u16string_view aActions[] = { u"new:writer", u"new:calc", u"new:impress", u"new:pdf" };
+-        const tools::Long nGap = P(8), w = (r.GetWidth() - nGap) / 2, h = P(48);
+-        for (int i = 0; i < 4; ++i)
++        struct Item
+         {
+-            if (i == 3 && !mbPdf)
+-                continue;
+-            const tools::Rectangle b(Point(r.Left() + (i % 2) * (w + nGap), y + (i / 2) * (h + nGap)), Size(w, h));
+-            const bool bHot = Hot(b, OUString(aActions[i]), aNames[i] + " (" + aApps[i] + ")");
++            std::u16string_view aKind, aApp, aAction;
++            OUString aName;
++        };
++        std::vector<Item> aItems{
++            { u"matin", u"Matin", u"new:writer", mrModel.T(u"new_doc"_ustr, u"Document"_ustr) },
++            { u"keste", u"Keste", u"new:calc", mrModel.T(u"new_sheet"_ustr, u"Spreadsheet"_ustr) },
++            { u"korme", u"Korme", u"new:impress", mrModel.T(u"new_slide"_ustr, u"Presentation"_ustr) },
++        };
++        if (mbPdf)
++            aItems.push_back({ u"qujat", u"Qujat", u"new:pdf", u"PDF"_ustr });
++        if (mrModel.bJoba)
++            aItems.push_back({ u"joba", u"Joba", u"joba:new", mrModel.T(u"new_project"_ustr, u"Project"_ustr) });
++        aItems.push_back({ u"esep", u"Esep", u"esep", mrModel.T(u"new_report"_ustr, u"Report"_ustr) });
++        const int nCols = r.GetWidth() >= P(560) ? 3 : r.GetWidth() >= P(300) ? 2 : 1;
++        const int nRows = (int(aItems.size()) + nCols - 1) / nCols;
++        const tools::Long nGap = P(8), w = (r.GetWidth() - (nCols - 1) * nGap) / nCols;
++        const tools::Long h = std::clamp<tools::Long>((r.Bottom() - y - (nRows - 1) * nGap) / nRows, P(34), P(52));
++        for (size_t i = 0; i < aItems.size(); ++i)
++        {
++            const Item& rItem = aItems[i];
++            const tools::Rectangle b(Point(r.Left() + tools::Long(i % nCols) * (w + nGap), y + tools::Long(i / nCols) * (h + nGap)),
++                                     Size(w, h));
++            const bool bHot = Hot(b, OUString(rItem.aAction), rItem.aName + " (" + rItem.aApp + ")");
+             const Color aBack(bHot ? mp.aHover : mp.aSoft);
+             jazFill(rDev, jazRoundRect(jazRange(b), P(12)), aBack);
+             if (mp.bPlain)
+                 jazOutline(rDev, jazRoundRect(jazRange(b), P(12)), mp.aText);
+-            const tools::Long nIcon = P(32);
+-            DrawIcon(rDev, aKinds[i], Point(b.Left() + P(9), b.Top() + (h - nIcon) / 2), nIcon, aBack);
++            const tools::Long nIcon = std::min<tools::Long>(P(32), h - P(10));
++            DrawIcon(rDev, rItem.aKind, Point(b.Left() + P(9), b.Top() + (h - nIcon) / 2), nIcon, aBack);
+             const tools::Long tx = b.Left() + P(9) + nIcon + P(9);
+-            Text(rDev, tools::Rectangle(Point(tx, b.Top() + P(6)), Point(b.Right() - P(4), b.Center().Y() + P(1))),
+-                 aNames[i], 13, WEIGHT_SEMIBOLD, mp.aText, DrawTextFlags::Left | DrawTextFlags::Bottom | DrawTextFlags::EndEllipsis);
+-            Text(rDev, tools::Rectangle(Point(tx, b.Center().Y() + P(2)), Point(b.Right() - P(4), b.Bottom() - P(5))),
+-                 OUString(aApps[i]), 11, WEIGHT_NORMAL, mp.aText2, DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
+-        }
+-        const tools::Rectangle aLink(Point(r.Left(), r.Bottom() - P(24)), Point(r.Right(), r.Bottom()));
+-        const OUString aFrom(mrModel.T(u"from_template"_ustr, u"From a template…"_ustr));
+-        const bool bHot = Hot(aLink, u"templates"_ustr, aFrom);
+-        Text(rDev, aLink, aFrom, 13, bHot ? WEIGHT_BOLD : WEIGHT_SEMIBOLD, mp.aLink);
+-        jazStrokeSvg(rDev, u"M9 6l6 6-6 6",
+-                     basegfx::B2DRange(aLink.Right() - P(15), aLink.Center().Y() - P(7.5), aLink.Right(), aLink.Center().Y() + P(7.5)),
+-                     mp.aLink, 2.2);
+-    }
+-
+-    // v7.2 (feedback 01.12.2026: "Joba is not seen on the home page", "the tip of the day can go"):
+-    // the projects of Jaz Joba - the recent projects (a click opens one in Jaz Joba), "Open" in the
+-    // head and "New project" at the bottom; without recent projects - what Jaz Joba is for
+-    void PaintJoba(OutputDevice& rDev, const tools::Rectangle& r)
+-    {
+-        tools::Long y = Head(rDev, r, u"joba", mrModel.T(u"projects"_ustr, u"Projects"_ustr),
+-                             mrModel.T(u"joba_open"_ustr, u"Open"_ustr), u"joba:open"_ustr)
+-                        + P(6);
+-        const tools::Rectangle b(Point(r.Left(), r.Bottom() - P(34)), r.BottomRight());
+-        const tools::Long nRows = b.Top() - P(8);
+-        if (mrModel.aProjects.empty())
+-            Text(rDev, tools::Rectangle(Point(r.Left(), y + P(2)), Point(r.Right(), nRows)),
+-                 mrModel.T(u"joba_hint"_ustr, u"Deadlines, tasks and the Gantt chart. Opens Microsoft Project files."_ustr),
+-                 12.5, WEIGHT_NORMAL, mp.aText2,
+-                 DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak
+-                     | DrawTextFlags::EndEllipsis);
+-        for (size_t i = 0; i < mrModel.aProjects.size(); ++i)
+-        {
+-            if (y + P(30) > nRows + P(4))
+-                break;
+-            y = Row(rDev, r.Left(), r.Right(), y, P(30), u"joba", mrModel.aProjects[i].aName,
+-                    "joba:recent:" + OUString::number(i), false);
++            Text(rDev, tools::Rectangle(Point(tx, b.Top() + P(4)), Point(b.Right() - P(4), b.Center().Y() + P(1))),
++                 rItem.aName, 13, WEIGHT_SEMIBOLD, mp.aText, DrawTextFlags::Left | DrawTextFlags::Bottom | DrawTextFlags::EndEllipsis);
++            Text(rDev, tools::Rectangle(Point(tx, b.Center().Y() + P(2)), Point(b.Right() - P(4), b.Bottom() - P(3))),
++                 OUString(rItem.aApp), 11, WEIGHT_NORMAL, mp.aText2, DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
+         }
+-        const OUString aNew(mrModel.T(u"joba_new"_ustr, u"New project"_ustr));
+-        const bool bHot = Hot(b, u"joba:new"_ustr, aNew);
+-        const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(b), P(9)));
+-        jazFill(rDev, aShape, bHot ? mp.aActiveHot : mp.aHover);
+-        if (mp.bPlain)
+-            jazOutline(rDev, aShape, mp.aText);
+-        const tools::Long nPlus = P(14), nGap = P(7);
+-        const tools::Long nText = std::min<tools::Long>(TextWidth(rDev, aNew, 13, WEIGHT_SEMIBOLD),
+-                                                        b.GetWidth() - nPlus - nGap - P(20));
+-        const tools::Long x = b.Center().X() - (nPlus + nGap + nText) / 2;
+-        jazStrokeSvg(rDev, u"M12 5v14M5 12h14",
+-                     basegfx::B2DRange(x, b.Center().Y() - nPlus / 2.0, x + nPlus, b.Center().Y() + nPlus / 2.0),
+-                     mp.aLink, 2.4);
+-        Text(rDev, tools::Rectangle(Point(x + nPlus + nGap, b.Top()), Size(nText + P(2), b.GetHeight())), aNew, 13,
+-             WEIGHT_SEMIBOLD, mp.aLink);
+     }
+ 
+     void PaintNews(OutputDevice& rDev, const tools::Rectangle& r)
+@@ -4749,8 +4779,16 @@
+         jazStart(jazPdfProgram());
+     else if (rAction == "joba:new")
+         jazStart(jazJobaProgram());
++    else if (rAction == "esep")
++    {
++        // 0066: Jaz Esep (reports) lives on Jaz Server - jaz-settings opens it there, or tells how to connect one
++        Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
++        dispatchURL(u"vnd.jaz.tools:esep"_ustr, OUString(), xFrame);
++    }
+     else if (rAction == "joba:open")
+         jazStart(jazJobaProgram(), u"--open"_ustr);
++    else if (rAction.startsWith("jobafile:"))
++        jazStart(jazJobaProgram(), "\"" + rAction.copy(9) + "\"");
+     else if (rAction.startsWith("joba:recent:"))
+     {
+         const sal_Int32 n = o3tl::toInt32(rAction.subView(12));

@@ -1,0 +1,72 @@
+Jaz Office 0024: Start Center - the list of buttons scrolls in a low window
+
+The left column of the Start Center (Open File, Jaz Qujat, Jaz Joba, Recent, Templates, Create ...)
+got longer with the Jaz buttons; in a low window the last buttons went under the Jaz Office logo and
+could not be reached. The buttons are now in a scrolled window (vertical scroll bar only when
+needed, mouse wheel works); the logo and the Help / Extensions buttons stay at the bottom.
+backingwindow.cxx reserves the width of the scroll bar so that the buttons are not cut when it
+appears.
+
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -114,6 +114,19 @@
+                 <property name="can-focus">False</property>
+                 <property name="orientation">vertical</property>
+                 <child>
++                  <!-- Jaz Office: the list scrolls when the window is low (instead of hiding under the logo) -->
++                  <object class="GtkScrolledWindow" id="buttons_scroll">
++                    <property name="visible">True</property>
++                    <property name="can-focus">False</property>
++                    <property name="vexpand">True</property>
++                    <property name="hscrollbar-policy">never</property>
++                    <property name="shadow-type">none</property>
++                    <child>
++                      <object class="GtkViewport" id="buttons_viewport">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="shadow-type">none</property>
++                        <child>
+                   <object class="GtkBox" id="buttons_box">
+                     <property name="visible">True</property>
+                     <property name="can-focus">False</property>
+@@ -414,8 +427,12 @@
+                       </packing>
+                     </child>
+                   </object>
++                        </child>
++                      </object>
++                    </child>
++                  </object>
+                   <packing>
+-                    <property name="expand">False</property>
++                    <property name="expand">True</property>
+                     <property name="fill">True</property>
+                     <property name="position">0</property>
+                   </packing>
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -28,6 +28,7 @@
+ #include <vcl/syswin.hxx>
+ #include <vcl/weld/Builder.hxx>
+ #include <vcl/weld/Menu.hxx>
++#include <vcl/weld/ScrolledWindow.hxx>
+ 
+ #include <unotools/historyoptions.hxx>
+ #include <unotools/moduleoptions.hxx>
+@@ -542,6 +543,16 @@
+     // fdo#34392: we do the layout dynamically, the layout depends on the font,
+     // so we should handle data changed events (font changing) of the last child
+     // control, at this point all the controls have updated settings (i.e. font).
++    // Jaz Office: the buttons scroll when the window is low (startcenter.ui, buttons_scroll); keep
++    // room for the scroll bar so that the buttons are not cut on the right when it appears
++    if (std::unique_ptr<weld::ScrolledWindow> xButtonsScroll
++        = m_xBuilder->weld_scrolled_window(u"buttons_scroll"_ustr))
++    {
++        xButtonsScroll->set_size_request(-1, -1);
++        const int nButtonsWidth = mxButtonsBox->get_preferred_size().Width();
++        xButtonsScroll->set_size_request(nButtonsWidth + xButtonsScroll->get_scroll_thickness(), -1);
++    }
++
+     Size aPrefSize(mxAllButtonsBox->get_preferred_size());
+     set_width_request(aPrefSize.Width());
+ 

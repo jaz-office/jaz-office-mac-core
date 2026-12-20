@@ -1,0 +1,112 @@
+Jaz Office 0090: Matin Home tab - the frequently used buttons always next to the style gallery, not under ">>"
+
+Feedback 06.12.2026 19:12 (Asylbek, screenshot of Matin, Home): "the headings got nicely smaller, but pull these
+buttons out properly so that they are not hidden behind the arrow". The group of 0087 (Table, Image, Page Break,
+Page Number, Styles - icons with labels in three columns) is the last group of the Home tab; the tab hides groups
+from the end when they do not fit, and on a 1920 px screen with 125 % scaling it went under ">>" although about
+350 px were free.
+- sw/uiconfig/swriter/ui/notebookbar.ui: the group is two columns now - Table / Image, Page Number / Page Break +
+  Styles; Page Break and Styles (the Styles deck of the sidebar) are icons only, their tooltips say what they do
+  ("Insert Page Break", "Show the Styles Sidebar", translated). About 60 px narrower at 100 % (75 px at 125 %);
+  Russian labels: about 300 px at 125 %.
+- The ids stay (btnHomeJazPageBreak, btnHomeJazStyles - their lines in swriter.suppr are still right); the box
+  bxHomeJazStyles is gone, both buttons are in bxHomeJazPageBreak.
+Checked in LibreOffice 26.2 with this notebookbar.ui from the user profile (1900 px): the group is 173 px wide
+instead of 235 px, the layout as above.
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui
+
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -4091,7 +4091,8 @@
+                     </child>
+                     <child>
+                       <!-- Jaz Office 0087: frequently used buttons in the place the style gallery freed -->
+-                      <!-- n-columns=4 n-rows=3 -->
++                      <!-- Jaz Office 0090: two columns - Table / Image, Page Number / Page Break + Styles -->
++                      <!-- n-columns=3 n-rows=3 -->
+                       <object class="GtkGrid" id="gdHomeJazQuick">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -4168,16 +4169,16 @@
+                           </packing>
+                         </child>
+                         <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazPageBreak">
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazPageNumber">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+                             <property name="toolbar-style">both-horiz</property>
+                             <property name="show-arrow">False</property>
+                             <child>
+-                              <object class="GtkToolButton" id="btnHomeJazPageBreak">
++                              <object class="GtkToolButton" id="btnHomeJazPageNumber">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:InsertPagebreak</property>
++                                <property name="action-name">.uno:PageNumberWizard</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -4190,35 +4191,24 @@
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
++                        <!-- Jaz Office 0090: Page Break and all Styles - icons only (tooltips say what they do), so the group fits next to the gallery -->
+                         <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazPageNumber">
++                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazPageBreak">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="toolbar-style">both-horiz</property>
++                            <property name="toolbar-style">icons</property>
+                             <property name="show-arrow">False</property>
+                             <child>
+-                              <object class="GtkToolButton" id="btnHomeJazPageNumber">
++                              <object class="GtkToolButton" id="btnHomeJazPageBreak">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:PageNumberWizard</property>
++                                <property name="action-name">.uno:InsertPagebreak</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
+-                          </object>
+-                          <packing>
+-                            <property name="left-attach">1</property>
+-                            <property name="top-attach">1</property>
+-                          </packing>
+-                        </child>
+-                        <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeJazStyles">
+-                            <property name="visible">True</property>
+-                            <property name="can-focus">False</property>
+-                            <property name="toolbar-style">both-horiz</property>
+-                            <property name="show-arrow">False</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeJazStyles">
+                                 <property name="visible">True</property>
+@@ -4232,8 +4222,8 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
+-                            <property name="top-attach">0</property>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -4243,7 +4233,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">2</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>

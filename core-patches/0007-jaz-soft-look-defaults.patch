@@ -1,0 +1,177 @@
+Jaz Office: внешний вид по умолчанию (шаг Я.5).
+- Центр запуска: светлый фон (#EEF2F5) и тёмные подписи (#10263B) вместо тёмно-серого
+- лента «Вкладки» (как в Microsoft Office) по умолчанию в Мәтін, Кесте, Көрме, Сызба
+- фон ленты: лёгкий оттенок цвета модуля (220 из 255 вместо 150) — мягче, как в macOS
+- значки Sukapura (мягкие, в стиле macOS) по умолчанию на Windows вместо Colibre; в тёмной теме — Sukapura Dark
+- мягкое выделение в интерфейсе (списки, деревья, поля, Центр запуска): в светлой теме светло-голубое
+  (#CCE3F2) с тёмным текстом, в тёмной — глубокое синее (#2A4D69) со светлым текстом; в документах
+  выделение цветом Windows, прозрачнее (80% вместо 75%), чтобы было мягче, но заметно
+- мягкий холодный фон вокруг страницы (#E9EEF2, в тёмной теме #1D2125), как в Word и Pages
+
+--- a/officecfg/registry/data/org/openoffice/Office/Common.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/Common.xcu
+@@ -36,6 +36,13 @@
+       <prop oor:name="InfoURL" oor:type="xs:string">
+         <value>${STARTCENTER_INFO_URL}</value>
+       </prop>
++      <!-- Jaz Office: light Start Center (Tun text on a soft tint) instead of dark grey -->
++      <prop oor:name="StartCenterThumbnailsBackgroundColor" oor:type="xs:int">
++        <value>15659765</value>
++      </prop>
++      <prop oor:name="StartCenterThumbnailsTextColor" oor:type="xs:int">
++        <value>1058363</value>
++      </prop>
+     </node>
+     <prop oor:name="System">
+       <value install:module="unx">UNIX</value>
+@@ -401,6 +408,12 @@
+       </node>
+     </node>
+   </node>
++  <!-- Jaz Office: a softer (more transparent) selection in documents -->
++  <node oor:name="Drawinglayer">
++    <prop oor:name="TransparentSelectionPercent">
++      <value>80</value>
++    </prop>
++  </node>
+   <node oor:name="Misc">
+     <prop oor:name="UseSystemColorDialog">
+     </prop>
+@@ -468,6 +481,10 @@
+     <prop oor:name="ShowTipOfTheDay">
+      <value>false</value>
+     </prop>
++    <!-- Jaz Office: soft tint behind the ribbon instead of a saturated module colour -->
++    <prop oor:name="NotebookbarColorTransparency">
++      <value>220</value>
++    </prop>
+   </node>
+   <node oor:name="Save">
+     <node oor:name="ODF">
+--- a/officecfg/registry/data/org/openoffice/Office/UI/ToolbarMode.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/UI/ToolbarMode.xcu
+@@ -15,8 +15,9 @@
+   </prop>
+   <node oor:name="Applications">
+     <node oor:name="Writer" oor:op="replace">
++      <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Default</value>
++        <value>Tabbed</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">
+@@ -295,8 +296,9 @@
+       </node>
+     </node>
+     <node oor:name="Calc" oor:op="replace">
++      <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Default</value>
++        <value>Tabbed</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">
+@@ -544,8 +546,9 @@
+       </node>
+     </node>
+     <node oor:name="Impress" oor:op="replace">
++      <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Default</value>
++        <value>Tabbed</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">
+@@ -799,8 +802,9 @@
+       </node>
+     </node>
+     <node oor:name="Draw" oor:op="replace">
++      <!-- Jaz Office: ribbon (Tabbed) by default, like Microsoft Office -->
+       <prop oor:name="Active">
+-        <value>Default</value>
++        <value>Tabbed</value>
+       </prop>
+       <node oor:name="Modes">
+         <node oor:name="Default" oor:op="replace">
+--- a/svtools/source/config/optionsdrawinglayer.cxx
++++ b/svtools/source/config/optionsdrawinglayer.cxx
+@@ -102,6 +102,15 @@
+     const double fLuminance(aSelection.luminance());
+     const double fMaxLum(GetSelectionMaximumLuminancePercent() / 100.0);
+ 
++    // Jaz Office: the interface selection is soft (light blue, deep blue in the dark theme); in
++    // documents the selection is drawn transparent, so it keeps the stronger accent colour of the
++    // system (as before), otherwise it would be hardly visible
++    {
++        const Color aAccent(Application::GetSettings().GetStyleSettings().GetAccentColor());
++        if (aAccent != aRetval && aAccent.getBColor().luminance() <= fMaxLum)
++            return aAccent;
++    }
++
+     if(fLuminance > fMaxLum)
+     {
+         const double fFactor(fMaxLum / fLuminance);
+--- a/vcl/source/app/IconThemeSelector.cxx
++++ b/vcl/source/app/IconThemeSelector.cxx
+@@ -64,10 +64,11 @@
+ 
+ #ifdef _WIN32
+     (void)eDesktop;
++    // Jaz Office: soft Sukapura icons (macOS-like) by default instead of Colibre
+     if (!bPreferDarkIconTheme)
+-        return "colibre";
++        return "sukapura";
+     else
+-        return "colibre_dark";
++        return "sukapura_dark";
+ #else
+     OUString r;
+     if (eDesktop == DesktopType::Plasma5 || eDesktop == DesktopType::Plasma6
+--- a/vcl/win/window/salframe.cxx
++++ b/vcl/win/window/salframe.cxx
+@@ -2631,6 +2631,14 @@
+     Color aMenuBarRolloverTextColor;
+     Color aHighlightTextColor = ImplWinColorToSal(GetSysColor(COLOR_HIGHLIGHTTEXT));
+ 
++    // Jaz Office: a soft selection with readable text (lists, trees, fields, Start Center), as in
++    // Windows 11 and macOS: light blue with dark text, in the dark theme deep blue with light text
++    const bool bJazStyle = !aStyleSettings.GetHighContrastMode()
++                           && !ThemeColors::VclPluginCanUseThemeColors();
++    const bool bJazDark = bJazStyle && UseDarkMode();
++    if (bJazStyle)
++        aHighlightTextColor = bJazDark ? Color(0xEE, 0xF4, 0xF8) : Color(0x10, 0x26, 0x3B);
++
+     BOOL bFlatMenus = FALSE;
+     SystemParametersInfoW( SPI_GETFLATMENU, 0, &bFlatMenus, 0);
+     if( bFlatMenus )
+@@ -2662,7 +2670,8 @@
+     const bool bUseDarkMode(UseDarkMode());
+     if (!ThemeColors::VclPluginCanUseThemeColors())
+     {
+-        OUString sThemeName(!bUseDarkMode ? u"colibre" : u"colibre_dark");
++        // Jaz Office: soft Sukapura icons by default
++        OUString sThemeName(!bUseDarkMode ? u"sukapura" : u"sukapura_dark");
+         aStyleSettings.SetPreferredIconTheme(sThemeName, bUseDarkMode);
+     }
+     else
+@@ -2762,6 +2771,9 @@
+     aStyleSettings.SetHelpTextColor( ImplWinColorToSal( GetSysColor( COLOR_INFOTEXT ) ) );
+ 
+     aStyleSettings.SetWorkspaceColor(aStyleSettings.GetFaceColor());
++    // Jaz Office: a soft cool background around the page (as in Word and Pages)
++    if (bJazStyle)
++        aStyleSettings.SetWorkspaceColor(bJazDark ? Color(0x1D, 0x21, 0x25) : Color(0xE9, 0xEE, 0xF2));
+     aStyleSettings.SetDialogColor(aStyleSettings.GetFaceColor());
+     aStyleSettings.SetDialogTextColor(aControlTextColor);
+ 
+@@ -2806,7 +2818,8 @@
+     aStyleSettings.SetAccentColor( ImplWinColorToSal( GetSysColor( COLOR_HIGHLIGHT ) ) );
+     // https://devblogs.microsoft.com/oldnewthing/20170405-00/?p=95905
+ 
+-    aStyleSettings.SetHighlightColor( ImplWinColorToSal( GetSysColor( COLOR_HIGHLIGHT ) ) );
++    aStyleSettings.SetHighlightColor( bJazStyle ? (bJazDark ? Color(0x2A, 0x4D, 0x69) : Color(0xCC, 0xE3, 0xF2))
++                                                : ImplWinColorToSal( GetSysColor( COLOR_HIGHLIGHT ) ) );
+     aStyleSettings.SetHighlightTextColor(aHighlightTextColor);
+     aStyleSettings.SetListBoxWindowHighlightColor( aStyleSettings.GetHighlightColor() );
+     aStyleSettings.SetListBoxWindowHighlightTextColor( aStyleSettings.GetHighlightTextColor() );

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Alatau">
+    <theme-colors name="Jaz Alatau">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#22313F" />
+        <color name="light2" color="#EEF3F7" />
+        <color name="accent1" color="#2F6690" />
+        <color name="accent2" color="#4F772D" />
+        <color name="accent3" color="#81C3D7" />
+        <color name="accent4" color="#5C677D" />
+        <color name="accent5" color="#90A955" />
+        <color name="accent6" color="#C46D5E" />
+        <color name="hyperlink" color="#2F6690" />
+        <color name="followed-hyperlink" color="#5C677D" />
+    </theme-colors>
+</theme>

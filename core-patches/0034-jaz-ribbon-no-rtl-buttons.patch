@@ -1,0 +1,90 @@
+Jaz Office 0034: no "Left-to-Right / Right-to-Left" buttons on the Matin ribbon
+
+The paragraph direction buttons (.uno:ParaLeftToRight, .uno:ParaRightToLeft) have a pilcrow icon
+that users confuse with "Formatting Marks"; they are only needed for Arabic and Hebrew text.
+Patch 0019 hid them on the toolbars, and the ribbon file already has visible=False for them, but
+the ribbon shows them anyway as soon as complex text layout is enabled (the command state turns
+the item visible). So the buttons are removed from the Writer ribbon: Home > Paragraph (both) and
+Table > Alignment (Right-to-Left). The commands stay in Format > Paragraph and in the menus.
+UI sanitizer: their suppression entries in swriter.suppr are removed as well.
+
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -3821,40 +3821,6 @@
+                           </packing>
+                         </child>
+                         <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxHomeOrientation">
+-                            <property name="visible">True</property>
+-                            <property name="can-focus">False</property>
+-                            <property name="toolbar-style">icons</property>
+-                            <property name="show-arrow">False</property>
+-                            <child>
+-                              <object class="GtkToolButton" id="btnHomeParaLeftToRight">
+-                                <property name="visible">False</property>
+-                                <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:ParaLeftToRight</property>
+-                              </object>
+-                              <packing>
+-                                <property name="expand">False</property>
+-                                <property name="homogeneous">True</property>
+-                              </packing>
+-                            </child>
+-                            <child>
+-                              <object class="GtkToolButton" id="btnHomeParaRightToLeft">
+-                                <property name="visible">False</property>
+-                                <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:ParaRightToLeft</property>
+-                              </object>
+-                              <packing>
+-                                <property name="expand">False</property>
+-                                <property name="homogeneous">True</property>
+-                              </packing>
+-                            </child>
+-                          </object>
+-                          <packing>
+-                            <property name="left-attach">2</property>
+-                            <property name="top-attach">0</property>
+-                          </packing>
+-                        </child>
+-                        <child>
+                           <object class="sfxlo-NotebookbarToolBox" id="bxHomeSpacing">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+@@ -9233,17 +9199,6 @@
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+-                                <property name="homogeneous">True</property>
+-                              </packing>
+-                            </child>
+-                            <child>
+-                              <object class="GtkToolButton" id="btnTableParaRightToLeft1">
+-                                <property name="visible">False</property>
+-                                <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:ParaRightToLeft</property>
+-                              </object>
+-                              <packing>
+-                                <property name="expand">False</property>
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -211,8 +211,6 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeIncrementIndent'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeDecrementIndent'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeHangingIndent'] button-no-label
+-sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeParaLeftToRight'] button-no-label
+-sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeParaRightToLeft'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeParaspaceIncrease'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeParaspaceDecrease'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkMenuToolButton[@id='btnHomeLineSpacing'] button-no-label
+@@ -357,7 +355,6 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableCellVertTop'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableCellVertCenter'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableCellVertBottom'] button-no-label
+-sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableParaRightToLeft1'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableStartPara'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableCenterPara'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnTableRightPara'] button-no-label

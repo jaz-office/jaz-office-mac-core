@@ -1,0 +1,547 @@
+Jaz Office 0114: ribbon buttons of jaz-settings 0.35.0 - Dictate, Read Aloud, Signature from Photo, Photo Report,
+Anonymised Copy, Outgoing Number, Formula Helper, Reconcile Tables
+
+Asylbek, 14.12.2026 19:43: "put into the build: No.205 ... Signature and stamp from a photo".
+- Matin, Review tab, Spelling group: a new column on the right (like 0103) - "Dictate" (vnd.jaz.tools:dictate,
+  jaz_dictate.py: puts the cursor into the document and starts Windows voice typing, Win+H; Plan No.205 step 1) and
+  "Read Aloud" (vnd.jaz.tools:speak, Plan No.168 - it was only in the menu bar hidden behind the ribbon).
+- Insert tab, next to Image (Matin gdInsertGraphic, Keste gdInsertObjects, Korme gdInsertGraphic): "Signature or Stamp
+  from Photo" (vnd.jaz.tools:stamp, jaz_stamp.py, Plan No.218): the paper is removed, the ink made deeper, the picture
+  goes into the document and a PNG is saved next to the photo. Matin also gets "Photo Report"
+  (vnd.jaz.tools:photoreport, jaz_photoreport.py, Plan No.220): a folder of photos becomes a new document.
+- File tab of Matin and Keste, next to "Check Before Sending" (0110): "Anonymised Copy" (vnd.jaz.tools:anonymize,
+  jaz_anon.py, Plan No.233): a copy without IIN, phones, accounts, cards, ID numbers, email and names.
+- Matin, Insert tab, Text group: "Outgoing Number" (vnd.jaz.tools:regno, jaz_regno.py, Plan No.226).
+- Keste: Formulas tab, Library group - "Formula Helper" (vnd.jaz.tools:formulahelp, jaz_formulahelp.py, Plan No.227);
+  Data tab, Examination group - "Reconcile Tables" (vnd.jaz.tools:reconcile, jaz_reconcile.py, Plan No.239).
+Labels come from jaz-settings Commands.xcu (kk / ru / en). Icons: own pictures -
+core-patches/overlay/icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/cmd/{32/,lc_,sc_}{dictate,speak,stamp,photoreport,anonymize,
+formulahelp,reconcile,regno}.png
+(every png under cmd/ of a theme goes into the icon zip by itself, postprocess/CustomTarget_images.mk). Made by
+tools/ribbon/p114.py on a copy of the sources (with 0001-0113 applied), then diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui	2026-12-14 16:10:16.419878478 +0000
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui	2026-12-14 16:10:16.616878473 +0000
+@@ -2332,7 +2332,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">7</property>
++                            <property name="width">8</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -2490,7 +2490,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">7</property>
++                            <property name="left-attach">8</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -2590,6 +2590,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box2">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFileAnon">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:anonymize</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">7</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbFileFile"/>
+                         </accessibility>
+@@ -4967,7 +4991,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -5075,7 +5099,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -5129,6 +5153,30 @@
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertStamp">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:stamp</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbInsertObjects"/>
+                         </accessibility>
+@@ -7068,7 +7116,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -7091,7 +7139,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">3</property>
++                            <property name="width">4</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -7240,6 +7288,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box4">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazDataReconcile">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:reconcile</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbDataExamination"/>
+                         </accessibility>
+@@ -7566,7 +7638,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">5</property>
++                            <property name="width">6</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -7800,11 +7872,35 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">5</property>
++                            <property name="left-attach">6</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box3">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFormulaHelp">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:formulahelp</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">5</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbFunctionsLibrary"/>
+                         </accessibility>
+diff -ruN a/sd/uiconfig/simpress/ui/notebookbar.ui b/sd/uiconfig/simpress/ui/notebookbar.ui
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui	2026-12-14 16:10:16.440878477 +0000
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui	2026-12-14 16:10:16.650878473 +0000
+@@ -4464,7 +4464,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">2</property>
++                            <property name="width">3</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -4474,7 +4474,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -4552,6 +4552,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertStamp">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:stamp</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbInsertGraphic"/>
+                         </accessibility>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr	2026-12-14 16:10:16.467878477 +0000
++++ b/solenv/sanitizers/ui/modules/scalc.suppr	2026-12-14 16:10:16.616878473 +0000
+@@ -822,3 +822,7 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazViewNewWindow'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFileVersions'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFilePresend'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazInsertStamp'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFileAnon'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFormulaHelp'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazDataReconcile'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/simpress.suppr b/solenv/sanitizers/ui/modules/simpress.suppr
+--- a/solenv/sanitizers/ui/modules/simpress.suppr	2026-12-14 16:10:16.478878476 +0000
++++ b/solenv/sanitizers/ui/modules/simpress.suppr	2026-12-14 16:10:16.652878473 +0000
+@@ -673,3 +673,4 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSendMail'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazFileVersions'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazInsertStamp'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-14 16:10:16.457878477 +0000
++++ b/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-14 16:10:16.584878474 +0000
+@@ -596,3 +596,9 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazImageTitleDescription'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazFileVersions'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazFilePresend'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewDictate'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSpeak'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazInsertStamp'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazInsertPhotoReport'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazFileAnon'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazInsertRegNo'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-14 16:10:16.397878478 +0000
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-14 16:10:16.583878474 +0000
+@@ -2563,7 +2563,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">7</property>
++                            <property name="width">8</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -2757,7 +2757,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">7</property>
++                            <property name="left-attach">8</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -2834,6 +2834,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box5">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFileAnon">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:anonymize</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">7</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbFileFile"/>
+                         </accessibility>
+@@ -4770,7 +4794,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">2</property>
++                            <property name="width">3</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -4780,7 +4804,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -4839,6 +4863,54 @@
+                             <property name="height">2</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box3">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertStamp">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:stamp</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box4">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertPhotoReport">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:photoreport</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbInsertGraphic"/>
+                         </accessibility>
+@@ -5236,7 +5308,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -5246,7 +5318,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -5399,6 +5471,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box6">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazInsertRegNo">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:regno</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbInsertText"/>
+                         </accessibility>
+@@ -7610,7 +7706,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -7623,7 +7719,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -7830,6 +7926,54 @@
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewDictate">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:dictate</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz114Box2">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewSpeak">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:speak</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
+                                 <property name="homogeneous">False</property>
+                               </packing>
+                             </child>

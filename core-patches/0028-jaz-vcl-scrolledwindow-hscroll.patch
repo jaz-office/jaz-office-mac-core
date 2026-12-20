@@ -1,0 +1,26 @@
+Jaz Office 0028: vcl - restore the horizontal scroll handler when a weld::ScrolledWindow is destroyed
+
+The Start Center crashed on start (white "Jaz Office" window, then "program has stopped working")
+after 0024. Cause: SalInstanceScrolledWindow sets its own handlers on BOTH scroll bars of the
+VclScrolledWindow, but its destructor restored only the vertical one. 0024 welds the Start Center's
+"buttons_scroll" for a moment (BackingWindow::ApplyStyleSettings) and drops the wrapper; the next
+layout of the scrolled window calls VclScrolledWindow::InitScrollBars -> m_pHScroll->Scroll(),
+which called the handler of the already destroyed wrapper (use after free).
+
+Fix in vcl: the destructor restores the horizontal handler as well, like the vertical one. This
+also protects any other dialog that drops a weld::ScrolledWindow before its window.
+
+--- a/vcl/source/app/salvtables.cxx
++++ b/vcl/source/app/salvtables.cxx
+@@ -2392,6 +2392,11 @@
+ {
+     ScrollBar& rVertScrollBar = m_xScrolledWindow->getVertScrollBar();
+     rVertScrollBar.SetScrollHdl(m_aOrigVScrollHdl);
++    // Jaz Office: restore the horizontal handler too - the constructor replaces both, and a
++    // VclScrolledWindow that outlives this wrapper calls its horizontal handler on every layout
++    // (InitScrollBars -> ScrollBar::Scroll), which otherwise points at the destroyed wrapper
++    ScrollBar& rHorzScrollBar = m_xScrolledWindow->getHorzScrollBar();
++    rHorzScrollBar.SetScrollHdl(m_aOrigHScrollHdl);
+ }
+ 
+ IMPL_LINK(SalInstanceScrolledWindow, VscrollHdl, ScrollBar*, pScrollBar, void)

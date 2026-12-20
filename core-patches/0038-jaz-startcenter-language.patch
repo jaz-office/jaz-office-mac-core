@@ -1,0 +1,214 @@
+Jaz Office 0038: interface language on the start page (Kazakh, Russian, English)
+
+Start Center, top bar next to "Filter": "Interface language: [Kazakh / Russian / English]". Choosing a
+language writes the same setting as Tools > Options > Languages and Locales > General > User interface
+(org.openoffice.Office.Linguistic/General/UILocale) and offers the standard "restart now" dialog
+(svtools::executeRestartDialog, RESTART_REASON_LANGUAGE_CHANGE). Language names are written in their own
+language, so a user who does not read the current interface language still finds his own. Only installed
+interface languages are listed (org.openoffice.Setup/Office/InstalledLocales); with fewer than two the
+control is hidden. The label "Interface language:" is translated into Russian and Kazakh by jaz-names.ps1.
+
+Files: sfx2/uiconfig/ui/startcenter.ui, sfx2/source/dialog/backingwindow.hxx,
+sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -608,7 +608,7 @@
+               </packing>
+             </child>
+             <child>
+-              <!-- n-columns=3 n-rows=1 -->
++              <!-- n-columns=5 n-rows=1 -->
+               <object class="GtkGrid" id="actions">
+                 <property name="visible">True</property>
+                 <property name="can-focus">False</property>
+@@ -655,6 +655,44 @@
+                   </packing>
+                 </child>
+                 <child>
++                  <object class="GtkLabel" id="lbLanguage">
++                    <property name="visible">True</property>
++                    <property name="can-focus">False</property>
++                    <property name="halign">end</property>
++                    <property name="hexpand">True</property>
++                    <property name="margin-start">12</property>
++                    <property name="label" translatable="yes" context="startcenter|language_label">Interface language:</property>
++                    <accessibility>
++                      <relation type="label-for" target="cbLanguage"/>
++                    </accessibility>
++                  </object>
++                  <packing>
++                    <property name="left-attach">2</property>
++                    <property name="top-attach">0</property>
++                  </packing>
++                </child>
++                <child>
++                  <!-- Jaz Office: interface language on the start page; language names in their own language -->
++                  <object class="GtkComboBoxText" id="cbLanguage">
++                    <property name="visible">True</property>
++                    <property name="can-focus">False</property>
++                    <property name="halign">end</property>
++                    <property name="margin-end">6</property>
++                    <items>
++                      <item id="kk">Қазақша</item>
++                      <item id="ru">Русский</item>
++                      <item id="en-US">English</item>
++                    </items>
++                    <accessibility>
++                      <relation type="labelled-by" target="lbLanguage"/>
++                    </accessibility>
++                  </object>
++                  <packing>
++                    <property name="left-attach">3</property>
++                    <property name="top-attach">0</property>
++                  </packing>
++                </child>
++                <child>
+                   <object class="GtkMenuButton" id="mbActions">
+                     <property name="visible">True</property>
+                     <property name="can-focus">True</property>
+@@ -662,13 +700,12 @@
+                     <property name="receives-default">True</property>
+                     <property name="tooltip-text" translatable="yes" context="startcenter|mbActions|tool_tip">Actions</property>
+                     <property name="halign">end</property>
+-                    <property name="hexpand">True</property>
+                     <property name="image">imActions</property>
+                     <property name="always-show-image">True</property>
+                     <property name="popup">clearmenu</property>
+                   </object>
+                   <packing>
+-                    <property name="left-attach">2</property>
++                    <property name="left-attach">4</property>
+                     <property name="top-attach">0</property>
+                   </packing>
+                 </child>
+--- a/sfx2/source/dialog/backingwindow.hxx
++++ b/sfx2/source/dialog/backingwindow.hxx
+@@ -66,6 +66,8 @@
+     std::unique_ptr<weld::Label> mxAltHelpLabel;
+     std::unique_ptr<weld::ComboBox> mxFilter;
+     std::unique_ptr<weld::MenuButton> mxActions;
++    std::unique_ptr<weld::Label> mxLanguageLabel;   // Jaz Office: interface language
++    std::unique_ptr<weld::ComboBox> mxLanguage;
+ 
+     std::unique_ptr<weld::Button> mxWriterAllButton;
+     std::unique_ptr<weld::Button> mxCalcAllButton;
+@@ -111,6 +113,7 @@
+ 
+     DECL_LINK(ToggleHdl, weld::Toggleable&, void);
+     DECL_LINK(FilterHdl, weld::ComboBox&, void);
++    DECL_LINK(LanguageHdl, weld::ComboBox&, void);
+     DECL_LINK(ClickHdl, weld::Button&, void);
+     DECL_LINK(ClickHelpHdl, weld::Button&, void);
+     DECL_LINK(ClickJazPdfHdl, weld::Button&, void);
+@@ -124,6 +127,7 @@
+ 
+     void initControls();
+     void initDonationBanner();
++    void initLanguage();
+ 
+     void initializeLocalView();
+ 
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -44,6 +44,10 @@
+ #include <comphelper/propertyvalue.hxx>
+ #include <sfx2/app.hxx>
+ #include <officecfg/Office/Common.hxx>
++#include <officecfg/Office/Linguistic.hxx>
++#include <officecfg/Setup.hxx>
++#include <comphelper/configuration.hxx>
++#include <svtools/restartdialog.hxx>
+ 
+ #include <i18nlangtag/languagetag.hxx>
+ #include <comphelper/diagnose_ex.hxx>
+@@ -221,6 +225,8 @@
+     , mxAltHelpLabel(m_xBuilder->weld_label(u"althelplabel"_ustr))
+     , mxFilter(m_xBuilder->weld_combo_box(u"cbFilter"_ustr))
+     , mxActions(m_xBuilder->weld_menu_button(u"mbActions"_ustr))
++    , mxLanguageLabel(m_xBuilder->weld_label(u"lbLanguage"_ustr))
++    , mxLanguage(m_xBuilder->weld_combo_box(u"cbLanguage"_ustr))
+     , mxWriterAllButton(m_xBuilder->weld_button(u"writer_all"_ustr))
+     , mxCalcAllButton(m_xBuilder->weld_button(u"calc_all"_ustr))
+     , mxImpressAllButton(m_xBuilder->weld_button(u"impress_all"_ustr))
+@@ -384,6 +390,8 @@
+     mxAltHelpLabel.reset();
+     mxFilter.reset();
+     mxActions.reset();
++    mxLanguageLabel.reset();
++    mxLanguage.reset();
+     mxWriterAllButton.reset();
+     mxCalcAllButton.reset();
+     mxImpressAllButton.reset();
+@@ -483,6 +491,7 @@
+     mxTemplateButton->connect_toggled(LINK(this, BackingWindow, ToggleHdl));
+ 
+     mxFilter->connect_changed(LINK(this, BackingWindow, FilterHdl));
++    initLanguage();
+     mxActions->connect_selected(LINK(this, BackingWindow, MenuSelectHdl));
+ 
+     ApplyStyleSettings();
+@@ -759,6 +768,63 @@
+     applyFilter();
+ }
+ 
++// Jaz Office: choose the interface language (Kazakh, Russian, English) right on the start page.
++// Only languages that are installed are offered; the choice is the same setting as
++// Tools > Options > Languages and Locales > General > User interface, and takes effect after a restart.
++void BackingWindow::initLanguage()
++{
++    css::uno::Reference<css::container::XNameAccess> xInstalled;
++    try
++    {
++        xInstalled = officecfg::Setup::Office::InstalledLocales::get();
++    }
++    catch (const css::uno::Exception&)
++    {
++        TOOLS_WARN_EXCEPTION("sfx.dialog", "BackingWindow: installed languages");
++    }
++    for (const OUString& rId : { u"kk"_ustr, u"ru"_ustr, u"en-US"_ustr })
++    {
++        if (xInstalled.is() && !xInstalled->hasByName(rId))
++            mxLanguage->remove_id(rId);
++    }
++    if (mxLanguage->get_count() < 2)
++    {
++        mxLanguageLabel->hide();
++        mxLanguage->hide();
++        return;
++    }
++    const OUString aCurrent = Application::GetSettings().GetUILanguageTag().getLanguage();
++    if (aCurrent == "kk")
++        mxLanguage->set_active_id(u"kk"_ustr);
++    else if (aCurrent == "en")
++        mxLanguage->set_active_id(u"en-US"_ustr);
++    else
++        mxLanguage->set_active_id(u"ru"_ustr);
++    mxLanguage->connect_changed(LINK(this, BackingWindow, LanguageHdl));
++}
++
++IMPL_LINK_NOARG(BackingWindow, LanguageHdl, weld::ComboBox&, void)
++{
++    const OUString aLang = mxLanguage->get_active_id();
++    if (aLang.isEmpty())
++        return;
++    try
++    {
++        std::shared_ptr<comphelper::ConfigurationChanges> xChanges(
++            comphelper::ConfigurationChanges::create());
++        officecfg::Office::Linguistic::General::UILocale::set(aLang, xChanges);
++        xChanges->commit();
++    }
++    catch (const css::uno::Exception&)
++    {
++        TOOLS_WARN_EXCEPTION("sfx.dialog", "BackingWindow: interface language");
++        return;
++    }
++    if (LanguageTag(aLang).getLanguage() != Application::GetSettings().GetUILanguageTag().getLanguage())
++        svtools::executeRestartDialog(comphelper::getProcessComponentContext(), GetFrameWeld(),
++                                      svtools::RESTART_REASON_LANGUAGE_CHANGE);
++}
++
+ IMPL_LINK( BackingWindow, ToggleHdl, weld::Toggleable&, rButton, void )
+ {
+     if (&rButton == mxRecentButton.get())

@@ -1,0 +1,131 @@
+Jaz Office 0072: Centre - choosing Қаз / Рус / Eng no longer asks "Restart Jaz now or later?"
+
+Asylbek, 02.12.2026: "remove it - you press to switch the language and it asks to restart". The interface language of
+LibreOffice is read at start, so a restart is still needed, but nobody is asked any more:
+- only the Centre is open (the usual case): Jaz Office restarts by itself at once (OfficeRestartManager, as the
+  "Restart now" button of svtools RestartDialog did) and the Centre comes back in the chosen language in a few seconds;
+- documents are open: nothing is closed and nothing is asked - the choice is saved (UILocale) and the status line of
+  the Centre says in the current language that the language changes at the next start; choosing the running language
+  again removes the note.
+Adding a missing Kazakh language pack (0065, jaz-settings jaz_addlang.py) still asks, because Windows Installer runs.
+
+Files: sfx2/source/dialog/backingwindow.cxx, sfx2/source/dialog/backingwindow.hxx
+
+diff -ruN a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-02 14:31:38.410194361 +0500
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-02 14:32:10.197158792 +0500
+@@ -63,6 +63,10 @@
+ #include <com/sun/star/system/SystemShellExecuteFlags.hpp>
+ #include <com/sun/star/util/URLTransformer.hpp>
+ #include <com/sun/star/task/InteractionHandler.hpp>
++#include <com/sun/star/task/OfficeRestartManager.hpp>
++#include <com/sun/star/frame/XController.hpp>
++#include <com/sun/star/frame/XFrames.hpp>
++#include <com/sun/star/frame/XModel.hpp>
+ 
+ #include <sfx2/viewfrm.hxx>
+ #include <vcl/commandinfoprovider.hxx>
+@@ -3970,6 +3974,8 @@
+     catch (const Exception&)
+     {
+     }
++    if (!maJazLangNote.isEmpty()) // 0072: the new interface language waits for the next start
++        aStatus = aStatus.isEmpty() ? maJazLangNote : OUString(maJazLangNote + "\n" + aStatus);
+     // v7.2: the recent projects of Jaz Joba (a small file, read every 3 seconds with the settings)
+     const OUString aJobaProgram(jazJobaProgram());
+     const OUString aJoba(aJobaProgram.isEmpty() ? OUString() : jazJobaRecent());
+@@ -4492,6 +4498,44 @@
+     mxLanguage->connect_changed(LINK(this, BackingWindow, LanguageHdl));
+ }
+ 
++namespace
++{
++// 0072: documents open in this Jaz Office (the Centre itself has no document)
++bool jazDocumentsOpen()
++{
++    try
++    {
++        const css::uno::Reference<css::frame::XDesktop2> xDesktop
++            = css::frame::Desktop::create(comphelper::getProcessComponentContext());
++        const css::uno::Reference<css::frame::XFrames> xFrames(xDesktop->getFrames());
++        for (sal_Int32 i = 0; xFrames.is() && i < xFrames->getCount(); ++i)
++        {
++            const css::uno::Reference<css::frame::XFrame> xFrame(xFrames->getByIndex(i), css::uno::UNO_QUERY);
++            if (!xFrame.is())
++                continue;
++            const css::uno::Reference<css::frame::XController> xController(xFrame->getController());
++            if (xController.is() && xController->getModel().is())
++                return true;
++        }
++    }
++    catch (const css::uno::Exception&)
++    {
++        return true; // not sure - then nothing is closed
++    }
++    return false;
++}
++
++OUString jazLanguageLaterNote()
++{
++    const OUString aUi = Application::GetSettings().GetUILanguageTag().getLanguage();
++    if (aUi == "kk")
++        return u"Интерфейс тілі Jaz Office келесі іске қосылғанда ауысады: қазір құжаттар ашық."_ustr;
++    if (aUi == "en")
++        return u"The interface language changes the next time Jaz Office starts: documents are open now."_ustr;
++    return u"Язык интерфейса сменится при следующем запуске Jaz Office: сейчас открыты документы."_ustr;
++}
++}
++
+ IMPL_LINK_NOARG(BackingWindow, LanguageHdl, weld::ComboBox&, void)
+ {
+     const OUString aLang = mxLanguage->get_active_id();
+@@ -4524,9 +4568,34 @@
+         TOOLS_WARN_EXCEPTION("sfx.dialog", "BackingWindow: interface language");
+         return;
+     }
+-    if (LanguageTag(aLang).getLanguage() != Application::GetSettings().GetUILanguageTag().getLanguage())
+-        svtools::executeRestartDialog(comphelper::getProcessComponentContext(), GetFrameWeld(),
+-                                      svtools::RESTART_REASON_LANGUAGE_CHANGE);
++    // 0072: no question "Restart Jaz now / later?" any more (Asylbek, 02.12.2026). With only the Centre
++    // open Jaz Office restarts by itself at once and the Centre comes back in the new language; with
++    // documents open nothing is closed - the choice is kept and the status line says it applies at the
++    // next start. Choosing the running language again takes that note away.
++    if (LanguageTag(aLang).getLanguage() == Application::GetSettings().GetUILanguageTag().getLanguage())
++    {
++        if (!maJazLangNote.isEmpty())
++        {
++            maJazLangNote.clear();
++            refreshJazSide(true);
++        }
++        return;
++    }
++    if (!jazDocumentsOpen())
++    {
++        try
++        {
++            css::task::OfficeRestartManager::get(comphelper::getProcessComponentContext())
++                ->requestRestart(css::uno::Reference<css::task::XInteractionHandler>());
++            return;
++        }
++        catch (const css::uno::Exception&)
++        {
++            TOOLS_WARN_EXCEPTION("sfx.dialog", "BackingWindow: restart for the interface language");
++        }
++    }
++    maJazLangNote = jazLanguageLaterNote();
++    refreshJazSide(true);
+ }
+ 
+ IMPL_LINK( BackingWindow, ToggleHdl, weld::Toggleable&, rButton, void )
+diff -ruN a/sfx2/source/dialog/backingwindow.hxx b/sfx2/source/dialog/backingwindow.hxx
+--- a/sfx2/source/dialog/backingwindow.hxx	2026-12-02 14:31:38.410311851 +0500
++++ b/sfx2/source/dialog/backingwindow.hxx	2026-12-02 14:32:10.168872544 +0500
+@@ -161,6 +161,8 @@
+     std::array<OUString, 6> maJazTileLabels;
+     /// the settings shown in the panel on the right - to notice when the extension changed them
+     OUString maJazSideKey;
++    /// 0072: "the language changes at the next start" - shown in the status line while documents are open
++    OUString maJazLangNote;
+     /// the window is at least this wide when the panel on the right is shown
+     tools::Long mnJazSideWidth;
+     AutoTimer maJazSideTimer;

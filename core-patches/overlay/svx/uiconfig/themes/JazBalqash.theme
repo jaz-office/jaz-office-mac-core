@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Balqash">
+    <theme-colors name="Jaz Balqash">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#0B3C49" />
+        <color name="light2" color="#E8F6F6" />
+        <color name="accent1" color="#0FA3B1" />
+        <color name="accent2" color="#1B6A8A" />
+        <color name="accent3" color="#F7A072" />
+        <color name="accent4" color="#6BBF59" />
+        <color name="accent5" color="#D1495B" />
+        <color name="accent6" color="#8D6A9F" />
+        <color name="hyperlink" color="#1B6A8A" />
+        <color name="followed-hyperlink" color="#8D6A9F" />
+    </theme-colors>
+</theme>

@@ -1,0 +1,30 @@
+Jaz Office 0051: no Macros menu in the Jaz Office Centre
+
+User question (30.11): why does the start page (Jaz Office Centre) offer macros? Ordinary users only
+start programs and open documents there; macros are the classic way an attacker gets code into an office
+suite. "Tools > Macros" is removed from the Centre's menu only (framework/uiconfig/startmodule).
+Macros stay available inside Matin, Keste and Korme (Tools > Macros) for people who need them, and the
+macro security level (High by default: only signed macros from trusted sources run) is unchanged;
+organisations can lock it with the group policy "Macros in documents" (tools\deploy\JazOffice.admx).
+
+diff -ru a/framework/uiconfig/startmodule/menubar/menubar.xml b/framework/uiconfig/startmodule/menubar/menubar.xml
+--- a/framework/uiconfig/startmodule/menubar/menubar.xml	2026-11-30 15:04:09.549870788 +0500
++++ b/framework/uiconfig/startmodule/menubar/menubar.xml	2026-11-30 15:04:18.296558774 +0500
+@@ -43,17 +43,6 @@
+     </menu:menu>
+     <menu:menu menu:id=".uno:ToolsMenu">
+         <menu:menupopup>
+-            <menu:menu menu:id=".uno:MacrosMenu">
+-                <menu:menupopup>
+-                    <menu:menuitem menu:id=".uno:MacroManager"/>
+-                    <menu:menuseparator/>
+-                    <menu:menuitem menu:id=".uno:RunMacro"/>
+-                    <menu:menuitem menu:id=".uno:BasicIDEAppear"/>
+-                    <menu:menuitem menu:id=".uno:ScriptOrganizer"/>
+-                    <menu:menuseparator/>
+-                    <menu:menuitem menu:id=".uno:MacroOrganizer?TabId:short=1"/>
+-                </menu:menupopup>
+-            </menu:menu>
+             <menu:menuitem menu:id=".uno:ExtensionManager" menu:style="text"/>
+             <menu:menuitem menu:id=".uno:ConfigureDialog" menu:style="text"/>
+             <menu:menuitem menu:id=".uno:OptionsTreeDialog"/>

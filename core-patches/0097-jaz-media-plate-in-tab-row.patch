@@ -1,0 +1,629 @@
+Jaz Office 0097: a music plate in the empty place of the tab row - only while something plays
+
+Asylbek, 08.12.2026 (item 12, with a screenshot of Matin, the empty place between the tabs and the menu
+button marked red): "a widget to control the music in this place: it shows only when something plays
+(Spotify, YouTube...); previous, pause, next; quiet, almost transparent, with a hint about the keys (not
+Space, maybe F-keys)".
+
+- vcl/source/app/winscheduler.cxx (Windows code of the vcl library): vcl::jaz::GetNowPlaying - the sound
+  sessions of the default speakers (Core Audio, the list of the Windows volume mixer): the session of another
+  program with sound right now, its program (spotify, chrome...) and the title of its top window (a browser
+  plays from a helper process, so the window is looked up by the program); vcl::jaz::SendMediaKey - the
+  media keys of the keyboard (previous, play / pause, next): Windows gives them to the program that plays.
+  Nothing is sent anywhere, no new libraries (ole32 is already linked).
+- vcl/source/control/tabctrl.cxx: JazMediaPill - a transparent control in the tab row of the notebookbar
+  (NotebookbarTabControlBase), right before the menu button: a note, the program and what plays ("Spotify -
+  Artist - Song", a browser - the page without the browser name), three small buttons drawn as icons
+  (|< || >| or >), a soft round plate under the mouse, tooltips with the keys. Every second (only while the
+  window is visible) it looks at the sound; the window title - every 3 seconds. Shown while something sounds
+  and 10 minutes after a pause, then hidden; hidden too when the tabs leave less than 150 px. Not in
+  LibreOfficeKit and headless runs. Texts in Russian, Kazakh, English by the language of the interface.
+- Keys (jaz-settings 0.32.0, Accelerators.xcu, Global): Ctrl+Alt+P - pause / play, Ctrl+Alt+N - next,
+  Ctrl+Alt+Shift+N - previous (vnd.jaz.tools:media-*).
+--- a/vcl/source/app/winscheduler.cxx
++++ b/vcl/source/app/winscheduler.cxx
+@@ -28,6 +28,13 @@
+ #include <win/saldata.hxx>
+ #include <win/salinst.h>
+ #include <tools/color.hxx>
++#include <rtl/ustring.hxx>
++
++#include <unordered_map>
++
++#include <mmdeviceapi.h>
++#include <audiopolicy.h>
++#include <endpointvolume.h>
+ 
+ namespace
+ {
+@@ -65,6 +72,152 @@
+                                    : COLORREF(0xFFFFFFFF); // DWMWA_COLOR_DEFAULT
+     pDwmSetWindowAttribute(hWnd, nCaptionColor, &aColor, sizeof(aColor));
+ }
++
++// Jaz Office (0097, Asylbek 08.12.2026: "a small player in the empty place of the tab row of Matin, Keste,
++// Korme - only when something plays; previous, pause, next"): what plays now in other programs.
++// The sound sessions of the default speakers (Core Audio, the same list as the volume mixer of Windows):
++// the session of another program with sound right now; its program (spotify, chrome...) and the title of
++// its window ("Artist - Song" for Spotify, the page for a browser). Nothing is sent anywhere.
++namespace
++{
++template <class T> void lcl_Release(T*& p)
++{
++    if (p)
++        p->Release();
++    p = nullptr;
++}
++
++OUString lcl_ExeOf(DWORD nPid)
++{
++    OUString aName;
++    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, nPid);
++    if (!hProc)
++        return aName;
++    wchar_t aPath[MAX_PATH];
++    DWORD nLen = MAX_PATH;
++    if (QueryFullProcessImageNameW(hProc, 0, aPath, &nLen) && nLen > 0)
++    {
++        OUString aFull(reinterpret_cast<const sal_Unicode*>(aPath), static_cast<sal_Int32>(nLen));
++        aName = aFull.copy(aFull.lastIndexOf('\\') + 1);
++        if (aName.endsWithIgnoreAsciiCase(".exe"))
++            aName = aName.copy(0, aName.getLength() - 4);
++    }
++    CloseHandle(hProc);
++    return aName;
++}
++
++struct WindowSearch
++{
++    OUString aExe; // the program whose window we look for
++    OUString aTitle;
++    std::unordered_map<DWORD, bool> aSeen; // process -> is it that program (each process is asked once)
++};
++
++BOOL CALLBACK lcl_FindTitle(HWND hWnd, LPARAM nParam)
++{
++    auto* pSearch = reinterpret_cast<WindowSearch*>(nParam);
++    if (!IsWindowVisible(hWnd) || GetWindow(hWnd, GW_OWNER)
++        || (GetWindowLongW(hWnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))
++        return TRUE;
++    wchar_t aText[512];
++    const int nLen = GetWindowTextW(hWnd, aText, 512);
++    if (nLen <= 0)
++        return TRUE;
++    DWORD nPid = 0;
++    GetWindowThreadProcessId(hWnd, &nPid);
++    auto it = pSearch->aSeen.find(nPid);
++    if (it == pSearch->aSeen.end())
++        it = pSearch->aSeen.emplace(nPid, lcl_ExeOf(nPid).equalsIgnoreAsciiCase(pSearch->aExe)).first;
++    if (!it->second)
++        return TRUE;
++    pSearch->aTitle = OUString(reinterpret_cast<const sal_Unicode*>(aText), nLen);
++    return FALSE; // the topmost window of this program
++}
++}
++
++bool GetNowPlaying(OUString& rApp, OUString& rTitle, sal_uInt32& rPid, bool bWithTitle)
++{
++    bool bFound = false;
++    IMMDeviceEnumerator* pEnum = nullptr;
++    IMMDevice* pDevice = nullptr;
++    IAudioSessionManager2* pManager = nullptr;
++    IAudioSessionEnumerator* pSessions = nullptr;
++    float fBest = 0.0f;
++    DWORD nBestPid = 0;
++    const DWORD nOwnPid = GetCurrentProcessId();
++    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
++                                   __uuidof(IMMDeviceEnumerator), reinterpret_cast<void**>(&pEnum)))
++        && SUCCEEDED(pEnum->GetDefaultAudioEndpoint(eRender, eMultimedia, &pDevice))
++        && SUCCEEDED(pDevice->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr,
++                                       reinterpret_cast<void**>(&pManager)))
++        && SUCCEEDED(pManager->GetSessionEnumerator(&pSessions)))
++    {
++        int nCount = 0;
++        pSessions->GetCount(&nCount);
++        for (int i = 0; i < nCount; ++i)
++        {
++            IAudioSessionControl* pControl = nullptr;
++            IAudioSessionControl2* pControl2 = nullptr;
++            IAudioMeterInformation* pMeter = nullptr;
++            if (SUCCEEDED(pSessions->GetSession(i, &pControl))
++                && SUCCEEDED(pControl->QueryInterface(__uuidof(IAudioSessionControl2),
++                                                      reinterpret_cast<void**>(&pControl2)))
++                && pControl2->IsSystemSoundsSession() != S_OK
++                && SUCCEEDED(pControl->QueryInterface(__uuidof(IAudioMeterInformation),
++                                                      reinterpret_cast<void**>(&pMeter))))
++            {
++                AudioSessionState eState = AudioSessionStateInactive;
++                DWORD nPid = 0;
++                float fPeak = 0.0f;
++                pControl->GetState(&eState);
++                pControl2->GetProcessId(&nPid);
++                if (eState == AudioSessionStateActive && nPid && nPid != nOwnPid
++                    && SUCCEEDED(pMeter->GetPeakValue(&fPeak)) && fPeak > fBest)
++                {
++                    fBest = fPeak;
++                    nBestPid = nPid;
++                }
++            }
++            lcl_Release(pMeter);
++            lcl_Release(pControl2);
++            lcl_Release(pControl);
++        }
++    }
++    lcl_Release(pSessions);
++    lcl_Release(pManager);
++    lcl_Release(pDevice);
++    lcl_Release(pEnum);
++
++    if (nBestPid && fBest > 0.0005f)
++    {
++        bFound = true;
++        if (nBestPid != rPid || rApp.isEmpty())
++            rApp = lcl_ExeOf(nBestPid);
++        if (bWithTitle || nBestPid != rPid)
++        {
++            // a browser plays from a helper process: the window belongs to the main one, same program
++            WindowSearch aSearch{ rApp, OUString(), {} };
++            EnumWindows(lcl_FindTitle, reinterpret_cast<LPARAM>(&aSearch));
++            rTitle = aSearch.aTitle;
++        }
++        rPid = nBestPid;
++    }
++    return bFound;
++}
++
++// The media keys of the keyboard: 0 - previous, 1 - play / pause, 2 - next. Windows gives them to the
++// program that plays (Spotify, the browser tab with the video, the Media Player...).
++void SendMediaKey(int nWhich)
++{
++    const BYTE nVk = nWhich == 0 ? VK_MEDIA_PREV_TRACK : nWhich == 2 ? VK_MEDIA_NEXT_TRACK : VK_MEDIA_PLAY_PAUSE;
++    INPUT aInput[2] = {};
++    aInput[0].type = INPUT_KEYBOARD;
++    aInput[0].ki.wVk = nVk;
++    aInput[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
++    aInput[1] = aInput[0];
++    aInput[1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
++    SendInput(2, aInput, sizeof(INPUT));
++}
+ }
+ 
+ #endif // _WIN32
+--- a/vcl/source/control/tabctrl.cxx
++++ b/vcl/source/control/tabctrl.cxx
+@@ -45,6 +45,18 @@
+ #include <unordered_map>
+ #include <vector>
+ 
++#ifdef _WIN32
++#include <comphelper/lok.hxx>
++#include <i18nlangtag/languagetag.hxx>
++#include <tools/poly.hxx>
++#include <vcl/event.hxx>
++#include <vcl/ptrstyle.hxx>
++#include <vcl/settings.hxx>
++#include <vcl/timer.hxx>
++#include <chrono>
++#include <functional>
++#endif
++
+ #define TAB_OFFSET          3
+ /// Space to the left and right of the tabitem
+ #define TAB_ITEM_OFFSET_X     10
+@@ -2162,6 +2174,354 @@
+ 
+ sal_uInt16 NotebookbarTabControlBase::m_nHeaderHeight = 0;
+ 
++#ifdef _WIN32
++namespace vcl::jaz
++{
++// Jaz Office (0097): in vcl/source/app/winscheduler.cxx (Windows code of the vcl library)
++bool GetNowPlaying(OUString& rApp, OUString& rTitle, sal_uInt32& rPid, bool bWithTitle);
++void SendMediaKey(int nWhich);
++}
++
++namespace
++{
++// Jaz Office (0097, Asylbek 08.12.2026, with a screenshot of the empty place in the tab row: "a widget
++// for the music: it shows only when something plays; previous, pause, next; quiet, almost transparent,
++// with a hint about the keys"). In the tab row of Matin, Keste, Korme and Syzba, right before the menu
++// button: a note, the program and what plays, three small buttons. It is there while something sounds
++// and 10 minutes after a pause (to start it again with one click), then it hides itself.
++// Keys (jaz-settings, vnd.jaz.tools:media-*): Ctrl+Alt+P - pause / play, Ctrl+Alt+N - next,
++// Ctrl+Alt+Shift+N - previous. Texts: Russian, Kazakh, English by the language of the interface.
++OUString lcl_JazMediaText(int nWhat)
++{
++    static const std::u16string_view aRu[] = {
++        u"\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 (Ctrl+Alt+Shift+N)",
++        u"\u041F\u0430\u0443\u0437\u0430 / \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C (Ctrl+Alt+P)",
++        u"\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 (Ctrl+Alt+N)",
++        u"\u041C\u0443\u0437\u044B\u043A\u0430 \u0438 \u0432\u0438\u0434\u0435\u043E \u0432 \u0434\u0440\u0443\u0433\u0438\u0445 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430\u0445. \u041A\u043B\u0430\u0432\u0438\u0448\u0438 \u0432 Jaz Office: Ctrl+Alt+P \u2014 \u043F\u0430\u0443\u0437\u0430 / \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C, Ctrl+Alt+N \u2014 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439, Ctrl+Alt+Shift+N \u2014 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439."
++    };
++    static const std::u16string_view aKk[] = {
++        u"\u0410\u043B\u0434\u044B\u04A3\u0493\u044B (Ctrl+Alt+Shift+N)",
++        u"\u041A\u0456\u0434\u0456\u0440\u0442\u0443 / \u0436\u0430\u043B\u0493\u0430\u0441\u0442\u044B\u0440\u0443 (Ctrl+Alt+P)",
++        u"\u041A\u0435\u043B\u0435\u0441\u0456 (Ctrl+Alt+N)",
++        u"\u0411\u0430\u0441\u049B\u0430 \u0431\u0430\u0493\u0434\u0430\u0440\u043B\u0430\u043C\u0430\u043B\u0430\u0440\u0434\u0430\u0493\u044B \u043C\u0443\u0437\u044B\u043A\u0430 \u043C\u0435\u043D \u0431\u0435\u0439\u043D\u0435. Jaz Office \u043F\u0435\u0440\u043D\u0435\u043B\u0435\u0440\u0456: Ctrl+Alt+P \u2014 \u043A\u0456\u0434\u0456\u0440\u0442\u0443 / \u0436\u0430\u043B\u0493\u0430\u0441\u0442\u044B\u0440\u0443, Ctrl+Alt+N \u2014 \u043A\u0435\u043B\u0435\u0441\u0456, Ctrl+Alt+Shift+N \u2014 \u0430\u043B\u0434\u044B\u04A3\u0493\u044B."
++    };
++    static const std::u16string_view aEn[] = {
++        u"Previous (Ctrl+Alt+Shift+N)",
++        u"Pause / play (Ctrl+Alt+P)",
++        u"Next (Ctrl+Alt+N)",
++        u"Music and video in other programs. Keys in Jaz Office: Ctrl+Alt+P pause / play, Ctrl+Alt+N next, Ctrl+Alt+Shift+N previous."
++    };
++    const OUString aLang = Application::GetSettings().GetUILanguageTag().getLanguage();
++    const std::u16string_view* pTexts = aLang == "kk" ? aKk : aLang == "en" ? aEn : aRu;
++    return OUString(pTexts[nWhat]);
++}
++
++// "spotify" -> "Spotify", "browser" -> Yandex Browser...
++OUString lcl_JazAppName(const OUString& rExe)
++{
++    static const std::pair<const char*, std::u16string_view> aNames[] = {
++        { "spotify", u"Spotify" },
++        { "chrome", u"Chrome" },
++        { "msedge", u"Edge" },
++        { "firefox", u"Firefox" },
++        { "browser", u"\u042F\u043D\u0434\u0435\u043A\u0441 \u0411\u0440\u0430\u0443\u0437\u0435\u0440" },
++        { "opera", u"Opera" },
++        { "yandexmusic", u"\u042F\u043D\u0434\u0435\u043A\u0441 \u041C\u0443\u0437\u044B\u043A\u0430" },
++        { "telegram", u"Telegram" },
++        { "vlc", u"VLC" },
++        { "wmplayer", u"Windows Media Player" },
++        { "music.ui", u"\u041C\u0435\u0434\u0438\u0430\u043F\u043B\u0435\u0435\u0440" },
++        { "microsoft.media.player", u"\u041C\u0435\u0434\u0438\u0430\u043F\u043B\u0435\u0435\u0440" },
++        { "aimp", u"AIMP" },
++        { "foobar2000", u"foobar2000" },
++        { "itunes", u"iTunes" },
++        { "zoom", u"Zoom" },
++        { "whatsapp", u"WhatsApp" }
++    };
++    for (auto const& [pExe, aName] : aNames)
++        if (rExe.equalsIgnoreAsciiCaseAscii(pExe))
++            return OUString(aName);
++    return rExe;
++}
++
++bool lcl_JazIsBrowser(const OUString& rExe)
++{
++    for (const char* p : { "chrome", "msedge", "firefox", "browser", "opera", "brave", "vivaldi" })
++        if (rExe.equalsIgnoreAsciiCaseAscii(p))
++            return true;
++    return false;
++}
++
++// The window title without the name of the program: "Song - YouTube - Google Chrome" -> "Song - YouTube";
++// "Spotify Premium" (nothing plays) -> ""
++OUString lcl_JazCleanTitle(const OUString& rExe, const OUString& rTitle)
++{
++    OUString aTitle = rTitle.trim();
++    if (lcl_JazIsBrowser(rExe))
++    {
++        sal_Int32 n = std::max(aTitle.lastIndexOf(" - "), aTitle.lastIndexOf(u" \u2014 "));
++        if (n > 0)
++            aTitle = aTitle.copy(0, n).trim();
++    }
++    if (aTitle.startsWithIgnoreAsciiCase(lcl_JazAppName(rExe)) && aTitle.getLength() <= lcl_JazAppName(rExe).getLength() + 10)
++        return OUString();
++    return aTitle;
++}
++
++class JazMediaPill final : public Control
++{
++public:
++    JazMediaPill(vcl::Window* pParent, std::function<void()> aRelayout)
++        : Control(pParent, WB_NOBORDER)
++        , maTimer("vcl JazMediaPill")
++        , maRelayout(std::move(aRelayout))
++    {
++        SetPaintTransparent(true);
++        maTimer.SetTimeout(1000);
++        maTimer.SetInvokeHandler(LINK(this, JazMediaPill, PollHdl));
++        maTimer.Start();
++    }
++    ~JazMediaPill() override { disposeOnce(); }
++    void dispose() override
++    {
++        maTimer.Stop();
++        maRelayout = nullptr;
++        Control::dispose();
++    }
++    bool HasMedia() const { return mbShown; }
++
++    void Resize() override
++    {
++        Control::Resize();
++        Invalidate();
++    }
++
++    void Paint(vcl::RenderContext& rDev, const tools::Rectangle&) override
++    {
++        Layout();
++        const StyleSettings& rStyle = rDev.GetSettings().GetStyleSettings();
++        const Color aFace = rStyle.GetFaceColor();
++        Color aText = rStyle.GetLabelTextColor();
++        Color aQuiet = aText;
++        aQuiet.Merge(aFace, 100); // quiet, as asked: the text is half-way to the background
++        Color aHover = aFace;
++        aHover.Merge(aText, aFace.IsDark() ? 40 : 24);
++
++        rDev.Push(vcl::PushFlags::FONT | vcl::PushFlags::TEXTCOLOR | vcl::PushFlags::LINECOLOR
++                  | vcl::PushFlags::FILLCOLOR);
++        vcl::Font aFont = rStyle.GetLabelFont();
++        aFont.SetFontHeight(aFont.GetFontHeight() * 92 / 100);
++        aFont.SetTransparent(true);
++        rDev.SetFont(aFont);
++
++        // hover: a soft rounded plate under the button or the text
++        if (mnHot >= 0)
++        {
++            const tools::Rectangle& rHot = mnHot == 3 ? maTextRect : maButton[mnHot];
++            const tools::Long nRound = rHot.GetHeight() / 2;
++            rDev.SetLineColor();
++            rDev.SetFillColor(aHover);
++            rDev.DrawRect(rHot, nRound, nRound);
++        }
++
++        // the note and what plays
++        OUString aLine = u"\u266A  "_ustr + lcl_JazAppName(maApp);
++        if (!maTitle.isEmpty())
++            aLine += u" \u00B7 "_ustr + maTitle;
++        rDev.SetTextColor(mbPlaying ? aText : aQuiet);
++        const tools::Long nTextW = maTextRect.GetWidth() - 8;
++        if (nTextW > 20)
++        {
++            const OUString aShown = rDev.GetEllipsisString(aLine, nTextW);
++            rDev.DrawText(Point(maTextRect.Left() + 4, maTextRect.Top() + (maTextRect.GetHeight() - rDev.GetTextHeight()) / 2), aShown);
++        }
++
++        // previous, play / pause, next
++        rDev.SetLineColor();
++        for (int i = 0; i < 3; ++i)
++        {
++            rDev.SetFillColor(mnHot == i ? aText : aQuiet);
++            DrawIcon(rDev, i, maButton[i]);
++        }
++        rDev.Pop();
++    }
++
++    void MouseMove(const MouseEvent& rMEvt) override
++    {
++        const int nHot = rMEvt.IsLeaveWindow() ? -1 : HitTest(rMEvt.GetPosPixel());
++        if (nHot != mnHot)
++        {
++            mnHot = nHot;
++            SetPointer(nHot >= 0 && nHot <= 2 ? PointerStyle::RefHand : PointerStyle::Arrow);
++            Invalidate();
++        }
++    }
++
++    void MouseButtonUp(const MouseEvent& rMEvt) override
++    {
++        if (!rMEvt.IsLeft())
++            return;
++        const int n = HitTest(rMEvt.GetPosPixel());
++        if (n < 0 || n > 2)
++            return;
++        vcl::jaz::SendMediaKey(n);
++        if (n == 1)
++        {
++            mbPlaying = !mbPlaying; // the next look at the sound corrects it if needed
++            maLastSound = std::chrono::steady_clock::now();
++        }
++        Invalidate();
++    }
++
++    void RequestHelp(const HelpEvent& rHEvt) override
++    {
++        if (rHEvt.GetMode() & (HelpEventMode::QUICK | HelpEventMode::BALLOON))
++        {
++            const Point aPos = ScreenToOutputPixel(rHEvt.GetMousePosPixel());
++            const int n = HitTest(aPos);
++            if (n >= 0)
++            {
++                const tools::Rectangle& rRect = n == 3 ? maTextRect : maButton[n];
++                const tools::Rectangle aScreen(OutputToScreenPixel(rRect.TopLeft()), rRect.GetSize());
++                if (n == 3)
++                {
++                    OUString aHelp = lcl_JazAppName(maApp);
++                    if (!maTitle.isEmpty())
++                        aHelp += u": "_ustr + maTitle;
++                    Help::ShowBalloon(this, rHEvt.GetMousePosPixel(), aScreen, aHelp + u"\n"_ustr + lcl_JazMediaText(3));
++                }
++                else
++                    Help::ShowQuickHelp(this, aScreen, lcl_JazMediaText(n));
++                return;
++            }
++        }
++        Control::RequestHelp(rHEvt);
++    }
++
++private:
++    AutoTimer maTimer;
++    std::function<void()> maRelayout;
++    OUString maApp;
++    OUString maTitle;
++    sal_uInt32 mnPid = 0;
++    bool mbPlaying = false;
++    bool mbShown = false;
++    int mnHot = -1; // 0, 1, 2 - buttons, 3 - the text
++    sal_uInt32 mnTick = 0;
++    std::chrono::steady_clock::time_point maLastSound;
++    tools::Rectangle maButton[3];
++    tools::Rectangle maTextRect;
++
++    void Layout()
++    {
++        const Size aSize = GetOutputSizePixel();
++        const tools::Long nH = aSize.Height();
++        const tools::Long nBtn = std::max<tools::Long>(8, std::min<tools::Long>(nH - 2, nH));
++        const tools::Long nTop = (nH - nBtn) / 2;
++        tools::Long nX = aSize.Width() - 2 - 3 * nBtn;
++        for (int i = 0; i < 3; ++i)
++        {
++            maButton[i] = tools::Rectangle(Point(nX, nTop), Size(nBtn, nBtn));
++            nX += nBtn;
++        }
++        maTextRect = tools::Rectangle(Point(0, nTop), Size(std::max<tools::Long>(0, maButton[0].Left() - 4), nBtn));
++    }
++
++    int HitTest(const Point& rPos)
++    {
++        Layout();
++        for (int i = 0; i < 3; ++i)
++            if (maButton[i].Contains(rPos))
++                return i;
++        return maTextRect.Contains(rPos) ? 3 : -1;
++    }
++
++    void DrawIcon(vcl::RenderContext& rDev, int nWhich, const tools::Rectangle& rBox)
++    {
++        const Point aC = rBox.Center();
++        const tools::Long k = std::max<tools::Long>(3, rBox.GetHeight() / 5); // half the size of the icon
++        const tools::Long w = std::max<tools::Long>(1, k / 3);                // a bar
++        auto triangle = [&](tools::Long x1, tools::Long x2) // a triangle from x1 (the flat side) to x2 (the point)
++        {
++            tools::Polygon aPoly(3);
++            aPoly.SetPoint(Point(x1, aC.Y() - k), 0);
++            aPoly.SetPoint(Point(x2, aC.Y()), 1);
++            aPoly.SetPoint(Point(x1, aC.Y() + k), 2);
++            rDev.DrawPolygon(aPoly);
++        };
++        if (nWhich == 0) // |<
++        {
++            rDev.DrawRect(tools::Rectangle(Point(aC.X() - k, aC.Y() - k), Size(w + 1, 2 * k + 1)));
++            triangle(aC.X() + k, aC.X() - k + w);
++        }
++        else if (nWhich == 2) // >|
++        {
++            triangle(aC.X() - k, aC.X() + k - w);
++            rDev.DrawRect(tools::Rectangle(Point(aC.X() + k - w, aC.Y() - k), Size(w + 1, 2 * k + 1)));
++        }
++        else if (mbPlaying) // ||
++        {
++            rDev.DrawRect(tools::Rectangle(Point(aC.X() - k + w, aC.Y() - k), Size(w + 2, 2 * k + 1)));
++            rDev.DrawRect(tools::Rectangle(Point(aC.X() + k - 2 * w - 1, aC.Y() - k), Size(w + 2, 2 * k + 1)));
++        }
++        else // >
++            triangle(aC.X() - k + w, aC.X() + k);
++    }
++
++    DECL_LINK(PollHdl, Timer*, void);
++};
++
++IMPL_LINK_NOARG(JazMediaPill, PollHdl, Timer*, void)
++{
++    if (isDisposed())
++        return;
++    vcl::Window* pParent = GetParent();
++    if (!pParent || !pParent->IsReallyVisible())
++        return;
++    ++mnTick;
++    OUString aApp = maApp;
++    OUString aTitle;
++    sal_uInt32 nPid = mnPid;
++    // the window title (the song) - every 3 seconds or when the program changes; the sound - every second
++    const bool bSound = vcl::jaz::GetNowPlaying(aApp, aTitle, nPid, mnTick % 3 == 0 || !mbPlaying);
++    const auto aNow = std::chrono::steady_clock::now();
++    bool bChanged = false;
++    if (bSound)
++    {
++        const OUString aClean = lcl_JazCleanTitle(aApp, aTitle);
++        if (aApp != maApp || nPid != mnPid || !mbPlaying || (!aTitle.isEmpty() && aClean != maTitle))
++            bChanged = true;
++        if (!aTitle.isEmpty() || nPid != mnPid)
++            maTitle = aClean;
++        maApp = aApp;
++        mnPid = nPid;
++        mbPlaying = true;
++        maLastSound = aNow;
++    }
++    else if (mbPlaying && aNow - maLastSound > std::chrono::seconds(2))
++    {
++        mbPlaying = false; // a pause (or the song ended): keep the plate 10 minutes to start it again
++        bChanged = true;
++    }
++    const bool bShow = mnPid != 0 && (mbPlaying || aNow - maLastSound < std::chrono::minutes(10));
++    if (bShow != mbShown)
++    {
++        mbShown = bShow;
++        if (maRelayout)
++            maRelayout();
++    }
++    else if (bChanged)
++        Invalidate();
++}
++
++std::unordered_map<const vcl::Window*, VclPtr<JazMediaPill>>& lcl_JazMediaPills()
++{
++    static std::unordered_map<const vcl::Window*, VclPtr<JazMediaPill>> aPills;
++    return aPills;
++}
++}
++#endif
++
+ IMPL_LINK_NOARG(NotebookbarTabControlBase, OpenMenu, Button*, void)
+ {
+     m_aIconClickHdl.Call(static_cast<NotebookBar*>(GetParent()->GetParent()));
+@@ -2177,6 +2537,14 @@
+     m_pOpenMenu->SetModeImage(Image(StockImage::Yes, SV_RESID_BITMAP_NOTEBOOKBAR));
+     m_pOpenMenu->SetSizePixel(m_pOpenMenu->GetOptimalSize());
+     m_pOpenMenu->Show();
++#ifdef _WIN32
++    // Jaz Office (0097): the music plate in the empty place of the tab row (not in tests and LOK)
++    if (!comphelper::LibreOfficeKit::isActive() && !Application::IsHeadlessModeEnabled())
++        lcl_JazMediaPills()[this] = VclPtr<JazMediaPill>::Create(this, [this]() {
++            mbFormat = true; // ImplPlaceTabs puts the plate (or hides it) at the next paint
++            Invalidate();
++        });
++#endif
+ }
+ 
+ NotebookbarTabControlBase::~NotebookbarTabControlBase()
+@@ -2237,6 +2605,14 @@
+ 
+ void NotebookbarTabControlBase::dispose()
+ {
++#ifdef _WIN32
++    auto itPill = lcl_JazMediaPills().find(this);
++    if (itPill != lcl_JazMediaPills().end())
++    {
++        itPill->second.disposeAndClear();
++        lcl_JazMediaPills().erase(itPill);
++    }
++#endif
+     m_pShortcuts.disposeAndClear();
+     m_pOpenMenu.disposeAndClear();
+     TabControl::dispose();
+@@ -2362,6 +2738,31 @@
+     // position the menu
+     m_pOpenMenu->SetPosPixel(Point(nWidth - nHamburgerWidth, nPosY));
+ 
++#ifdef _WIN32
++    // Jaz Office (0097): the music plate - right before the menu button, in the place the tabs leave free
++    auto itPill = lcl_JazMediaPills().find(this);
++    if (itPill != lcl_JazMediaPills().end() && itPill->second && !itPill->second->isDisposed())
++    {
++        JazMediaPill* pPill = itPill->second.get();
++        tools::Long nTabsRight = nShortcutsWidth;
++        for (auto const& item : mpTabCtrlData->maItemList)
++            if (item.m_bVisible)
++                nTabsRight = std::max(nTabsRight, item.maRect.Right());
++        const double fScale = GetDPIScaleFactor();
++        const tools::Long nGap = static_cast<tools::Long>(16 * fScale);
++        const tools::Long nRight = nWidth - nHamburgerWidth - nGap / 2;
++        const tools::Long nW = std::min<tools::Long>(nRight - nTabsRight - nGap, static_cast<tools::Long>(360 * fScale));
++        const tools::Long nH = std::min<tools::Long>(m_nHeaderHeight - 4, static_cast<tools::Long>(28 * fScale));
++        if (pPill->HasMedia() && nW >= static_cast<tools::Long>(150 * fScale) && nH >= 12)
++        {
++            pPill->SetPosSizePixel(Point(nRight - nW, (m_nHeaderHeight - nH) / 2), Size(nW, nH));
++            pPill->Show();
++        }
++        else
++            pPill->Hide();
++    }
++#endif
++
+     return true;
+ }
+ 

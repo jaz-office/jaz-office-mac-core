@@ -1,0 +1,26 @@
+Jaz Office 0044: the menu bar no longer appears above the ribbon when another window closes
+
+SfxNotebookBar::CloseMethod runs not only when the tabbed (ribbon) UI is switched off, but also when a
+document window is closed (including documents loaded hidden by extensions, e.g. Korme "Slides from Other
+Presentations"). It then called ShowMenubar(SfxViewFrame::Current(), true): Current() is already the
+other, still open window, so its menu bar was shown above the ribbon (seen on Jaz 26.8.2: close a Keste
+window -> the Korme window gets a menu bar). Now the menu bar is shown only if the tabbed UI is not
+active (IsActive() == false), i.e. when the user really switched to the classic UI.
+
+Files: sfx2/source/notebookbar/SfxNotebookBar.cxx
+--- a/sfx2/source/notebookbar/SfxNotebookBar.cxx
++++ b/sfx2/source/notebookbar/SfxNotebookBar.cxx
+@@ -207,8 +207,12 @@
+     {
+         if(pSysWindow->GetNotebookBar())
+             pSysWindow->CloseNotebookBar();
++        // Jaz: CloseMethod also runs when a document window closes. Then SfxViewFrame::Current() is
++        // another window, and with the tabbed UI still on, its menu bar appeared above the ribbon.
++        // Show the menu bar only when the tabbed UI is really switched off.
+         if (SfxViewFrame* pViewFrm = SfxViewFrame::Current())
+-            SfxNotebookBar::ShowMenubar(pViewFrm, true);
++            if (!IsActive())
++                SfxNotebookBar::ShowMenubar(pViewFrm, true);
+     }
+ }
+ 

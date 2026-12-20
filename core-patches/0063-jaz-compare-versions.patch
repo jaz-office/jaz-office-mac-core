@@ -1,0 +1,78 @@
+Jaz Office 0063: Matin - "Compare Versions" on the Review tab (jaz-settings 0.12.0, jaz_compare.py, Plan No. 53)
+
+The Compare button of the Review tab (Track Changes group) runs vnd.jaz.tools:compare instead of
+.uno:CompareDocuments. The person chooses the old and the new version (by default the new one is the open document,
+unsaved changes included); the files are not changed. Result, as two new untitled documents:
+- the new version with tracked changes against the old one (the core compare, .uno:CompareDocuments with
+  NoAcceptDialog) - like Compare in Word;
+- "Comparison table" - the form used in Kazakhstan for contracts and draft acts: No. | Item | Was | Now | What changed,
+  deleted words struck out in red, new words bold blue underlined; "What changed" flags amounts, dates, terms,
+  percents, bank and ID details (IIN/BIN, IIC, BIC) and liability (penalties, termination) - no AI.
+The core "Compare Document" stays in the File menu and in the Review tab menu; jaz-settings puts
+"Compare Versions..." before it in the File menu. Label and tooltip from jaz-settings Commands.xcu (ru/kk/en);
+the button id is unchanged, so the button-no-label line of the UI sanitizer already covers it.
+Icon: links.txt of Sukapura, Colibre and the dark variants map cmd/*compare.png (the image name of
+vnd.jaz.tools:compare) to the Compare Document icon.
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt
+
+diff -ruN b/icon-themes/colibre/links.txt b63/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt
++++ b/icon-themes/colibre/links.txt
+@@ -2761,3 +2761,8 @@
+ cmd/32/sign.png cmd/32/signaturelinedialog.png
+ cmd/lc_sign.png cmd/lc_signaturelinedialog.png
+ cmd/sc_sign.png cmd/sc_signaturelinedialog.png
++
++# Jaz Office: Compare Versions (vnd.jaz.tools:compare) - Review tab of Matin, File menu
++cmd/32/compare.png cmd/32/comparedocuments.png
++cmd/lc_compare.png cmd/lc_comparedocuments.png
++cmd/sc_compare.png cmd/sc_comparedocuments.png
+diff -ruN b/icon-themes/colibre_dark/links.txt b63/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt
++++ b/icon-themes/colibre_dark/links.txt
+@@ -2746,3 +2746,8 @@
+ cmd/32/sign.png cmd/32/signaturelinedialog.png
+ cmd/lc_sign.png cmd/lc_signaturelinedialog.png
+ cmd/sc_sign.png cmd/sc_signaturelinedialog.png
++
++# Jaz Office: Compare Versions (vnd.jaz.tools:compare) - Review tab of Matin, File menu
++cmd/32/compare.png cmd/32/comparedocuments.png
++cmd/lc_compare.png cmd/lc_comparedocuments.png
++cmd/sc_compare.png cmd/sc_comparedocuments.png
+diff -ruN b/icon-themes/sukapura/links.txt b63/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt
++++ b/icon-themes/sukapura/links.txt
+@@ -2781,3 +2781,8 @@
+ cmd/32/sign.png cmd/32/signature.png
+ cmd/lc_sign.png cmd/lc_signature.png
+ cmd/sc_sign.png cmd/sc_signature.png
++
++# Jaz Office: Compare Versions (vnd.jaz.tools:compare) - Review tab of Matin, File menu
++cmd/32/compare.png cmd/32/comparedocuments.png
++cmd/lc_compare.png cmd/lc_comparedocuments.png
++cmd/sc_compare.png cmd/sc_comparedocuments.png
+diff -ruN b/icon-themes/sukapura_dark/links.txt b63/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt
++++ b/icon-themes/sukapura_dark/links.txt
+@@ -2771,3 +2771,8 @@
+ cmd/32/sign.png cmd/32/signature.png
+ cmd/lc_sign.png cmd/lc_signature.png
+ cmd/sc_sign.png cmd/sc_signature.png
++
++# Jaz Office: Compare Versions (vnd.jaz.tools:compare) - Review tab of Matin, File menu
++cmd/32/compare.png cmd/32/comparedocuments.png
++cmd/lc_compare.png cmd/lc_comparedocuments.png
++cmd/sc_compare.png cmd/sc_comparedocuments.png
+diff -ruN b/sw/uiconfig/swriter/ui/notebookbar.ui b63/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -7475,7 +7475,7 @@
+                               <object class="GtkToolButton" id="btnReviewCompareDocuments">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:CompareDocuments</property>
++                                <property name="action-name">vnd.jaz.tools:compare</property>
+                                 <property name="use-underline">True</property>
+                               </object>
+                               <packing>

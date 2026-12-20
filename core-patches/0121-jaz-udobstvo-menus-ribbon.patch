@@ -1,0 +1,184 @@
+Jaz Office 0121: Keste and Korme, menu and ribbon places for the new "Udobstvo" commands of jaz-settings
+
+Found while checking Excel habits (Plan No. 251, journal sheet "Udobstvo", No. 14, 15, 41).
+- Keste, cell context menu: "Insert Copied Cells" (vnd.jaz.tools:insert-copied) before "Insert", as in Excel: the
+  copied block goes in and the cells below (or to the right) move away, nothing is overwritten; and "Convert to
+  Number" (vnd.jaz.tools:to-number) after "Clear Contents": numbers stored as text (spaces, comma, currency, %,
+  dates) become real numbers, IIN, phones and accounts stay text.
+- Keste, column and row header menus: "Insert Copied Cells" after "Paste Special" (whole copied columns or rows
+  go in before the clicked one).
+- Keste, Data tab, Examination group: "Convert to Number" button under "Reconcile Tables" (0114).
+- Icons: links to existing pictures in colibre, colibre_dark, sukapura, sukapura_dark (to-number -
+  numberformatstandard, insert-copied - insertcellsdown, duplicate - duplicatepage; duplicate is Ctrl+D in Korme
+  and Syzba, jaz-settings).
+Labels come from jaz-settings Commands.xcu (kk / ru / en); the code is in jaz_tonumber.py, jaz_insertcopied.py,
+jaz_duplicate.py.
+
+Files: sc/uiconfig/scalc/popupmenu/{cell,colheader,rowheader}.xml, sc/uiconfig/scalc/ui/notebookbar.ui,
+icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt,
+solenv/sanitizers/ui/modules/scalc.suppr (the new button has no own label, like other Jaz ribbon buttons)
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt
++++ b/icon-themes/colibre/links.txt
+@@ -2895,3 +2895,14 @@
+ cmd/32/presend.png cmd/32/spelling.png
+ cmd/lc_presend.png cmd/lc_spelling.png
+ cmd/sc_presend.png cmd/sc_spelling.png
++
++# Jaz Office 0121: Convert to Number, Insert Copied Cells (Keste), Duplicate (Korme, Syzba)
++cmd/32/to-number.png cmd/32/numberformatstandard.png
++cmd/lc_to-number.png cmd/lc_numberformatstandard.png
++cmd/sc_to-number.png cmd/sc_numberformatstandard.png
++cmd/32/insert-copied.png cmd/32/insertcellsdown.png
++cmd/lc_insert-copied.png cmd/lc_insertcellsdown.png
++cmd/sc_insert-copied.png cmd/sc_insertcellsdown.png
++cmd/32/duplicate.png cmd/32/duplicatepage.png
++cmd/lc_duplicate.png cmd/lc_duplicatepage.png
++cmd/sc_duplicate.png cmd/sc_duplicatepage.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt
++++ b/icon-themes/colibre_dark/links.txt
+@@ -2880,3 +2880,14 @@
+ cmd/32/presend.png cmd/32/spelling.png
+ cmd/lc_presend.png cmd/lc_spelling.png
+ cmd/sc_presend.png cmd/sc_spelling.png
++
++# Jaz Office 0121: Convert to Number, Insert Copied Cells (Keste), Duplicate (Korme, Syzba)
++cmd/32/to-number.png cmd/32/numberformatstandard.png
++cmd/lc_to-number.png cmd/lc_numberformatstandard.png
++cmd/sc_to-number.png cmd/sc_numberformatstandard.png
++cmd/32/insert-copied.png cmd/32/insertcellsdown.png
++cmd/lc_insert-copied.png cmd/lc_insertcellsdown.png
++cmd/sc_insert-copied.png cmd/sc_insertcellsdown.png
++cmd/32/duplicate.png cmd/32/duplicatepage.png
++cmd/lc_duplicate.png cmd/lc_duplicatepage.png
++cmd/sc_duplicate.png cmd/sc_duplicatepage.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt
++++ b/icon-themes/sukapura/links.txt
+@@ -2915,3 +2915,14 @@
+ cmd/32/presend.png cmd/32/spelling.png
+ cmd/lc_presend.png cmd/lc_spelling.png
+ cmd/sc_presend.png cmd/sc_spelling.png
++
++# Jaz Office 0121: Convert to Number, Insert Copied Cells (Keste), Duplicate (Korme, Syzba)
++cmd/32/to-number.png cmd/32/numberformatstandard.png
++cmd/lc_to-number.png cmd/lc_numberformatstandard.png
++cmd/sc_to-number.png cmd/sc_numberformatstandard.png
++cmd/32/insert-copied.png cmd/32/insertcellsdown.png
++cmd/lc_insert-copied.png cmd/lc_insertcellsdown.png
++cmd/sc_insert-copied.png cmd/sc_insertcellsdown.png
++cmd/32/duplicate.png cmd/32/duplicatepage.png
++cmd/lc_duplicate.png cmd/lc_duplicatepage.png
++cmd/sc_duplicate.png cmd/sc_duplicatepage.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt
++++ b/icon-themes/sukapura_dark/links.txt
+@@ -2905,3 +2905,14 @@
+ cmd/32/presend.png cmd/32/spelling.png
+ cmd/lc_presend.png cmd/lc_spelling.png
+ cmd/sc_presend.png cmd/sc_spelling.png
++
++# Jaz Office 0121: Convert to Number, Insert Copied Cells (Keste), Duplicate (Korme, Syzba)
++cmd/32/to-number.png cmd/32/numberformatstandard.png
++cmd/lc_to-number.png cmd/lc_numberformatstandard.png
++cmd/sc_to-number.png cmd/sc_numberformatstandard.png
++cmd/32/insert-copied.png cmd/32/insertcellsdown.png
++cmd/lc_insert-copied.png cmd/lc_insertcellsdown.png
++cmd/sc_insert-copied.png cmd/sc_insertcellsdown.png
++cmd/32/duplicate.png cmd/32/duplicatepage.png
++cmd/lc_duplicate.png cmd/lc_duplicatepage.png
++cmd/sc_duplicate.png cmd/sc_duplicatepage.png
+diff -ruN a/sc/uiconfig/scalc/popupmenu/cell.xml b/sc/uiconfig/scalc/popupmenu/cell.xml
+--- a/sc/uiconfig/scalc/popupmenu/cell.xml
++++ b/sc/uiconfig/scalc/popupmenu/cell.xml
+@@ -10,7 +10,9 @@
+ <!-- Jaz Office 0076: the context menu of a cell in Keste is ordered like in Microsoft Excel (request 03.12.2026):
+      cut, copy, paste, the paste options, Paste Special; Insert, Delete, Clear Contents; Filter, Sort; New Comment;
+      Format Cells, the drop-down list, Define Name, Link. The items that work only in some cells (merged cells,
+-     comments, validity, conditional formatting, sparklines) are hidden elsewhere, as before. -->
++     comments, validity, conditional formatting, sparklines) are hidden elsewhere, as before.
++     Jaz Office 0121: "Insert Copied Cells" before Insert and "Convert to Number" after Clear Contents, as in Excel
++     (jaz-settings: vnd.jaz.tools:insert-copied, vnd.jaz.tools:to-number). -->
+ <menu:menupopup xmlns:menu="http://openoffice.org/2001/menu">
+   <menu:menuitem menu:id=".uno:Cut"/>
+   <menu:menuitem menu:id=".uno:Copy"/>
+@@ -28,9 +30,11 @@
+   </menu:menu>
+   <menu:menuitem menu:id=".uno:PasteSpecial"/>
+   <menu:menuseparator/>
++  <menu:menuitem menu:id="vnd.jaz.tools:insert-copied"/>
+   <menu:menuitem menu:id=".uno:InsertCell"/>
+   <menu:menuitem menu:id=".uno:DeleteCell"/>
+   <menu:menuitem menu:id=".uno:ClearContents"/>
++  <menu:menuitem menu:id="vnd.jaz.tools:to-number"/>
+   <menu:menuseparator/>
+   <menu:menu menu:id=".uno:JazFilterMenu">
+     <menu:menupopup>
+diff -ruN a/sc/uiconfig/scalc/popupmenu/colheader.xml b/sc/uiconfig/scalc/popupmenu/colheader.xml
+--- a/sc/uiconfig/scalc/popupmenu/colheader.xml
++++ b/sc/uiconfig/scalc/popupmenu/colheader.xml
+@@ -13,6 +13,8 @@
+   <menu:menuitem menu:id=".uno:Paste"/>
+   <menu:menuitem menu:id=".uno:PasteSpecial"/>
+   <menu:menuseparator/>
++  <!-- Jaz Office 0121: "Insert Copied Cells" (whole copied columns / rows go in before this one, as in Excel) -->
++  <menu:menuitem menu:id="vnd.jaz.tools:insert-copied"/>
+   <menu:menuitem menu:id=".uno:InsertColumnsBefore"/>
+   <menu:menuitem menu:id=".uno:InsertColumnsAfter"/>
+   <menu:menuitem menu:id=".uno:DeleteColumns"/>
+diff -ruN a/sc/uiconfig/scalc/popupmenu/rowheader.xml b/sc/uiconfig/scalc/popupmenu/rowheader.xml
+--- a/sc/uiconfig/scalc/popupmenu/rowheader.xml
++++ b/sc/uiconfig/scalc/popupmenu/rowheader.xml
+@@ -13,6 +13,8 @@
+   <menu:menuitem menu:id=".uno:Paste"/>
+   <menu:menuitem menu:id=".uno:PasteSpecial"/>
+   <menu:menuseparator/>
++  <!-- Jaz Office 0121: "Insert Copied Cells" (whole copied columns / rows go in before this one, as in Excel) -->
++  <menu:menuitem menu:id="vnd.jaz.tools:insert-copied"/>
+   <menu:menuitem menu:id=".uno:InsertRowsBefore"/>
+   <menu:menuitem menu:id=".uno:InsertRowsAfter"/>
+   <menu:menuitem menu:id=".uno:DeleteRows"/>
+diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -7312,6 +7312,30 @@
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz121Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazDataToNumber">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:to-number</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbDataExamination"/>
+                         </accessibility>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -826,3 +826,4 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFileAnon'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFormulaHelp'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazDataReconcile'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazDataToNumber'] button-no-label

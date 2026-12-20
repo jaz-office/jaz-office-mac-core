@@ -1,0 +1,67 @@
+Jaz Office 0122: Matin, a click in the left page margin selects the line, a double click selects the paragraph
+
+Found while checking Word habits (Plan No. 251, journal sheet "Udobstvo", No. 36). In Word the empty space to the
+left of the text is a "selection bar": one click selects the line next to it, a double click the paragraph. In
+LibreOffice such a click only put the cursor at the start of the line, so people who are used to Word could not
+select lines quickly. Now one click (no Shift/Ctrl/Alt) in the left page margin, at the height of the text area,
+selects the whole line, and a double click there selects the paragraph. Not in headers/footers, tables, frames or
+when a picture or shape is selected; Shift/Ctrl clicks work as before.
+
+Files: sw/source/uibase/docvw/edtwin.cxx (made on top of 0119, which changes the triple click in the same file)
+
+--- a/sw/source/uibase/docvw/edtwin.cxx	2026-12-18 07:39:59.449764841 +0000
++++ b/sw/source/uibase/docvw/edtwin.cxx	2026-12-18 07:44:09.174759579 +0000
+@@ -2951,6 +2951,22 @@
+     ReleaseMouse();
+ }
+ 
++// Jaz: is the point in the left margin of a page (left of the text area, at the height of the text area)?
++// Used for Word's "selection bar": a click there selects the line, a double click the paragraph.
++static bool lcl_JazInLeftMargin(SwWrtShell& rSh, const Point& rDocPos)
++{
++    if (rSh.IsInHeaderFooter() || rSh.IsCursorInTable() || rSh.IsSelFrameMode() || rSh.IsFrameSelected()
++        || rSh.GetSelectedObjCount() > 0)
++        return false;
++    const SwRect aPage(rSh.GetAnyCurRect(CurRectType::Page, &rDocPos));
++    const SwRect aPrt(rSh.GetAnyCurRect(CurRectType::PagePrt, &rDocPos));
++    if (aPage.IsEmpty() || aPrt.IsEmpty())
++        return false;
++    const tools::Long nTextLeft = aPage.Left() + aPrt.Left();
++    return rDocPos.X() >= aPage.Left() && rDocPos.X() < nTextLeft
++           && rDocPos.Y() >= aPage.Top() + aPrt.Top() && rDocPos.Y() <= aPage.Top() + aPrt.Bottom();
++}
++
+ /**
+  * Determines if the current position has a clickable url over a background
+  * frame. In that case, ctrl-click should select the url, not the frame.
+@@ -3534,6 +3550,13 @@
+                     case 2:
+                     {
+                         g_bFrameDrag = false;
++                        // Jaz: a double click in the left page margin selects the paragraph, as in Word
++                        if (aMEvt.GetModifier() == 0 && !rSh.IsExtMode() && lcl_JazInLeftMargin(rSh, aDocPos))
++                        {
++                            rSh.SelPara(&aDocPos);
++                            g_bHoldSelection = true;
++                            return;
++                        }
+                         if (!bIsViewReadOnly && rSh.IsInsideSelectedObj(aDocPos)
+                             && (FlyProtectFlags::NONE
+                                     == rSh.IsSelObjProtected(FlyProtectFlags::Content
+@@ -4007,6 +4030,16 @@
+                 {
+                     MoveCursor( rSh, aDocPos, bOnlyText, bLockView);
+                     bCallBase = false;
++                    // Jaz: a click in the left page margin selects the whole line next to it, as in Word
++                    if (nNumberOfClicks == 1 && aMEvt.GetModifier() == 0 && !bExecDrawTextLink
++                        && !rSh.HasSelection() && lcl_JazInLeftMargin(rSh, aDocPos))
++                    {
++                        rSh.LeftMargin(false, false);
++                        rSh.RightMargin(true, false);
++                        rSh.EndSelect();
++                        g_bHoldSelection = true;
++                        return;
++                    }
+                 }
+                 if (!bOverURLGrf && !bExecDrawTextLink && !bOnlyText)
+                 {

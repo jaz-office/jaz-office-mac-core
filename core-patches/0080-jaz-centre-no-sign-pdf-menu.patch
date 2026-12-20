@@ -1,0 +1,25 @@
+Jaz Office 0080: no "Digital Signatures > Sign PDF..." in the File menu of the Jaz Office Centre
+
+Asylbek, 04.12.2026 (screenshot of the Centre, File menu): "Digital Signatures > Sign PDF..." is not needed there.
+The Centre has no document to sign, and in Jaz Office PDF files are signed in Jaz Qujat with the personal EDS key
+through NCALayer ("Sign with EDS", 0059/0062). The submenu and its separator are removed from the menu of the start
+module only (framework/uiconfig/startmodule); Matin, Keste, Korme and Syzba keep their own menus.
+
+Files: framework/uiconfig/startmodule/menubar/menubar.xml
+
+diff -ru a/framework/uiconfig/startmodule/menubar/menubar.xml b/framework/uiconfig/startmodule/menubar/menubar.xml
+--- a/framework/uiconfig/startmodule/menubar/menubar.xml
++++ b/framework/uiconfig/startmodule/menubar/menubar.xml
+@@ -32,12 +32,6 @@
+                 </menu:menupopup>
+             </menu:menu>
+             <menu:menuseparator/>
+-            <menu:menu menu:id=".uno:SignaturesMenu" menu:style="text">
+-                <menu:menupopup>
+-                    <menu:menuitem menu:id=".uno:SignPDF" menu:style="text"/>
+-                </menu:menupopup>
+-            </menu:menu>
+-            <menu:menuseparator/>
+             <menu:menuitem menu:id=".uno:Quit"/>
+         </menu:menupopup>
+     </menu:menu>

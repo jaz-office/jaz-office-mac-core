@@ -1,0 +1,72 @@
+Jaz Office 0053: the installer always installs all interface languages (Kazakh, Russian, English)
+
+Feedback 01.12.2026: on a colleague's PC (Windows in Russian) the Jaz Office Centre had no
+"Қаз" button. The Centre shows only languages that are installed (InstalledLocales), and the
+LibreOffice language selection (sellang.cxx, SelectLanguage) installs only the language packs
+that match the Windows interface languages - on Russian Windows that is Russian only, on English
+Windows English only. Kazakh is a separate language pack and was left out.
+
+Now, without UI_LANGS, every language pack of the package is installed whatever the language of
+Windows, with its spell-check dictionary. On an update over an older install where Kazakh was
+left out, MigrateFeatureStates copies the old choice; SelectLanguage runs after it and switches
+the language packs and dictionaries on explicitly (INSTALLSTATE_LOCAL), so the update adds Kazakh.
+An administrator can still choose: UI_LANGS=ru,kk,en_US (or only ru) on the msiexec command line;
+then the old LibreOffice logic applies unchanged.
+
+The package has three interface languages (--with-lang=ru kk + en-US); the install grows only by
+one more language pack and its dictionary. File: setup_native/source/win32/customactions/sellang/sellang.cxx
+
+--- a/setup_native/source/win32/customactions/sellang/sellang.cxx
++++ b/setup_native/source/win32/customactions/sellang/sellang.cxx
+@@ -315,6 +315,13 @@
+      * requested with the UI_LANGS property, or all available on the system:
+      */
+     char* pVal = nullptr;
++    // Jaz Office: without UI_LANGS every interface language of the package (Kazakh, Russian,
++    // English) is installed, whatever the language of Windows: the Centre switches between them,
++    // and Windows in Russian or English must still get Kazakh. Also on an update over an older
++    // install where Kazakh was left out (MigrateFeatureStates copies the old choice, so the
++    // language packs and their dictionaries are switched on explicitly below). An administrator
++    // can still choose with UI_LANGS=ru,kk,en_US.
++    bool jazAllLangs = false;
+     if ( (GetMsiPropA( handle, "UI_LANGS", &pVal )) && pVal ) {
+         char *str_ptr;
+         str_ptr = strtok(pVal, ",");
+@@ -323,6 +330,7 @@
+             str_ptr = strtok(nullptr, ",");
+         }
+     } else {
++        jazAllLangs = true;
+         add_ui_lang(langid_to_string(GetSystemDefaultUILanguage()));
+         add_ui_lang(langid_to_string(LANGIDFROMLCID(GetThreadLocale())));
+             //TODO: are the above two explicit additions necessary, or will
+@@ -349,7 +357,7 @@
+     // Windows):
+     bool matches = false;
+     for (int i = 0; i < nlangs; i++) {
+-        if (present_in_ui_langs(langs[i].lang)) {
++        if (jazAllLangs || present_in_ui_langs(langs[i].lang)) {
+             langs[i].install = true;
+             matches = true;
+         }
+@@ -372,6 +380,10 @@
+     for (int i = 0; i < nlangs; i++) {
+         if (langs[i].install) {
+             addMatchingDictionaries(langs[i].lang, dicts, ndicts);
++            if (jazAllLangs) {
++                sprintf(feature, "gm_Langpack_r_%s", langs[i].lang);
++                MsiSetFeatureStateA(handle, feature, INSTALLSTATE_LOCAL);
++            }
+         } else {
+             sprintf(feature, "gm_Langpack_r_%s", langs[i].lang);
+             MsiSetFeatureStateA(handle, feature, INSTALLSTATE_ABSENT);
+@@ -383,6 +395,9 @@
+         if (!dicts[i].install) {
+             sprintf(feature, "gm_r_ex_Dictionary_%s", dicts[i].lang);
+             MsiSetFeatureStateA(handle, feature, INSTALLSTATE_ABSENT);
++        } else if (jazAllLangs) {
++            sprintf(feature, "gm_r_ex_Dictionary_%s", dicts[i].lang);
++            MsiSetFeatureStateA(handle, feature, INSTALLSTATE_LOCAL);
+         }
+     }
+ 

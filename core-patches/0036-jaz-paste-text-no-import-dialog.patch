@@ -1,0 +1,25 @@
+Jaz Office 0036: Keste pastes multi-line text without the Text Import dialog when no dialogs are wanted
+
+Jaz "Paste and Match Formatting" (Ctrl+Shift+V, extension jaz-settings 0.2.2) pastes text copied from a
+browser or another program with LibreOffice "Paste Unformatted Text". In Calc that command already asks
+for no dialogs (PasteFromSystem(..., bApi = true) -> bAllowDialogs = false), but text with more than one
+line still opened the Text Import (CSV) dialog. Now the dialog is shown only when dialogs are allowed:
+the text goes straight into the cells, split at tabs and line breaks, the way Google Sheets and Excel
+paste it, with the number formats of the target cells. Normal paste, drag and drop and Paste Special
+(Ctrl+Alt+V in Jaz) still show the dialog.
+
+--- a/sc/source/ui/view/viewfun5.cxx
++++ b/sc/source/ui/view/viewfun5.cxx
+@@ -760,8 +760,11 @@
+             && rDataHelper.GetString( nFormatId, *pStrBuffer ))
+     {
+         // Do CSV dialog if more than one line. But not if invoked from Automation.
++        // Jaz: and not when the caller asked for no dialogs (Paste Unformatted Text, which Jaz
++        // "Paste and Match Formatting", Ctrl+Shift+V, uses): the text goes straight into the cells,
++        // split at tabs and line breaks, like in Google Sheets and Excel. Paste Special keeps the dialog.
+         sal_Int32 nDelim = pStrBuffer->indexOf('\n');
+-        if (!comphelper::Automation::AutomationInvokedZone::isActive()
++        if (bAllowDialogs && !comphelper::Automation::AutomationInvokedZone::isActive()
+             && nDelim >= 0 && nDelim != pStrBuffer->getLength () - 1)
+         {
+             vcl::Window* pParent = GetActiveWin();

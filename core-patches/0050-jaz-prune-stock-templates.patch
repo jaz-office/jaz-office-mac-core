@@ -1,0 +1,74 @@
+Jaz Office 0050: the old stock LibreOffice templates are not installed
+
+User request (30.11): review the old LibreOffice templates, keep the decent ones, delete the rest.
+Removed from the installation (share/template/common): two English US-style business letters,
+the business card, English CV and one-page resume, the three "Styles" templates (Default, Modern,
+Simple) and the Chinese/Japanese default documents. Removed 15 of 23 presentation templates (the
+playful ones: Candy, DNA, Inspiration, Metropolis, Vintage, Pencil, Blueprint Plans, Portfolio,
+Progress, Beehive, Forestbird, Lights, Nature Illustration, Piano, Sunset).
+Kept: 8 calm presentation templates (Blue Curve, Focus, Freshes, Grey Elegant, Growing Liberty,
+Midnightblue, Vivid, Yellow Idea) and the BPMN diagram template of Draw (Syzba).
+In their place Jaz ships the extension jaz-templates 0.3.0: documents of the Republic of Kazakhstan
+(Matin) and accounting forms of the RK (Keste), in Kazakh and Russian.
+Only the package lists change; the files are still built, so nothing else in the build is affected.
+
+diff -ru a/extras/Package_templates.mk b/extras/Package_templates.mk
+--- a/extras/Package_templates.mk	2026-11-30 13:08:15.946884726 +0500
++++ b/extras/Package_templates.mk	2026-11-30 13:08:15.964008352 +0500
+@@ -9,18 +9,11 @@
+ 
+ $(eval $(call gb_Package_Package,extras_templates,$(gb_CustomTarget_workdir)/extras/source/templates))
+ 
++# Jaz Office: the stock English letters, business card, CV/resume, "styles" and CJK
++# defaults are not installed - Jaz ships its own Kazakhstan templates as extensions
++# (jaz-templates: documents and accounting forms of the Republic of Kazakhstan).
+ $(eval $(call gb_Package_add_files_with_dir,extras_templates,$(LIBO_SHARE_FOLDER)/template/common,\
+-	officorr/Modern_business_letter_sans_serif.ott \
+-	officorr/Modern_business_letter_serif.ott \
+-	offimisc/Businesscard-with-logo.ott \
+-	personal/CV.ott \
+-	personal/Resume1page.ott \
+-	styles/Default.ott \
+-	styles/Modern.ott \
+-	styles/Simple.ott \
+ 	draw/bpmn.otg \
+-	l10n/zh_CN_ott_normal.ott \
+-	l10n/ja_ott_normal.ott \
+ ))
+ 
+ # vim: set noet sw=4 ts=4:
+diff -ru a/extras/Package_tplpresnt.mk b/extras/Package_tplpresnt.mk
+--- a/extras/Package_tplpresnt.mk	2026-11-30 13:08:15.946908001 +0500
++++ b/extras/Package_tplpresnt.mk	2026-11-30 13:08:15.964248727 +0500
+@@ -11,29 +11,16 @@
+ 
+ ifneq ($(WITH_TEMPLATES),)
+ 
++# Jaz Office: only the calm, business-looking presentation templates are kept.
++
+ $(eval $(call gb_Package_add_files,extras_tplpresnt,$(LIBO_SHARE_FOLDER)/template/common/presnt,\
+-	Candy.otp \
+-	DNA.otp \
+-	Inspiration.otp \
+-	Metropolis.otp \
+-	Vintage.otp \
+ 	Focus.otp \
+ 	Grey_Elegant.otp \
+ 	Growing_Liberty.otp \
+ 	Freshes.otp \
+ 	Midnightblue.otp \
+ 	Vivid.otp \
+-	Pencil.otp \
+-	Blueprint_Plans.otp \
+-	Portfolio.otp \
+-	Progress.otp \
+-	Beehive.otp \
+ 	Blue_Curve.otp \
+-	Forestbird.otp \
+-	Lights.otp \
+-	Nature_Illustration.otp \
+-	Piano.otp \
+-	Sunset.otp \
+ 	Yellow_Idea.otp \
+ ))
+ 

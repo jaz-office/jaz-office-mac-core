@@ -1,0 +1,71 @@
+Jaz Office 0059: "Sign with EDS" on the Review tab of Matin and Keste (jaz-settings 0.11.3, jaz_sign.py)
+
+A person signs the document with his own personal EDS key (NCA RK) through NCALayer: the button runs
+vnd.jaz.tools:sign, which saves the document if needed, makes a PDF copy and opens Jaz Qujat
+(jazpdf.exe --sign <file> <pdf>). Jaz Qujat signs the original file (.docx, .xlsx, .odt...) byte for byte
+(detached CMS with an NCA timestamp), puts a stamp with the signer data and QR codes on the PDF copy and
+saves "<name> - EDS.pdf" and "<file>.cms" next to the document. The key and the password are chosen and
+typed only in the NCALayer window; Jaz Office never sees them.
+- Writer (Matin) and Calc (Keste): right after "Protect with Password" (0043) on the Review tab.
+Label and icon tooltip from jaz-settings Commands.xcu; button-no-label lines in
+solenv/sanitizers/ui/modules/swriter.suppr, scalc.suppr (as 0043).
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, sc/uiconfig/scalc/ui/notebookbar.ui,
+solenv/sanitizers/ui/modules/{swriter,scalc}.suppr
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -7740,6 +7740,17 @@
+                                 <property name="homogeneous">False</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewSign">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sign</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">3</property>
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -8369,6 +8369,17 @@
+                               </packing>
+                             </child>
+                             <child>
++                              <object class="GtkToolButton" id="jazReviewSign">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:sign</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
+                               <object class="GtkToolButton" id="btnReviewThesaurusDialog">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -564,3 +564,4 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazToolsKzFonts'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazToolsPasteMode'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -792,6 +792,7 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazToolsKzFonts'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazToolsPasteMode'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsFin'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsLogic'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsText'] button-no-label

@@ -1,0 +1,36 @@
+Jaz Office: полоса загрузки на заставке берёт цвета и место из бренда (core-patches/branding/progress.conf),
+а файлы bootstrap.ini, soffice.ini и др. пересоздаются, когда меняются параметры сборки
+(иначе остаётся старое имя профиля «LibreOffice»).
+
+--- a/instsetoo_native/CustomTarget_setup.mk
++++ b/instsetoo_native/CustomTarget_setup.mk
+@@ -31,7 +31,7 @@
+ $(gb_CustomTarget_workdir)/instsetoo_native/setup/$(call gb_Helper_get_rcfile,uno) \
+ $(gb_CustomTarget_workdir)/instsetoo_native/setup/$(call gb_Helper_get_rcfile,version) \
+ $(gb_CustomTarget_workdir)/instsetoo_native/setup/$(call gb_Helper_get_rcfile,crashreport) \
+-	: $(SRCDIR)/instsetoo_native/CustomTarget_setup.mk
++	: $(SRCDIR)/instsetoo_native/CustomTarget_setup.mk $(BUILDDIR)/config_host.mk
+ 
+ $(gb_CustomTarget_workdir)/instsetoo_native/setup/$(call gb_Helper_get_rcfile,bootstrap) :
+ 	$(call gb_Output_announce,$(subst $(WORKDIR)/,,$@),$(true),ECH,1)
+@@ -144,14 +144,14 @@
+ 		&& echo 'HideEula=1' \
+ 		&& echo 'Logo=1' \
+ 		&& echo 'NativeProgress=false' \
+-		&& echo 'ProgressBarColor=0,0,0' \
+-		&& echo 'ProgressFrameColor=102,102,102' \
+-		&& echo 'ProgressPosition=30,145' \
+-		&& echo 'ProgressSize=385,8' \
++		&& echo 'ProgressBarColor=$(PROGRESSBARCOLOR)' \
++		&& echo 'ProgressFrameColor=$(PROGRESSFRAMECOLOR)' \
++		&& echo 'ProgressPosition=$(PROGRESSPOSITION)' \
++		&& echo 'ProgressSize=$(PROGRESSSIZE)' \
+ 		&& echo 'ProgressPositionHigh=30,200' \
+ 		&& echo 'ProgressSizeHigh=650,12' \
+-		&& echo 'ProgressTextBaseline=170' \
+-		&& echo 'ProgressTextColor=0,0,0' \
++		&& echo 'ProgressTextBaseline=$(PROGRESSTEXTBASELINE)' \
++		&& echo 'ProgressTextColor=$(PROGRESSTEXTCOLOR)' \
+ 		&& echo 'SecureUserConfig=true' \
+ 		&& echo 'SecureUserConfigCompress=true' \
+ 		&& echo 'SecureUserConfigExtensions=true' \

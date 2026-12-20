@@ -1,0 +1,132 @@
+Jaz Office 0068: Matin - "Bilingual Document kk | ru" and "Check kk | ru" on the Review tab (jaz-settings 0.13.0, Plan No. 46)
+
+Two buttons in the Track Changes group of the Review tab, next to Compare and Merge (the commands are in jaz-settings,
+jaz_bilingual.py):
+- "Bilingual Document" (vnd.jaz.tools:bilingual, row of Compare): the Kazakh and the Russian versions of a document
+  (one of them may be the open document) become a new untitled document - a table in two columns, Kazakh left and
+  Russian right (can be swapped), paragraph against paragraph: aligned by item numbers (1.1., 2.3.), numbers, length
+  and headings; a paragraph split in two in one version goes into one cell. Formatting, template placeholders and
+  tables (bank details) are kept; each column has its language, so spell checking works in both.
+- "Check kk | ru" (vnd.jaz.tools:bilingualcheck, row of Merge): for every row of a two-column Kazakh / Russian table
+  compares numbers and amounts (also in words in brackets: "5 (пяти)" / "5 (бес)"), dates and month names, percents,
+  IIN/BIN, IBAN, BIC; flags an empty cell opposite text, the same text in both columns, Russian text in the Kazakh
+  column and the reverse, a big difference in length. Remarks are comments in the margin (author "Jaz · қаз | рус"),
+  a new check replaces the old remarks. The build command runs the check by itself. No AI.
+Labels and tooltips come from jaz-settings Commands.xcu (ru/kk/en); both commands are also in the File menu.
+Icons: links.txt of Colibre, Sukapura and the dark variants map cmd/*bilingual.png to the Language icon
+(managelanguage) and cmd/*bilingualcheck.png to the Validity icon (validation). The UI sanitizer suppressions get
+the two new button ids (button-no-label, the label comes from the command).
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt,
+solenv/sanitizers/ui/modules/swriter.suppr
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt	2026-12-01 18:38:29.784979349 +0500
++++ b/icon-themes/colibre/links.txt	2026-12-01 18:38:40.341211053 +0500
+@@ -2766,3 +2766,11 @@
+ cmd/32/compare.png cmd/32/comparedocuments.png
+ cmd/lc_compare.png cmd/lc_comparedocuments.png
+ cmd/sc_compare.png cmd/sc_comparedocuments.png
++
++# Jaz Office: Bilingual Document kk | ru and Check kk | ru (vnd.jaz.tools:bilingual, bilingualcheck) - Review tab of Matin, File menu
++cmd/32/bilingual.png cmd/32/managelanguage.png
++cmd/lc_bilingual.png cmd/lc_managelanguage.png
++cmd/sc_bilingual.png cmd/sc_managelanguage.png
++cmd/32/bilingualcheck.png cmd/32/validation.png
++cmd/lc_bilingualcheck.png cmd/lc_validation.png
++cmd/sc_bilingualcheck.png cmd/sc_validation.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt	2026-12-01 18:38:29.797431898 +0500
++++ b/icon-themes/colibre_dark/links.txt	2026-12-01 18:38:40.341211053 +0500
+@@ -2751,3 +2751,11 @@
+ cmd/32/compare.png cmd/32/comparedocuments.png
+ cmd/lc_compare.png cmd/lc_comparedocuments.png
+ cmd/sc_compare.png cmd/sc_comparedocuments.png
++
++# Jaz Office: Bilingual Document kk | ru and Check kk | ru (vnd.jaz.tools:bilingual, bilingualcheck) - Review tab of Matin, File menu
++cmd/32/bilingual.png cmd/32/managelanguage.png
++cmd/lc_bilingual.png cmd/lc_managelanguage.png
++cmd/sc_bilingual.png cmd/sc_managelanguage.png
++cmd/32/bilingualcheck.png cmd/32/validation.png
++cmd/lc_bilingualcheck.png cmd/lc_validation.png
++cmd/sc_bilingualcheck.png cmd/sc_validation.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt	2026-12-01 18:38:29.810723401 +0500
++++ b/icon-themes/sukapura/links.txt	2026-12-01 18:38:40.341211053 +0500
+@@ -2786,3 +2786,11 @@
+ cmd/32/compare.png cmd/32/comparedocuments.png
+ cmd/lc_compare.png cmd/lc_comparedocuments.png
+ cmd/sc_compare.png cmd/sc_comparedocuments.png
++
++# Jaz Office: Bilingual Document kk | ru and Check kk | ru (vnd.jaz.tools:bilingual, bilingualcheck) - Review tab of Matin, File menu
++cmd/32/bilingual.png cmd/32/managelanguage.png
++cmd/lc_bilingual.png cmd/lc_managelanguage.png
++cmd/sc_bilingual.png cmd/sc_managelanguage.png
++cmd/32/bilingualcheck.png cmd/32/validation.png
++cmd/lc_bilingualcheck.png cmd/lc_validation.png
++cmd/sc_bilingualcheck.png cmd/sc_validation.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt	2026-12-01 18:38:29.821452482 +0500
++++ b/icon-themes/sukapura_dark/links.txt	2026-12-01 18:38:40.341211053 +0500
+@@ -2776,3 +2776,11 @@
+ cmd/32/compare.png cmd/32/comparedocuments.png
+ cmd/lc_compare.png cmd/lc_comparedocuments.png
+ cmd/sc_compare.png cmd/sc_comparedocuments.png
++
++# Jaz Office: Bilingual Document kk | ru and Check kk | ru (vnd.jaz.tools:bilingual, bilingualcheck) - Review tab of Matin, File menu
++cmd/32/bilingual.png cmd/32/managelanguage.png
++cmd/lc_bilingual.png cmd/lc_managelanguage.png
++cmd/sc_bilingual.png cmd/sc_managelanguage.png
++cmd/32/bilingualcheck.png cmd/32/validation.png
++cmd/lc_bilingualcheck.png cmd/lc_validation.png
++cmd/sc_bilingualcheck.png cmd/sc_validation.png
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-01 18:38:51.936692248 +0500
++++ b/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-01 18:38:51.939561213 +0500
+@@ -566,3 +566,5 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingual'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualCheck'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-01 18:38:29.773409582 +0500
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-01 18:38:40.229577886 +0500
+@@ -7483,6 +7483,18 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewBilingual">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:bilingual</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">1</property>
+@@ -7507,6 +7519,18 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewBilingualCheck">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:bilingualcheck</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">1</property>

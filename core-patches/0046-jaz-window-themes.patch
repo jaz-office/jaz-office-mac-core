@@ -1,0 +1,690 @@
+Jaz Office 0046: window colour themes - "Window Theme" button on the View tab (Plan No. 26)
+
+- Setting VCL/VCLSettings/Jaz/WinTheme (VCL.xcs - a small schema, so its header recompiles few
+  files), default "aspan" - the Jaz look as before
+- vcl/inc/win/jaztheme.hxx (new): 11 themes - aspan (sky), kol (lake), dala (steppe), zhusan
+  (sagebrush), altyn (gold), shugyla (dawn), alma (apple), kyzgaldak (tulip), tau (mountains),
+  tun (night), kumis (silver); each with an accent for the light and for the dark look.
+  30.11.2026: + 10 national themes - tulpar (winged horse, chestnut), nar (camel, caramel), tazy
+  (hound, fawn grey), burkit (golden eagle), samuryk (phoenix, turquoise), kilem (carpet, crimson),
+  shanyrak (hearth, red orange), tungidala (night steppe, gold on navy), ulytau (mountains, slate
+  blue), zhailau (summer pasture); they also have a surface colour: window faces, dialogs and the
+  ribbon get 10-12 % of it, the area around the page 28-45 % (salframe.cxx).
+  The setting is read once (applied after a restart, like the LibreOffice themes)
+- salnativewidgets-luna.cxx: the soft controls take the accent of the theme (check boxes, radio
+  buttons, default button, focus, selected tab) and soft tints mixed from it (checked and pressed
+  toolbar buttons); the neutral colours stay. "aspan" keeps the hand-tuned palette unchanged
+- salframe.cxx: selection colour (lists, trees, fields, table cells) and the accent colour of the
+  style settings from the theme; neutral text on the selection
+- Ribbon, View tab of Matin, Keste and Korme: big button "Window Theme" next to "Dark Mode"
+  (vnd.jaz.tools:wintheme: the button opens the list of themes with colour dots, "Window Theme..."
+  at its end - the window; the Jaz settings extension 0.8.0, jaz_wintheme.py); the group caption
+  is one column wider
+- Icon: the colour wheel (cmd/*colorsettings.png) via icon-name and links.txt of Sukapura,
+  Colibre and their dark variants
+- UI sanitizer: the new tool buttons take their label from the command (suppr)
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt	2026-11-30 09:31:34.617525123 +0500
++++ b/icon-themes/colibre/links.txt	2026-11-30 09:31:49.139971160 +0500
+@@ -2751,3 +2751,8 @@
+ cmd/32/datafilterremovefilter.png cmd/32/removefiltersort.png
+ cmd/lc_datafilterremovefilter.png cmd/lc_removefiltersort.png
+ cmd/sc_datafilterremovefilter.png cmd/sc_removefiltersort.png
++
++# Jaz Office: Window Theme on the View tab (vnd.jaz.tools:wintheme)
++cmd/32/wintheme.png cmd/32/colorsettings.png
++cmd/lc_wintheme.png cmd/lc_colorsettings.png
++cmd/sc_wintheme.png cmd/sc_colorsettings.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt	2026-11-30 09:31:34.623327117 +0500
++++ b/icon-themes/colibre_dark/links.txt	2026-11-30 09:31:49.140051128 +0500
+@@ -2736,3 +2736,8 @@
+ cmd/lc_objecttitledescription-oleobjects.png cmd/lc_objecttitledescription.png
+ cmd/sc_objecttitledescription-drawingobjects.png cmd/sc_objecttitledescription.png
+ cmd/lc_objecttitledescription-drawingobjects.png cmd/lc_objecttitledescription.png
++
++# Jaz Office: Window Theme on the View tab (vnd.jaz.tools:wintheme)
++cmd/32/wintheme.png cmd/32/colorsettings.png
++cmd/lc_wintheme.png cmd/lc_colorsettings.png
++cmd/sc_wintheme.png cmd/sc_colorsettings.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt	2026-11-30 09:31:34.603798132 +0500
++++ b/icon-themes/sukapura/links.txt	2026-11-30 09:31:49.139693437 +0500
+@@ -2771,3 +2771,8 @@
+ cmd/32/datafilterremovefilter.png cmd/32/removefiltersort.png
+ cmd/lc_datafilterremovefilter.png cmd/lc_removefiltersort.png
+ cmd/sc_datafilterremovefilter.png cmd/sc_removefiltersort.png
++
++# Jaz Office: Window Theme on the View tab (vnd.jaz.tools:wintheme)
++cmd/32/wintheme.png cmd/32/colorsettings.png
++cmd/lc_wintheme.png cmd/lc_colorsettings.png
++cmd/sc_wintheme.png cmd/sc_colorsettings.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt	2026-11-30 09:31:34.611626299 +0500
++++ b/icon-themes/sukapura_dark/links.txt	2026-11-30 09:31:49.139873071 +0500
+@@ -2761,3 +2761,8 @@
+ cmd/lc_objecttitledescription-oleobjects.png cmd/lc_objecttitledescription.png
+ cmd/sc_objecttitledescription-drawingobjects.png cmd/sc_objecttitledescription.png
+ cmd/lc_objecttitledescription-drawingobjects.png cmd/lc_objecttitledescription.png
++
++# Jaz Office: Window Theme on the View tab (vnd.jaz.tools:wintheme)
++cmd/32/wintheme.png cmd/32/colorsettings.png
++cmd/lc_wintheme.png cmd/lc_colorsettings.png
++cmd/sc_wintheme.png cmd/sc_colorsettings.png
+diff -ruN a/officecfg/registry/schema/org/openoffice/VCL.xcs b/officecfg/registry/schema/org/openoffice/VCL.xcs
+--- a/officecfg/registry/schema/org/openoffice/VCL.xcs	2026-11-30 09:39:27.250107321 +0500
++++ b/officecfg/registry/schema/org/openoffice/VCL.xcs	2026-11-30 09:39:27.279346498 +0500
+@@ -138,6 +138,18 @@
+                     <value>false</value>
+                 </prop>
+             </group>
++            <!-- Jaz Office: Window Theme on the View tab (vcl/inc/win/jaztheme.hxx) -->
++            <group oor:name="Jaz">
++                <prop oor:name="WinTheme" oor:type="xs:string" oor:nillable="false">
++                    <info>
++                        <desc>Jaz Office: colour theme of the windows - the accent of check boxes,
++                        buttons, tabs and selection: aspan, kol, dala, zhusan, altyn, shugyla, alma,
++                        kyzgaldak, tau, tun, kumis. Applied after a restart.</desc>
++                        <label>Window theme</label>
++                    </info>
++                    <value>aspan</value>
++                </prop>
++            </group>
+     </group>
+   </component>
+ </oor:component-schema>
+diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui	2026-11-30 09:31:08.952135348 +0500
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui	2026-11-30 09:31:23.290868744 +0500
+@@ -9346,7 +9346,7 @@
+                       </packing>
+                     </child>
+                     <child>
+-                      <!-- n-columns=7 n-rows=3 -->
++                      <!-- n-columns=8 n-rows=3 -->
+                       <object class="GtkGrid" id="gdViewOptions">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -9372,7 +9372,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">6</property>
++                            <property name="width">7</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -9382,7 +9382,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">6</property>
++                            <property name="left-attach">7</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -9408,7 +9408,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">1</property>
++                            <property name="left-attach">2</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -9433,7 +9433,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -9469,7 +9469,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">3</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+@@ -9494,7 +9494,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -9519,7 +9519,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">4</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+@@ -9542,7 +9542,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -9565,7 +9565,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+@@ -9588,7 +9588,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">5</property>
++                            <property name="left-attach">6</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -9611,7 +9611,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">5</property>
++                            <property name="left-attach">6</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+@@ -9634,7 +9634,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">1</property>
++                            <property name="left-attach">2</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+@@ -9664,6 +9664,34 @@
+                             <property name="top-attach">0</property>
+                             <property name="height">2</property>
+                           </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxViewJazWinTheme">
++                            <property name="visible">True</property>
++                            <property name="can-focus">True</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnViewJazWinTheme">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:wintheme</property>
++                                <property name="icon-name">cmd/lc_colorsettings.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
+                         </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbViewOptions"/>
+diff -ruN a/sd/uiconfig/simpress/ui/notebookbar.ui b/sd/uiconfig/simpress/ui/notebookbar.ui
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui	2026-11-30 09:31:09.033330824 +0500
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui	2026-11-30 09:31:23.359368482 +0500
+@@ -7402,7 +7402,7 @@
+                       </packing>
+                     </child>
+                     <child>
+-                      <!-- n-columns=5 n-rows=3 -->
++                      <!-- n-columns=6 n-rows=3 -->
+                       <object class="GtkGrid" id="gdViewOptions">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -7428,7 +7428,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -7438,7 +7438,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -7596,6 +7596,34 @@
+                             <property name="top-attach">0</property>
+                             <property name="height">2</property>
+                           </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxViewJazWinTheme">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnViewJazWinTheme">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:wintheme</property>
++                                <property name="icon-name">cmd/lc_colorsettings.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
+                         </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbViewOptions"/>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr	2026-11-30 09:31:34.631034398 +0500
++++ b/solenv/sanitizers/ui/modules/scalc.suppr	2026-11-30 09:31:49.140468326 +0500
+@@ -557,6 +557,7 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewViewValueHighlighting'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewToggleFormula'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewChangeTheme'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewJazWinTheme'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewZoomOptimal'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewZoom100Percent'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnViewZoomPage'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/simpress.suppr b/solenv/sanitizers/ui/modules/simpress.suppr
+--- a/solenv/sanitizers/ui/modules/simpress.suppr	2026-11-30 09:31:34.632717290 +0500
++++ b/solenv/sanitizers/ui/modules/simpress.suppr	2026-11-30 09:31:49.140556638 +0500
+@@ -157,6 +157,7 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnViewMenubar'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnViewToggleTabBarVisibility'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnViewDarkMode'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnViewJazWinTheme'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnViewCapturePoint'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnViewHelplinesVisible'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnViewSnapPoints'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr	2026-11-30 09:31:34.629488317 +0500
++++ b/solenv/sanitizers/ui/modules/swriter.suppr	2026-11-30 09:31:49.140328317 +0500
+@@ -328,6 +328,7 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnViewMenubar'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btNavigator'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnViewDarkMode'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnViewJazWinTheme'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btSelectObject'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnViewHelplinesMove'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnViewGridUse'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui	2026-11-30 09:31:08.825605951 +0500
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui	2026-11-30 09:31:23.216352022 +0500
+@@ -8274,7 +8274,7 @@
+                       </packing>
+                     </child>
+                     <child>
+-                      <!-- n-columns=5 n-rows=3 -->
++                      <!-- n-columns=6 n-rows=3 -->
+                       <object class="GtkGrid" id="gdViewWidgets">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -8302,7 +8302,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -8315,7 +8315,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -8473,6 +8473,34 @@
+                             <property name="top-attach">0</property>
+                             <property name="height">2</property>
+                           </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxViewJazWinTheme">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnViewJazWinTheme">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:wintheme</property>
++                                <property name="icon-name">cmd/lc_colorsettings.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
+                         </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbViewWidgets"/>
+diff -ruN a/vcl/inc/win/jaztheme.hxx b/vcl/inc/win/jaztheme.hxx
+--- a/vcl/inc/win/jaztheme.hxx	1970-01-01 05:00:00.000000000 +0500
++++ b/vcl/inc/win/jaztheme.hxx	2026-11-30 15:46:04.423538867 +0500
+@@ -0,0 +1,146 @@
++/* -*- Mode: C++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- */
++/*
++ * This file is part of the LibreOffice project.
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++// Jaz Office: colour themes of the windows - "Window Theme" on the View tab of the ribbon,
++// the setting /org.openoffice.VCL/VCLSettings/Jaz/WinTheme, applied after a restart.
++// A theme is one accent colour for the light look and one for the dark look; the soft tints
++// (checked buttons, selection, highlight) are mixed from it. The national themes (tulpar ... zhailau)
++// also have a surface colour: window faces get a little of it and the area around the page more. "aspan" (sky blue) is the original
++// Jaz look and keeps its hand-tuned colours: currentWinTheme() gives nullptr for it.
++// The list of themes with their names is also in the Jaz settings extension (jaz_wintheme.py).
++
++#pragma once
++
++#include <officecfg/VCL.hxx>
++#include <rtl/ustring.hxx>
++#include <sal/types.h>
++#include <tools/color.hxx>
++
++#include <string_view>
++
++namespace jaz
++{
++struct WinTheme
++{
++    std::u16string_view aId;
++    Color aLight; // accent of the light look: check boxes, default button, selected tab
++    Color aDark; // accent of the dark look
++    Color aTint = COL_TRANSPARENT; // surface colour of the national themes, none for the others
++};
++
++inline constexpr WinTheme aWinThemes[] = {
++    { u"aspan", Color(0x0E, 0x7A, 0xAB), Color(0x2B, 0x95, 0xD6) }, // sky (default)
++    { u"kol", Color(0x00, 0x80, 0x8A), Color(0x22, 0xA7, 0xB2) }, // lake, teal
++    { u"dala", Color(0x2B, 0x7A, 0x4B), Color(0x3F, 0xA4, 0x6A) }, // steppe, green
++    { u"zhusan", Color(0x58, 0x7A, 0x66), Color(0x7F, 0xA1, 0x8C) }, // sagebrush, grey green
++    { u"altyn", Color(0x9A, 0x67, 0x00), Color(0xC3, 0x8D, 0x1E) }, // gold
++    { u"shugyla", Color(0xB8, 0x54, 0x1B), Color(0xDD, 0x7A, 0x3E) }, // dawn, orange
++    { u"alma", Color(0xB5, 0x37, 0x2E), Color(0xD9, 0x59, 0x4F) }, // apple, red
++    { u"kyzgaldak", Color(0xAD, 0x32, 0x76), Color(0xD0, 0x5B, 0x9A) }, // tulip, pink
++    { u"tau", Color(0x76, 0x50, 0xA6), Color(0x9B, 0x7D, 0xD0) }, // mountains, violet
++    { u"tun", Color(0x3F, 0x51, 0xB5), Color(0x6E, 0x7E, 0xDB) }, // night, indigo
++    { u"kumis", Color(0x56, 0x62, 0x6E), Color(0x8B, 0x97, 0xA3) }, // silver, graphite
++    // national themes: accent and surface colour
++    { u"tulpar", Color(0x9A, 0x4A, 0x23), Color(0xC2, 0x70, 0x3F), Color(0xA0, 0x52, 0x2D) }, // winged horse, chestnut
++    { u"nar", Color(0x9C, 0x6B, 0x1E), Color(0xC0, 0x8A, 0x3A), Color(0xC8, 0xA1, 0x65) }, // camel, caramel and sand
++    { u"tazy", Color(0x6E, 0x61, 0x50), Color(0x9C, 0x8F, 0x78), Color(0xB8, 0xA8, 0x8A) }, // hound, fawn grey
++    { u"burkit", Color(0x5E, 0x3A, 0x16), Color(0xB0, 0x7A, 0x35), Color(0x7A, 0x52, 0x30) }, // golden eagle, brown
++    { u"samuryk", Color(0x0B, 0x7A, 0x75), Color(0x22, 0xA3, 0x9A), Color(0x1C, 0x9C, 0x93) }, // phoenix, turquoise
++    { u"kilem", Color(0x9B, 0x1B, 0x30), Color(0xCF, 0x4A, 0x60), Color(0x8E, 0x1B, 0x2E) }, // carpet, crimson
++    { u"shanyrak", Color(0xB0, 0x46, 0x1C), Color(0xD1, 0x6A, 0x38), Color(0xC4, 0x62, 0x2D) }, // hearth, red orange
++    { u"tungidala", Color(0xA8, 0x7B, 0x00), Color(0xBF, 0x91, 0x19), Color(0x1B, 0x2A, 0x4A) }, // night steppe, gold on navy
++    { u"ulytau", Color(0x35, 0x57, 0x7D), Color(0x5F, 0x88, 0xB5), Color(0x4A, 0x6A, 0x8A) }, // mountains, slate blue
++    { u"zhailau", Color(0x5B, 0x7F, 0x1A), Color(0x7F, 0xA6, 0x3A), Color(0x8D, 0xB0, 0x4A) }, // summer pasture, green
++};
++
++inline const WinTheme* findWinTheme(std::u16string_view aId)
++{
++    for (const WinTheme& rTheme : aWinThemes)
++        if (rTheme.aId == aId)
++            return &rTheme;
++    return nullptr;
++}
++
++// The chosen theme; nullptr for "aspan" or an unknown name. The setting is read once (it applies
++// after a restart, and controls are drawn very often); if the configuration cannot be read yet,
++// it is tried again on the next call.
++inline const WinTheme* currentWinTheme()
++{
++    static bool bRead = false;
++    static const WinTheme* pTheme = nullptr;
++    if (!bRead)
++    {
++        OUString aId;
++        try
++        {
++            aId = officecfg::VCL::VCLSettings::Jaz::WinTheme::get();
++        }
++        catch (...)
++        {
++            return nullptr;
++        }
++        bRead = true;
++        const WinTheme* pFound = findWinTheme(std::u16string_view(aId));
++        pTheme = (pFound && pFound->aId != u"aspan") ? pFound : nullptr;
++    }
++    return pTheme;
++}
++
++inline sal_uInt8 mixChannel(sal_uInt8 nFrom, sal_uInt8 nTo, double fAmount)
++{
++    return static_cast<sal_uInt8>(nFrom + (nTo - nFrom) * fAmount + 0.5);
++}
++
++// rFrom moved by fAmount (0..1) towards rTo
++inline Color mixColor(const Color& rFrom, const Color& rTo, double fAmount)
++{
++    return Color(mixChannel(rFrom.GetRed(), rTo.GetRed(), fAmount),
++                 mixChannel(rFrom.GetGreen(), rTo.GetGreen(), fAmount),
++                 mixChannel(rFrom.GetBlue(), rTo.GetBlue(), fAmount));
++}
++
++// a little brighter and more vivid: the accent under the mouse in the light look
++inline Color brightenColor(const Color& rColor)
++{
++    auto channel = [](sal_uInt8 n) {
++        const double f = n * 1.10 + 6.0 + 0.5;
++        return static_cast<sal_uInt8>(f > 255.0 ? 255.0 : f);
++    };
++    return Color(channel(rColor.GetRed()), channel(rColor.GetGreen()), channel(rColor.GetBlue()));
++}
++
++// selection in lists, trees, fields and table cells
++inline Color winThemeHighlight(const WinTheme& rTheme, bool bDark)
++{
++    return bDark ? mixColor(Color(0x24, 0x28, 0x2C), rTheme.aDark, 0.36)
++                 : mixColor(Color(0xFF, 0xFF, 0xFF), rTheme.aLight, 0.20);
++}
++
++// surfaces of a national theme: faces of windows, dialogs and the ribbon take a little of its colour,
++// the area around the page more; nothing for the other themes
++inline bool winThemeHasTint(const WinTheme& rTheme) { return rTheme.aTint != COL_TRANSPARENT; }
++
++inline Color winThemeFace(const WinTheme& rTheme, const Color& rFace, bool bDark)
++{
++    return winThemeHasTint(rTheme) ? mixColor(rFace, rTheme.aTint, bDark ? 0.10 : 0.12) : rFace;
++}
++
++inline Color winThemeWorkspace(const WinTheme& rTheme, const Color& rWorkspace, bool bDark)
++{
++    return winThemeHasTint(rTheme) ? mixColor(rWorkspace, rTheme.aTint, bDark ? 0.28 : 0.45) : rWorkspace;
++}
++
++// text on that selection: neutral, so that it reads on every tint
++inline Color winThemeHighlightText(bool bDark)
++{
++    return bDark ? Color(0xEE, 0xF1, 0xF4) : Color(0x1A, 0x1D, 0x21);
++}
++}
++
++/* vim:set shiftwidth=4 softtabstop=4 expandtab: */
+diff -ruN a/vcl/win/gdi/salnativewidgets-luna.cxx b/vcl/win/gdi/salnativewidgets-luna.cxx
+--- a/vcl/win/gdi/salnativewidgets-luna.cxx	2026-11-30 09:27:21.629914059 +0500
++++ b/vcl/win/gdi/salnativewidgets-luna.cxx	2026-11-30 09:27:41.780967025 +0500
+@@ -54,6 +54,7 @@
+ #include <win/salinst.h>
+ #include <win/scoped_gdi.hxx>
+ #include <win/wingdiimpl.hxx>
++#include <win/jaztheme.hxx>
+ #include <skia/win/gdiimpl.hxx>
+ 
+ #include <uxtheme.h>
+@@ -935,6 +936,39 @@
+     Color aMenuSelectedDisabled;
+ };
+ 
++// Jaz Office: the accent of a window colour theme (Window Theme on the View tab, win/jaztheme.hxx)
++// and the soft tints mixed from it; the neutral colours stay
++void applyWinTheme(Palette& p, const Color& rAccent)
++{
++    const Color aWhite(0xFF, 0xFF, 0xFF);
++    const Color aBlack(0x00, 0x00, 0x00);
++    p.aAccent = rAccent;
++    if (!p.bDark)
++    {
++        p.aAccentHot = brightenColor(rAccent);
++        p.aAccentPressed = mixColor(rAccent, aBlack, 0.16);
++        p.aAccentDisabled = mixColor(Color(0xD0, 0xD7, 0xDD), rAccent, 0.15);
++        p.aSoftSelected = mixColor(aWhite, rAccent, 0.16);
++        p.aSoftSelectedBorder = mixColor(aWhite, rAccent, 0.32);
++        p.aSoftCheckedHot = mixColor(aWhite, rAccent, 0.245);
++        p.aSoftCheckedHotBorder = mixColor(aWhite, rAccent, 0.42);
++        p.aSoftPressed = mixColor(Color(0xE8, 0xEE, 0xF2), rAccent, 0.16);
++        p.aArrowPressed = p.aSoftSelected;
++    }
++    else
++    {
++        p.aAccentHot = mixColor(rAccent, aWhite, 0.12);
++        p.aAccentPressed = mixColor(rAccent, aBlack, 0.15);
++        p.aAccentDisabled = mixColor(Color(0x30, 0x36, 0x3C), rAccent, 0.30);
++        p.aSoftSelected = mixColor(Color(0x1E, 0x22, 0x26), rAccent, 0.30);
++        p.aSoftSelectedBorder = mixColor(Color(0x2E, 0x33, 0x37), rAccent, 0.50);
++        p.aSoftCheckedHot = mixColor(Color(0x2A, 0x2E, 0x32), rAccent, 0.38);
++        p.aSoftCheckedHotBorder = mixColor(Color(0x5A, 0x60, 0x66), rAccent, 0.55);
++        p.aSoftPressed = mixColor(Color(0x2C, 0x30, 0x34), rAccent, 0.25);
++        p.aArrowPressed = p.aSoftPressed;
++    }
++}
++
+ Palette makePalette(bool bDark, const Color& rField)
+ {
+     Palette p;
+@@ -1030,6 +1064,8 @@
+         p.aMenuSelected = Color(0x33, 0x38, 0x3D);
+         p.aMenuSelectedDisabled = Color(0x2A, 0x2E, 0x32);
+     }
++    if (const WinTheme* pTheme = currentWinTheme())
++        applyWinTheme(p, bDark ? pTheme->aDark : pTheme->aLight);
+     return p;
+ }
+ 
+diff -ruN a/vcl/win/window/salframe.cxx b/vcl/win/window/salframe.cxx
+--- a/vcl/win/window/salframe.cxx	2026-11-30 09:27:21.631444366 +0500
++++ b/vcl/win/window/salframe.cxx	2026-11-30 15:46:14.804088486 +0500
+@@ -70,6 +70,7 @@
+ #include <win/salmenu.h>
+ #include <win/salobj.h>
+ #include <win/saltimer.h>
++#include <win/jaztheme.hxx>
+ 
+ #include <helpwin.hxx>
+ #include <window.h>
+@@ -2636,8 +2637,11 @@
+     const bool bJazStyle = !aStyleSettings.GetHighContrastMode()
+                            && !ThemeColors::VclPluginCanUseThemeColors();
+     const bool bJazDark = bJazStyle && UseDarkMode();
++    // Jaz Office: colour theme of the windows (Window Theme on the View tab); nullptr = Aspan
++    const jaz::WinTheme* pJazTheme = bJazStyle ? jaz::currentWinTheme() : nullptr;
+     if (bJazStyle)
+-        aHighlightTextColor = bJazDark ? Color(0xEE, 0xF4, 0xF8) : Color(0x10, 0x26, 0x3B);
++        aHighlightTextColor = pJazTheme ? jaz::winThemeHighlightText(bJazDark)
++                                        : (bJazDark ? Color(0xEE, 0xF4, 0xF8) : Color(0x10, 0x26, 0x3B));
+ 
+     BOOL bFlatMenus = FALSE;
+     SystemParametersInfoW( SPI_GETFLATMENU, 0, &bFlatMenus, 0);
+@@ -2766,6 +2770,14 @@
+     aStyleSettings.SetMenuBarTextColor( aMenuBarTextColor );
+     aStyleSettings.SetMenuBarRolloverTextColor( aMenuBarRolloverTextColor );
+ 
++    // Jaz Office: a national window theme (Tulpar, Nar, Tazy...) tints the faces a little
++    if (pJazTheme && jaz::winThemeHasTint(*pJazTheme))
++    {
++        aStyleSettings.SetFaceColor(jaz::winThemeFace(*pJazTheme, aStyleSettings.GetFaceColor(), bJazDark));
++        if (!bJazDark)
++            aStyleSettings.SetInactiveTabColor(aStyleSettings.GetFaceColor());
++    }
++
+     aStyleSettings.SetLightBorderColor( ImplWinColorToSal( GetSysColor( COLOR_3DLIGHT ) ) );
+     aStyleSettings.SetHelpColor( ImplWinColorToSal( GetSysColor( COLOR_INFOBK ) ) );
+     aStyleSettings.SetHelpTextColor( ImplWinColorToSal( GetSysColor( COLOR_INFOTEXT ) ) );
+@@ -2774,6 +2786,9 @@
+     // Jaz Office: a soft cool background around the page (as in Word and Pages)
+     if (bJazStyle)
+         aStyleSettings.SetWorkspaceColor(bJazDark ? Color(0x1D, 0x21, 0x25) : Color(0xE9, 0xEE, 0xF2));
++    if (pJazTheme)
++        aStyleSettings.SetWorkspaceColor(
++            jaz::winThemeWorkspace(*pJazTheme, aStyleSettings.GetWorkspaceColor(), bJazDark));
+     aStyleSettings.SetDialogColor(aStyleSettings.GetFaceColor());
+     aStyleSettings.SetDialogTextColor(aControlTextColor);
+ 
+@@ -2815,11 +2830,13 @@
+     aStyleSettings.SetFieldRolloverTextColor( aStyleSettings.GetFieldTextColor() );
+     aStyleSettings.SetListBoxWindowTextColor( aStyleSettings.GetFieldTextColor() );
+ 
+-    aStyleSettings.SetAccentColor( ImplWinColorToSal( GetSysColor( COLOR_HIGHLIGHT ) ) );
++    aStyleSettings.SetAccentColor( pJazTheme ? (bJazDark ? pJazTheme->aDark : pJazTheme->aLight)
++                                             : ImplWinColorToSal( GetSysColor( COLOR_HIGHLIGHT ) ) );
+     // https://devblogs.microsoft.com/oldnewthing/20170405-00/?p=95905
+ 
+-    aStyleSettings.SetHighlightColor( bJazStyle ? (bJazDark ? Color(0x2A, 0x4D, 0x69) : Color(0xCC, 0xE3, 0xF2))
+-                                                : ImplWinColorToSal( GetSysColor( COLOR_HIGHLIGHT ) ) );
++    aStyleSettings.SetHighlightColor( pJazTheme ? jaz::winThemeHighlight(*pJazTheme, bJazDark)
++                                      : bJazStyle ? (bJazDark ? Color(0x2A, 0x4D, 0x69) : Color(0xCC, 0xE3, 0xF2))
++                                                  : ImplWinColorToSal( GetSysColor( COLOR_HIGHLIGHT ) ) );
+     aStyleSettings.SetHighlightTextColor(aHighlightTextColor);
+     aStyleSettings.SetListBoxWindowHighlightColor( aStyleSettings.GetHighlightColor() );
+     aStyleSettings.SetListBoxWindowHighlightTextColor( aStyleSettings.GetHighlightTextColor() );

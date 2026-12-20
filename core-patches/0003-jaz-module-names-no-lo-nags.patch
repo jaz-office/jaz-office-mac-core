@@ -1,0 +1,226 @@
+Jaz Office: имена модулей и без «вывесок» LibreOffice.
+- заголовок окна «Документ — Jaz Мәтін» (а не «Jaz Office Writer»); модули: Мәтін, Кесте, Көрме, Сызба, Есеп, Жинақ
+- нет полосок «Что нового», «Присоединяйтесь», «Поддержите» и «Совета дня»; в Центре запуска нет кнопки «Пожертвовать»
+- в меню «Справка» скрыты пункты, ведущие на сайт LibreOffice (новый файл настроек Commands.xcu, подключён в main.xcd)
+- в окне «О программе» нет ссылок «Благодарности», «Сайт», «Примечания к выпуску» и номера сборки LibreOffice
+
+--- a/cui/source/dialogs/about.cxx
++++ b/cui/source/dialogs/about.cxx
+@@ -90,6 +90,9 @@
+         m_pBuildCaption->hide();
+         m_pBuildLabel->hide();
+     }
++    // Jaz Office: the build id is a LibreOffice git hash linking to their site
++    m_pBuildCaption->hide();
++    m_pBuildLabel->hide();
+ 
+     m_pEnvLabel->set_label(Application::GetHWOSConfInfo(1));
+     m_pUILabel->set_label(Application::GetHWOSConfInfo(2));
+@@ -137,6 +140,11 @@
+            + "&LOlocale=" + LanguageTag(utl::ConfigManager::getUILocale()).getBcp47();
+     m_pReleaseNotesButton->set_uri(sURL);
+ 
++    // Jaz Office: no Credits / Website / Release Notes links to LibreOffice sites
++    m_pCreditsButton->hide();
++    m_pWebsiteButton->hide();
++    m_pReleaseNotesButton->hide();
++
+     // Handler
+     m_pCopyButton->connect_clicked(LINK(this, AboutDialog, HandleClick));
+     m_pCloseButton->grab_focus();
+--- a/framework/source/fwe/helper/titlehelper.cxx
++++ b/framework/source/fwe/helper/titlehelper.cxx
+@@ -576,6 +576,12 @@
+         // So please add it to the title in case it does really exists only.
+         if (!sUIName.isEmpty())
+         {
++            // Jaz Office: "Document - Jaz Matin" instead of "Document - Jaz Office Matin":
++            // before a module name keep only the first word of the product name
++            const OUString sProduct(utl::ConfigManager::getProductName());
++            const sal_Int32 nSpace = sProduct.indexOf(' ');
++            if (nSpace > 0 && sTitle.toString().endsWith(sProduct))
++                sTitle.setLength(sTitle.getLength() - sProduct.getLength() + nSpace);
+             sTitle.append (" "    );
+             sTitle.append      (sUIName);
+         }
+--- a/officecfg/Configuration_officecfg.mk
++++ b/officecfg/Configuration_officecfg.mk
+@@ -33,6 +33,7 @@
+ 	org/openoffice/Office/Calc.xcu \
+ 	org/openoffice/Office/BasicIDE.xcu \
+ 	org/openoffice/Office/Canvas.xcu \
++	org/openoffice/Office/Commands.xcu \
+ 	org/openoffice/Office/Compatibility.xcu \
+ 	org/openoffice/Office/ExtensionDependencies.xcu \
+ 	org/openoffice/Office/ExtensionManager.xcu \
+--- a/officecfg/registry/data/org/openoffice/Office/Commands.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/Commands.xcu
+@@ -0,0 +1,51 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!--
++ * This file is part of Jaz Office, based on the LibreOffice project.
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ -->
++<!DOCTYPE oor:component-data SYSTEM "../../../../component-update.dtd">
++<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" oor:name="Commands" oor:package="org.openoffice.Office">
++  <!-- Jaz Office: LibreOffice community commands are hidden from menus -->
++  <node oor:name="Execute">
++    <node oor:name="Disabled">
++      <node oor:name="jaz1" oor:op="replace">
++        <prop oor:name="Command">
++          <value>Donation</value>
++        </prop>
++      </node>
++      <node oor:name="jaz2" oor:op="replace">
++        <prop oor:name="Command">
++          <value>GetInvolved</value>
++        </prop>
++      </node>
++      <node oor:name="jaz3" oor:op="replace">
++        <prop oor:name="Command">
++          <value>SendFeedback</value>
++        </prop>
++      </node>
++      <node oor:name="jaz4" oor:op="replace">
++        <prop oor:name="Command">
++          <value>QuestionAnswers</value>
++        </prop>
++      </node>
++      <node oor:name="jaz5" oor:op="replace">
++        <prop oor:name="Command">
++          <value>Documentation</value>
++        </prop>
++      </node>
++      <node oor:name="jaz6" oor:op="replace">
++        <prop oor:name="Command">
++          <value>WhatsNew</value>
++        </prop>
++      </node>
++      <node oor:name="jaz7" oor:op="replace">
++        <prop oor:name="Command">
++          <value>Credits</value>
++        </prop>
++      </node>
++    </node>
++  </node>
++</oor:component-data>
+--- a/officecfg/registry/data/org/openoffice/Office/Common.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/Common.xcu
+@@ -462,8 +462,11 @@
+     <prop oor:name="PerformFileExtCheck">
+       <value install:module="wnt">true</value>
+     </prop>
+-    <prop oor:name="ShowDonation">
+-     <value install:module="macosxsandbox">false</value>
++    <prop oor:name="ShowDonation" oor:finalized="true">
++     <value>false</value>
++    </prop>
++    <prop oor:name="ShowTipOfTheDay">
++     <value>false</value>
+     </prop>
+   </node>
+   <node oor:name="Save">
+--- a/officecfg/registry/data/org/openoffice/Setup.xcu
++++ b/officecfg/registry/data/org/openoffice/Setup.xcu
+@@ -37,6 +37,16 @@
+     <prop oor:name="ooSetupExtension">
+       <value>${PRODUCTEXTENSION}</value>
+     </prop>
++    <!-- Jaz Office: no LibreOffice "What's new", "Get involved" and "Donate" infobars -->
++    <prop oor:name="WhatsNew">
++      <value>false</value>
++    </prop>
++    <prop oor:name="LastTimeGetInvolvedShown" oor:finalized="true">
++      <value>4102444800</value>
++    </prop>
++    <prop oor:name="LastTimeDonateShown" oor:finalized="true">
++      <value>4102444800</value>
++    </prop>
+   </node>
+   <node oor:name="Office">
+     <node oor:name="Factories">
+@@ -75,7 +85,7 @@
+           <value>scalc</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Calc</value>
++          <value>Keste</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryWindowStateConfigRef">
+           <value>CalcWindowState</value>
+@@ -119,7 +129,7 @@
+           <value>sdraw</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Draw</value>
++          <value>Syzba</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryWindowStateConfigRef">
+           <value>DrawWindowState</value>
+@@ -163,7 +173,7 @@
+           <value>simpress</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Impress</value>
++          <value>Korme</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryWindowStateConfigRef">
+           <value>ImpressWindowState</value>
+@@ -205,7 +215,7 @@
+           <value>smath</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Math</value>
++          <value>Esep</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryWindowStateConfigRef">
+           <value>MathWindowState</value>
+@@ -249,7 +259,7 @@
+           <value>sglobal</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Writer</value>
++          <value>Matin</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryWindowStateConfigRef">
+           <value>WriterGlobalWindowState</value>
+@@ -293,7 +303,7 @@
+           <value>swriter</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Writer</value>
++          <value>Matin</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryWindowStateConfigRef">
+           <value>WriterWindowState</value>
+@@ -446,7 +456,7 @@
+           <value>sweb</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Writer/Web</value>
++          <value>Matin/Web</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryWindowStateConfigRef">
+           <value>WriterWebWindowState</value>
+@@ -749,7 +759,7 @@
+           <value>GenericCategories</value>
+         </prop>
+         <prop oor:name="ooSetupFactoryUIName">
+-          <value>Base</value>
++          <value>Jinaq</value>
+         </prop>
+       </node>
+       <node oor:name="com.sun.star.report.ReportDefinition" oor:op="replace" install:module="reportbuilder">
+--- a/postprocess/CustomTarget_registry.mk
++++ b/postprocess/CustomTarget_registry.mk
+@@ -214,6 +214,7 @@
+ 	$(postprocess_XCU)/Office/BasicIDE.xcu \
+ 	$(postprocess_XCU)/Office/Calc.xcu \
+ 	$(postprocess_XCU)/Office/Canvas.xcu \
++	$(postprocess_XCU)/Office/Commands.xcu \
+ 	$(postprocess_XCU)/Office/Common.xcu \
+ 	$(postprocess_XCU)/Office/Compatibility.xcu \
+ 	$(postprocess_XCU)/Office/DataAccess.xcu \

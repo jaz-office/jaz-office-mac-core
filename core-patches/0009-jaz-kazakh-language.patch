@@ -1,0 +1,189 @@
+Jaz Office: казахский язык в ядре (шаг Я.4).
+- словарь казахской орфографии и правила переноса (dict-kk; файлы словаря — в overlay/dictionaries)
+- язык «Русский (Казахстан)» (ru-KZ): свой код языка, название в списках, данные локали
+  (русские форматы чисел и дат, валюта — тенге); сами данные — overlay/i18npool/.../ru_KZ.xml
+- Windows с регионом «Русский (Казахстан)» сообщает «особый» код вместо языка — теперь регион
+  узнаётся по имени, а не подменяется английским (США)
+- русский словарь проверяет и текст с языком ru-KZ (документы Word из Казахстана)
+Код языка ru-KZ — 0x8019 (как LANGUAGE_USER_* в lang.h, но без правки lang.h, чтобы не пересобирать
+почти всё ядро). Переводы названия «Russian (Kazakhstan)» добавляет build\core\jaz-names.ps1.
+
+--- a/dictionaries/Module_dictionaries.mk
++++ b/dictionaries/Module_dictionaries.mk
+@@ -50,6 +50,7 @@
+ 	Dictionary_id \
+ 	Dictionary_is \
+ 	$(if $(and $(MPL_SUBSET), $(filter-out LINUX,$(OS))),,Dictionary_it) \
++	Dictionary_kk \
+ 	Dictionary_kmr-Latn \
+ 	Dictionary_kn \
+ 	Dictionary_ko-KR \
+--- a/dictionaries/ru_RU/dictionaries.xcu
++++ b/dictionaries/ru_RU/dictionaries.xcu
+@@ -10,7 +10,7 @@
+                 <value>DICT_SPELL</value>
+             </prop>
+             <prop oor:name="Locales" oor:type="oor:string-list">
+-                <value>ru-RU</value>
++                <value>ru-RU ru-KZ</value>
+             </prop>
+         </node>
+         <node oor:name="HyphDic_ru-RU" oor:op="fuse">
+@@ -21,7 +21,7 @@
+                 <value>DICT_HYPH</value>
+             </prop>
+             <prop oor:name="Locales" oor:type="oor:string-list">
+-                <value>ru-RU</value>
++                <value>ru-RU ru-KZ</value>
+             </prop>
+         </node>
+         <node oor:name="ThesDic_ru-RU" oor:op="fuse">
+@@ -32,7 +32,7 @@
+                 <value>DICT_THES</value>
+             </prop>
+             <prop oor:name="Locales" oor:type="oor:string-list">
+-                <value>ru-RU</value>
++                <value>ru-RU ru-KZ</value>
+             </prop>
+         </node>
+ 
+--- a/i18nlangtag/source/isolang/inwnt.cxx
++++ b/i18nlangtag/source/isolang/inwnt.cxx
+@@ -26,6 +26,8 @@
+ #include <osl/mutex.hxx>
+ #include <osl/doublecheckedlocking.h>
+ #include <i18nlangtag/mslangid.hxx>
++#include <i18nlangtag/languagetag.hxx>
++#include <o3tl/char16_t2wchar_t.hxx>
+ 
+ static LanguageType nImplSystemLanguage = LANGUAGE_DONTKNOW;
+ static LanguageType nImplSystemUILanguage = LANGUAGE_DONTKNOW;
+@@ -73,10 +75,33 @@
+ }
+ 
+ 
++// Jaz Office: Windows has no LCID for some locales and reports them as LOCALE_CUSTOM_* (for
++// example "Russian (Kazakhstan)", ru-KZ). Such a value is not a language, and LibreOffice then used
++// en-US number and date formats. Resolve these locales by their name instead.
++static bool isCustomLangId( LanguageType nLang )
++{
++    return nLang == LanguageType(0x1000)     // LOCALE_CUSTOM_UNSPECIFIED
++        || nLang == LanguageType(0x0C00)     // LOCALE_CUSTOM_DEFAULT
++        || nLang == LanguageType(0x1400);    // LOCALE_CUSTOM_UI_DEFAULT
++}
++
++
+ LanguageType MsLangId::getPlatformSystemLanguage()
+ {
+     getPlatformSystemLanguageImpl( nImplSystemLanguage,
+             &GetUserDefaultLangID, &GetSystemDefaultLangID);
++    if (isCustomLangId( nImplSystemLanguage ))
++    {
++        LanguageType nLang = LANGUAGE_DONTKNOW;
++        wchar_t aName[LOCALE_NAME_MAX_LENGTH];
++        if (GetUserDefaultLocaleName( aName, LOCALE_NAME_MAX_LENGTH ) > 0)
++            nLang = LanguageTag::convertToLanguageType( OUString( o3tl::toU( aName ) ) );
++        if (nLang == LANGUAGE_DONTKNOW || nLang == LANGUAGE_SYSTEM || isCustomLangId( nLang ))
++            nLang = LANGUAGE_ENGLISH_US;
++        ::osl::MutexGuard aGuard( ::osl::Mutex::getGlobalMutex());
++        if (isCustomLangId( nImplSystemLanguage ))
++            nImplSystemLanguage = nLang;
++    }
+     return nImplSystemLanguage;
+ }
+ 
+--- a/i18nlangtag/source/isolang/isolang.cxx
++++ b/i18nlangtag/source/isolang/isolang.cxx
+@@ -687,6 +687,7 @@
+     { LANGUAGE_USER_ENGLISH_GUYANA,         "en", "GY", k0    },
+     { LANGUAGE_USER_GRONINGS,              "gos", "NL", k0    },
+     { LANGUAGE_USER_EXTREMADURAN,          "ext", "ES", k0    },
++    { LanguageType(0x8019),                 "ru", "KZ", k0    },    // Jaz Office: Russian (Kazakhstan), makeLangID( 0x20, getPrimaryLanguage( LANGUAGE_RUSSIAN))
+     // Add new languages ^^^ there.
+     { LANGUAGE_MULTIPLE,                   "mul", ""  , k0    },    // multiple languages, many languages are used
+     { LANGUAGE_UNDETERMINED,               "und", ""  , k0    },    // undetermined language, language cannot be identified
+--- a/i18npool/Library_localedata_euro.mk
++++ b/i18npool/Library_localedata_euro.mk
+@@ -94,6 +94,7 @@
+ 	CustomTarget/i18npool/localedata/localedata_ro_MD \
+ 	CustomTarget/i18npool/localedata/localedata_ro_RO \
+ 	CustomTarget/i18npool/localedata/localedata_rue_SK \
++	CustomTarget/i18npool/localedata/localedata_ru_KZ \
+ 	CustomTarget/i18npool/localedata/localedata_ru_RU \
+ 	CustomTarget/i18npool/localedata/localedata_sc_IT \
+ 	CustomTarget/i18npool/localedata/localedata_sk_SK \
+--- a/i18npool/source/localedata/localedata.cxx
++++ b/i18npool/source/localedata/localedata.cxx
+@@ -173,6 +173,7 @@
+     { "pt_BR",  DataLocaleLibrary::EURO },  // needs to be in EURO because inherits from pt_PT
+     { "pt_MZ",  DataLocaleLibrary::EURO },  // needs to be in EURO because inherits from pt_PT
+     { "ru_RU",  DataLocaleLibrary::EURO },
++    { "ru_KZ",  DataLocaleLibrary::EURO },  // Jaz Office: inherits from ru_RU
+     { "tr_TR",  DataLocaleLibrary::EURO },
+     { "tt_RU",  DataLocaleLibrary::EURO },
+     { "et_EE",  DataLocaleLibrary::EURO },
+--- a/scp2/source/ooo/file_ooo.scp
++++ b/scp2/source/ooo/file_ooo.scp
+@@ -534,6 +534,15 @@
+ #endif
+ 
+ #if defined WITH_MYSPELL_DICTS
++File gid_File_Extension_Dictionary_Kk
++	Dir = FILELIST_DIR;
++	Name = "Dictionary/dict-kk.filelist";
++	Styles = (PACKED, FORCELANGUAGEPACK, FILELIST);
++	TXT_FILE_BODY;
++End
++#endif
++
++#if defined WITH_MYSPELL_DICTS
+ File gid_File_Extension_Dictionary_Kmr_Latn
+ 	Dir = FILELIST_DIR;
+ 	Name = "Dictionary/dict-kmr-Latn.filelist";
+--- a/scp2/source/ooo/module_ooo.scp
++++ b/scp2/source/ooo/module_ooo.scp
+@@ -454,6 +454,17 @@
+     Styles = ();
+ End
+ 
++Module gid_Module_Root_Extension_Dictionary_Kk
++    MOD_NAME_DESC ( MODULE_EXTENSION_DICTIONARY_KK );
++    Files = (gid_File_Extension_Dictionary_Kk);
++    InstallOrder = "2000";
++    Sortkey = "615";
++    Spellcheckerlanguage = "kk";
++    PackageInfo = "packinfo_office.txt";
++    ParentID = gid_Module_Dictionaries;
++    Styles = ();
++End
++
+ Module gid_Module_Root_Extension_Dictionary_Kmr_Latn
+     MOD_NAME_DESC ( MODULE_EXTENSION_DICTIONARY_KMR_LATN );
+     Files = (gid_File_Extension_Dictionary_Kmr_Latn);
+--- a/scp2/source/ooo/module_ooo.ulf
++++ b/scp2/source/ooo/module_ooo.ulf
+@@ -226,6 +226,12 @@
+ [STR_DESC_MODULE_EXTENSION_DICTIONARY_IT]
+ en-US = "Italian spelling dictionary, hyphenation rules, and thesaurus"
+ 
++[STR_NAME_MODULE_EXTENSION_DICTIONARY_KK]
++en-US = "Kazakh"
++
++[STR_DESC_MODULE_EXTENSION_DICTIONARY_KK]
++en-US = "Kazakh spelling dictionary, and hyphenation rules"
++
+ [STR_NAME_MODULE_EXTENSION_DICTIONARY_KMR_LATN]
+ en-US = "Kurdish, Northern, Latin script"
+ 
+--- a/svtools/inc/langtab.hrc
++++ b/svtools/inc/langtab.hrc
+@@ -450,7 +450,8 @@
+     { NC_("STR_ARR_SVT_LANGUAGE_TABLE", "Abkhaz") , LANGUAGE_USER_ABKHAZ },
+     { NC_("STR_ARR_SVT_LANGUAGE_TABLE", "English (Guyana)") , LANGUAGE_USER_ENGLISH_GUYANA },
+     { NC_("STR_ARR_SVT_LANGUAGE_TABLE", "Gronings") , LANGUAGE_USER_GRONINGS },
+-    { NC_("STR_ARR_SVT_LANGUAGE_TABLE", "Extremaduran") , LANGUAGE_USER_EXTREMADURAN }
++    { NC_("STR_ARR_SVT_LANGUAGE_TABLE", "Extremaduran") , LANGUAGE_USER_EXTREMADURAN },
++    { NC_("STR_ARR_SVT_LANGUAGE_TABLE", "Russian (Kazakhstan)") , LanguageType(0x8019) }  // Jaz Office: ru-KZ (i18nlangtag isolang.cxx)
+ };
+ 
+ 

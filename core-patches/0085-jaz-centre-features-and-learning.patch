@@ -1,0 +1,359 @@
+Jaz Office 0085: Centre - "Jaz features": what only Jaz can do, and learning (a page with two tabs)
+
+Asylbek, 05.12.2026: "In the Centre - like a FAQ: the useful features of Jaz and Learning, on the left, where it is
+seen. We have many great things that MS Office and others do not: an EDS signature, one-party and two-party, scan
+and recognize into Matin and more. Two topics: the things only Jaz has, and Learning - how to use the product."
+- The top bar of the Centre (left, after "Open"): a filled button "Jaz features" with a light bulb. It opens page 3
+  of the Centre (drawn by the home page widget, like the tiles): a head with the title and two tabs - "Only in Jaz"
+  and "Learn" - and cards in 3, 2 or 1 columns (by the width): icon, title, a few lines, a button. The whole card is
+  one target (mouse, Tab-free arrows, Enter like the tiles); under the cards - "Help" (F1, without the internet).
+- The cards are records "guide" of CentreBento from jaz-settings (0.21.0, jaz_guide.py): tab jaz / learn, icon,
+  title, text, action, button - the texts (kk / ru / en) change with the extension, without a new core.
+- New actions of the Centre: "guide" (the page), "help" (as the Help item of "More"), "tools:<command>" - a
+  command of jaz-settings (vnd.jaz.tools:scan-device, scan-open, chains...). The other card actions are the
+  existing ones: new:writer / calc / impress / pdf, joba:new, kids, templates, uno:Open.
+- Typing on the page goes to the search, as on the home page.
+- New icons for the cards: sign, scan, lock, translit, compare, learn.
+
+Files: sfx2/source/dialog/backingwindow.cxx (after 0083)
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1364,6 +1364,14 @@
+         { u"chain", { Color(0x3C, 0xC1, 0x73), Color(0x16, 0x82, 0x43), u"M3 5h6v6H3zM15 5h6v6h-6zM9 15h6v6H9zM9 8h6M18 11v4h-3M6 11v4h3" } },
+         // 0079: Jaz Kids - a star (the gift for the children)
+         { u"kids", { Color(0xFF, 0xB3, 0x47), Color(0xE0, 0x6A, 0x1B), u"M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z" } },
++        // 0085: the cards of "Jaz features" - a pen (EDS), a sheet under the scanner light, a lock, A <-> A,
++        // two columns, a graduation cap
++        { u"sign", { Color(0x5B, 0x8E, 0xF5), Color(0x24, 0x59, 0xCC), u"M4 20l3.5-1 10.5-10.5-2.5-2.5L5 16.5zM14 7.5l2.5 2.5M13 20h7" } },
++        { u"scan", { Color(0x35, 0xBD, 0xB8), Color(0x11, 0x80, 0x7D), u"M7 3h10v18H7zM4 12h16M10 7h4M10 16h4" } },
++        { u"lock", { Color(0x8A, 0x93, 0xA4), Color(0x4C, 0x55, 0x66), u"M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2" } },
++        { u"translit", { Color(0xA0, 0x7B, 0xDC), Color(0x6B, 0x43, 0xAD), u"M3 17l3-9 3 9M4 14h4M15 8h6l-2-2M21 16h-6l2 2" } },
++        { u"compare", { Color(0xF8, 0x93, 0x5A), Color(0xD8, 0x5A, 0x1E), u"M4 5h7v14H4zM13 5h7v14h-7zM6 9h3M15 9h3M6 13h3M15 13h3" } },
++        { u"learn", { Color(0x3C, 0xC1, 0x73), Color(0x16, 0x82, 0x43), u"M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5" } },
+         { u"other", { Color(0x9C, 0x8A, 0xDE), Color(0x6E, 0x4F, 0xC9), u"M7 3h7l4 4v14H7zM14 3v4h4" } },
+     };
+     auto it = aIcons.find(aName);
+@@ -1466,6 +1474,13 @@
+     // 0079: Jaz Kids (jaz-settings, record "kids": ready - installed, get - to download for a bought licence,
+     // locked - a gift with a bought licence, hidden - removed from the home page by the person; no record - not here)
+     OUString aKids;
++    // 0085: "Jaz features" (top bar button, page 3) - what only Jaz can do and how to use Jaz Office (jaz-settings,
++    // records "guide": tab jaz / learn, icon, title, text, action, button text)
++    struct GuideCard
++    {
++        OUString aTab, aIcon, aTitle, aText, aAction, aButton;
++    };
++    std::vector<GuideCard> aGuide;
+     OUString aStatus;
+     std::vector<Doc> aDocs;
+     std::vector<std::pair<OUString, OUString>> aLanguages; // id, short name
+@@ -1563,6 +1578,9 @@
+                 aMonths.assign(f.begin() + 1, f.end());
+             else if (aType == "kids")
+                 aKids = jazField(f, 1);
++            else if (aType == "guide")
++                aGuide.push_back({ jazField(f, 1), jazField(f, 2), jazField(f, 3), jazField(f, 4), jazField(f, 5),
++                                   jazField(f, 6) });
+         }
+         for (sal_Int32 nIndex = 0; nIndex >= 0 && aTemplates.size() < 10;)
+         {
+@@ -1662,7 +1680,8 @@
+     }
+ 
+     void SetActionHdl(const Link<const OUString&, void>& rLink) { maActionHdl = rLink; }
+-    /// 0 - home, 1 - recent documents, 2 - templates (the top bar shows "Home" on the other pages)
++    /// 0 - home, 1 - recent documents, 2 - templates, 3 - Jaz features (0085; the top bar shows "Home" on the
++    /// other pages)
+     void SetPage(int nPage)
+     {
+         if (nPage == mnPage)
+@@ -1967,6 +1986,13 @@
+             maRefocus = aAction;
+             maActionHdl.Call(aAction);
+         }
++        else if (aAction.startsWith("guide:tab:"))
++        {
++            // 0085: the two halves of "Jaz features" - only in Jaz / learn
++            mnGuideTab = o3tl::toInt32(aAction.subView(10)) == 1 ? 1 : 0;
++            maRefocus = aAction;
++            UpdateSize();
++        }
+         else if (aAction == "news:toggle")
+         {
+             // 0067: the place of the tiles changes, the height of the page does not; the keyboard focus
+@@ -1990,11 +2016,13 @@
+         mfS = Scale();
+         if (mePart != Part::Body)
+         {
+-            set_size_request(mePart == Part::TopLeft ? P(mnPage ? 400 : 300) : P(376), P(58));
++            // 0085: the top left part also holds the button "Jaz features"
++            set_size_request(mePart == Part::TopLeft ? P(mnPage ? 400 : 300) + GuidePillWidth() : P(376), P(58));
+             return;
+         }
+         const Size aSize(GetOutputSizePixel());
+-        const tools::Long nNeed = Layout(aSize.Width() > 0 ? aSize.Width() : P(1280), 0).nNeed;
++        const tools::Long nWidth = aSize.Width() > 0 ? aSize.Width() : P(1280);
++        const tools::Long nNeed = mnPage == 3 ? GuideLayout(nWidth).nNeed : Layout(nWidth, 0).nNeed;
+         if (nNeed != mnNeed)
+         {
+             mnNeed = nNeed;
+@@ -2211,8 +2239,12 @@
+         if (mnPage != 0)
+             x += Pill(rDev, Point(x, (nH - nPill) / 2), nPill, mrModel.T(u"home"_ustr, u"Home"_ustr), u"home"_ustr,
+                       false) + P(8);
+-        Pill(rDev, Point(x, (nH - nPill) / 2), nPill, mrModel.T(u"open"_ustr, u"Open"_ustr), u"uno:Open"_ustr, false,
+-             u"M3 7h6l2 2h10v10H3z", mrModel.T(u"open_tip"_ustr, u"Open a file"_ustr));
++        x += Pill(rDev, Point(x, (nH - nPill) / 2), nPill, mrModel.T(u"open"_ustr, u"Open"_ustr), u"uno:Open"_ustr, false,
++                  u"M3 7h6l2 2h10v10H3z", mrModel.T(u"open_tip"_ustr, u"Open a file"_ustr)) + P(8);
++        // 0085 (Asylbek, 05.12.2026: "in the Centre - Jaz features and Learning, on the left, where it is seen"):
++        // a filled button with a light bulb - the page with what only Jaz can do and how to use it
++        Pill(rDev, Point(x, (nH - nPill) / 2), nPill, GuideLabel(), u"guide"_ustr, true, aGuideBulb,
++             mrModel.T(u"guide_tip"_ustr, u"What only Jaz Office can do, and how to use it"_ustr));
+     }
+ 
+     void DrawLogo(OutputDevice& rDev, const Point& rAt, tools::Long nSize, const Color& rBack)
+@@ -2449,8 +2481,184 @@
+         return t;
+     }
+ 
++    // ------------------------------------------------------------------ 0085: Jaz features
++    // Asylbek, 05.12.2026: "a FAQ in the Centre: the useful features of Jaz and Learning, on the left, where it is
++    // seen. We have many things MS Office does not: EDS signatures (one and two parties), scan and recognize into
++    // Matin... Two topics: the things only Jaz has, and learning - how to use the product". The cards come from
++    // jaz-settings (records "guide"), so the texts change with the extension, without a new core; a card is one
++    // target - the whole card starts its action (open Jaz Qujat, scan to Word, a new document...).
++    static constexpr std::u16string_view aGuideBulb
++        = u"M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z";
++
++    OUString GuideLabel() const { return mrModel.T(u"guide"_ustr, u"Jaz features"_ustr); }
++
++    tools::Long GuidePillWidth()
++    {
++        if (!GetDrawingArea())
++            return P(180);
++        OutputDevice& rDev = GetDrawingArea()->get_ref_device();
++        auto popIt = rDev.ScopedPush(vcl::PushFlags::FONT);
++        maLabel = Application::GetSettings().GetStyleSettings().GetLabelFont();
++        // as Pill(): the paddings, the text, the icon and the gap after it
++        return P(16) * 2 + TextWidth(rDev, GuideLabel(), 13.5, WEIGHT_SEMIBOLD) + P(16) + P(7) + P(8);
++    }
++
++    std::vector<const JazBentoModel::GuideCard*> GuideCards() const
++    {
++        const std::u16string_view aTab(mnGuideTab == 1 ? u"learn" : u"jaz");
++        std::vector<const JazBentoModel::GuideCard*> aCards;
++        for (const auto& rCard : mrModel.aGuide)
++            if (rCard.aTab == aTab)
++                aCards.push_back(&rCard);
++        return aCards;
++    }
++
++    struct GuideGeometry
++    {
++        tools::Long nPadX = 0, nInner = 0, nTop = 0, nHeadH = 0, nGap = 0, nCols = 1, nColW = 0, nCardH = 0,
++                    nGridTop = 0, nGridBottom = 0, nNeed = 0;
++    };
++
++    GuideGeometry GuideLayout(tools::Long nWidth) const
++    {
++        GuideGeometry g;
++        g.nPadX = P(28);
++        g.nTop = P(18);
++        g.nGap = P(16);
++        g.nHeadH = P(96);
++        g.nInner = std::max<tools::Long>(nWidth - 2 * g.nPadX, P(560));
++        g.nCols = g.nInner >= P(1080) ? 3 : g.nInner >= P(700) ? 2 : 1;
++        g.nColW = (g.nInner - (g.nCols - 1) * g.nGap) / g.nCols;
++        g.nCardH = P(196);
++        g.nGridTop = g.nTop + g.nHeadH + g.nGap;
++        const tools::Long nCount = tools::Long(GuideCards().size());
++        const tools::Long nRows = (nCount + g.nCols - 1) / g.nCols;
++        g.nGridBottom = g.nGridTop + nRows * g.nCardH + std::max<tools::Long>(0, nRows - 1) * g.nGap;
++        g.nNeed = g.nGridBottom + P(16) + P(34) + P(18);
++        return g;
++    }
++
++    void PaintGuide(OutputDevice& rDev, const Size& rSize)
++    {
++        const GuideGeometry g(GuideLayout(rSize.Width()));
++        const double fR = 18 * mfS;
++        const std::vector<const JazBentoModel::GuideCard*> aCards(GuideCards());
++        const tools::Rectangle aHead(Point(g.nPadX, g.nTop), Size(g.nInner, g.nHeadH));
++        std::vector<tools::Rectangle> aRects;
++        for (size_t i = 0; i < aCards.size(); ++i)
++        {
++            const tools::Long c = tools::Long(i) % g.nCols, r = tools::Long(i) / g.nCols;
++            aRects.emplace_back(Point(g.nPadX + c * (g.nColW + g.nGap), g.nGridTop + r * (g.nCardH + g.nGap)),
++                                Size(g.nColW, g.nCardH));
++        }
++        Shadow(rDev, aHead, fR);
++        for (const tools::Rectangle& rRect : aRects)
++            Shadow(rDev, rRect, fR);
++
++        // the head: the light bulb, the title, a line about the page; on the right the two tabs
++        Card(rDev, aHead, fR, mp.aCard);
++        const tools::Long nBulb = P(48);
++        DrawIcon(rDev, u"tip", Point(aHead.Left() + P(20), aHead.Top() + (g.nHeadH - nBulb) / 2), nBulb, mp.aCard);
++        const OUString aTabs[2] = { mrModel.T(u"guide_jaz"_ustr, u"Only in Jaz"_ustr),
++                                    mrModel.T(u"guide_learn"_ustr, u"Learn"_ustr) };
++        const tools::Long nPill = P(36);
++        tools::Long nTabsW = 0;
++        for (const OUString& rTab : aTabs)
++            nTabsW += P(16) * 2 + TextWidth(rDev, rTab, 13.5, WEIGHT_SEMIBOLD) + P(8);
++        tools::Long x = aHead.Right() - P(20) - nTabsW + P(8);
++        for (int i = 0; i < 2; ++i)
++            x += Pill(rDev, Point(x, aHead.Top() + (g.nHeadH - nPill) / 2), nPill, aTabs[i],
++                      "guide:tab:" + OUString::number(i), i == mnGuideTab) + P(8);
++        const tools::Long xText = aHead.Left() + P(20) + nBulb + P(16);
++        const tools::Long xEnd = aHead.Right() - P(20) - nTabsW - P(8);
++        Text(rDev, tools::Rectangle(Point(xText, aHead.Top() + P(14)), Point(xEnd, aHead.Top() + P(46))),
++             mrModel.T(u"guide_title"_ustr, u"What Jaz Office can do"_ustr), 19, WEIGHT_BOLD,
++             mp.bPlain ? mp.aText : mp.aBrand);
++        Text(rDev, tools::Rectangle(Point(xText, aHead.Top() + P(48)), Point(xEnd, aHead.Bottom() - P(10))),
++             mrModel.T(mnGuideTab == 1 ? u"guide_learn_sub"_ustr : u"guide_jaz_sub"_ustr,
++                       mnGuideTab == 1 ? u"How to use Jaz Office, step by step"_ustr
++                                       : u"What other office suites do not have"_ustr),
++             13, WEIGHT_NORMAL, mp.aText2,
++             DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak
++                 | DrawTextFlags::EndEllipsis);
++
++        // the cards: icon, title, a few lines, the button (the whole card is the target)
++        const DrawTextFlags eLines = DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::MultiLine
++                                     | DrawTextFlags::WordBreak | DrawTextFlags::EndEllipsis;
++        for (size_t i = 0; i < aCards.size(); ++i)
++        {
++            const JazBentoModel::GuideCard& rCard = *aCards[i];
++            const tools::Rectangle& r = aRects[i];
++            const bool bAction = !rCard.aAction.isEmpty();
++            const bool bHot = bAction
++                              && Hot(r, rCard.aAction,
++                                     rCard.aButton.isEmpty() ? rCard.aTitle : OUString(rCard.aTitle + u": " + rCard.aButton));
++            const Color aBack(bHot && !mp.bPlain ? mp.aHover : mp.aCard);
++            Card(rDev, r, fR, aBack);
++            const tools::Long nPad = P(18), nIcon = P(38);
++            DrawIcon(rDev, rCard.aIcon, Point(r.Left() + nPad, r.Top() + nPad), nIcon, aBack);
++            Text(rDev, tools::Rectangle(Point(r.Left() + nPad + nIcon + P(12), r.Top() + nPad - P(4)),
++                                        Point(r.Right() - nPad, r.Top() + nPad + nIcon + P(4))),
++                 rCard.aTitle, 15, WEIGHT_SEMIBOLD, mp.aText,
++                 DrawTextFlags::Left | DrawTextFlags::VCenter | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak
++                     | DrawTextFlags::EndEllipsis);
++            const tools::Long nButtonH = P(32);
++            const tools::Long yButton = r.Bottom() + 1 - nPad - nButtonH;
++            const bool bButton = bAction && !rCard.aButton.isEmpty();
++            Text(rDev, tools::Rectangle(Point(r.Left() + nPad, r.Top() + nPad + nIcon + P(10)),
++                                        Point(r.Right() - nPad, bButton ? yButton - P(8) : r.Bottom() - nPad)),
++                 rCard.aText, 12.5, WEIGHT_NORMAL, mp.aText2, eLines);
++            if (!bButton)
++                continue;
++            const tools::Long nArrow = P(12);
++            const tools::Long nButtonW = std::min<tools::Long>(
++                P(14) * 2 + TextWidth(rDev, rCard.aButton, 13, WEIGHT_SEMIBOLD) + nArrow + P(8), r.GetWidth() - 2 * nPad);
++            const tools::Rectangle aButton(Point(r.Left() + nPad, yButton), Size(nButtonW, nButtonH));
++            const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(aButton), P(10)));
++            Color aFore(mp.aLink);
++            if (mp.bPlain)
++            {
++                jazOutline(rDev, aShape, mp.aText);
++                aFore = mp.aText;
++            }
++            else if (bHot)
++            {
++                jazFill(rDev, aShape, mp.aPrimary);
++                aFore = mp.aOnPrimary;
++            }
++            else
++                jazFill(rDev, aShape, mp.aSoft);
++            Text(rDev, tools::Rectangle(Point(aButton.Left() + P(14), aButton.Top()),
++                                        Point(aButton.Right() - P(14) - nArrow - P(6), aButton.Bottom())),
++                 rCard.aButton, 13, WEIGHT_SEMIBOLD, aFore);
++            jazStrokeSvg(rDev, u"M9 6l6 6-6 6",
++                         basegfx::B2DRange(aButton.Right() - P(14) - nArrow, aButton.Top() + (nButtonH - nArrow) / 2.0,
++                                           aButton.Right() - P(14), aButton.Top() + (nButtonH + nArrow) / 2.0),
++                         aFore, 2.2);
++        }
++
++        // under the cards: the help (F1) - the full manual, without the internet
++        const tools::Long yFoot = g.nGridBottom + P(16);
++        tools::Long xFoot = g.nPadX;
++        if (aCards.empty())
++        {
++            Text(rDev, tools::Rectangle(Point(xFoot, g.nGridTop), Size(g.nInner, P(34))),
++                 mrModel.T(u"guide_empty"_ustr, u"Update Jaz Office to see this page."_ustr), 14, WEIGHT_NORMAL, mp.aText2);
++        }
++        xFoot += Pill(rDev, Point(xFoot, yFoot), P(34), mrModel.T(u"guide_help"_ustr, u"Help"_ustr), u"help"_ustr, false,
++                      u"M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H4zM17 14h3v5h-3z") + P(12);
++        Text(rDev, tools::Rectangle(Point(xFoot, yFoot), Point(g.nPadX + g.nInner, yFoot + P(34))),
++             mrModel.T(u"guide_more"_ustr, u"The full manual - F1 in any Jaz Office program, without the internet."_ustr),
++             12.5, WEIGHT_NORMAL, mp.aText2);
++    }
++
+     void PaintBody(OutputDevice& rDev, const Size& rSize)
+     {
++        if (mnPage == 3)
++        {
++            PaintGuide(rDev, rSize);
++            return;
++        }
+         const Tiles t(Layout(rSize.Width(), rSize.Height()));
+         const double fR = 18 * mfS;
+         for (const tools::Rectangle* p : { &t.aSeason, &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
+@@ -3521,6 +3729,7 @@
+     bool mbTaxOpen = false;  // 0075: the tax deadlines are shown (after a click; pinned - always)
+     int mnRemind = 0;        // 0075: the reminder shown on the picture
+     bool mbNewSeen = false;  // 0067: it was unfolded once - the mark "New" is not needed any more
++    int mnGuideTab = 0;      // 0085: "Jaz features" - 0 only in Jaz, 1 learn
+     OUString maRefocus;      // 0067: the action the keyboard focus goes back to after the tiles moved
+     tools::Long mnNeed = 0;
+     tools::Rectangle maActionRect;
+@@ -4450,7 +4659,7 @@
+ 
+ IMPL_LINK_NOARG(BackingWindow, JazSearchHdl, weld::Entry&, void)
+ {
+-    if (mnJazPage == 0 && !mxJazSearch->get_text().isEmpty())
++    if ((mnJazPage == 0 || mnJazPage == 3) && !mxJazSearch->get_text().isEmpty())
+         setJazPage(1);
+     applyJazFilters();
+ }
+@@ -5186,7 +5395,8 @@
+ void BackingWindow::setJazPage(int nPage)
+ {
+     mnJazPage = nPage;
+-    const bool bHome = nPage == 0;
++    // 0085: page 3 - "Jaz features" - is drawn by the home page widget too
++    const bool bHome = nPage == 0 || nPage == 3;
+     mxJazHomeScroll->set_visible(bHome);
+     mxJazActions->set_visible(!bHome);
+     mxJazSide->hide();
+@@ -5206,11 +5416,13 @@
+         ToggleHdl(*mxTemplateButton);
+     }
+     mxJazTopLeft->SetPage(nPage);
++    if (mxJazBento)
++        mxJazBento->SetPage(nPage);
+ }
+ 
+ void BackingWindow::jazFocusFirst()
+ {
+-    if (mnJazPage == 0 && mxJazBento)
++    if ((mnJazPage == 0 || mnJazPage == 3) && mxJazBento)
+         mxJazBento->GrabFocus();
+     else
+         mxJazSearch->grab_focus();
+@@ -5492,6 +5704,16 @@
+                                              comphelper::makePropertyValue(u"AsTemplate"_ustr, false) };
+     if (rAction == "home")
+         setJazPage(0);
++    else if (rAction == "guide")
++        setJazPage(3); // 0085: "Jaz features"
++    else if (rAction == "help")
++        ClickHelpHdl(*mxHelpButton);
++    else if (rAction.startsWith("tools:"))
++    {
++        // 0085: a command of jaz-settings from a card of "Jaz features" (scan-device, scan-open, chains...)
++        Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
++        dispatchURL(OUString("vnd.jaz.tools:" + rAction.copy(6)), OUString(), xFrame);
++    }
+     else if (rAction == "docs")
+         setJazPage(1);
+     else if (rAction == "templates")

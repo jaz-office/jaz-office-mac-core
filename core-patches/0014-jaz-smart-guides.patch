@@ -1,0 +1,167 @@
+Jaz Office 0014: smart guides when moving objects in Impress (Көрме) and Draw (Сызба)
+
+- svx SdrDragMove: while objects are dragged, an edge or the centre of the selection that comes
+  within 6 pixels of an edge or centre of another object or of the slide snaps to it; equal gaps
+  to the neighbours in a row or column snap too (between two objects, or continuing a row).
+  Matching guide lines and gap marks are drawn as an overlay in Jaz orange (#D9682A).
+  The geometry is in svx/source/svdraw/jazsmartguides.hxx (core-patches/overlay).
+- Only for SdrModel::IsImpress() (Impress and Draw documents); Writer, Calc, Chart unchanged.
+  Not when Shift (ortho) is held, when dragging points or glue points.
+
+--- a/include/svx/svddrgmt.hxx
++++ b/include/svx/svddrgmt.hxx
+@@ -23,6 +23,7 @@
+ #include <svx/svddrgv.hxx>
+ #include <svx/svxdllapi.h>
+ #include <svx/sdr/contact/objectcontact.hxx>
++#include <basegfx/polygon/b2dpolypolygon.hxx>
+ #include <memory>
+ 
+ class SdrDragStat;
+@@ -231,8 +232,11 @@
+     tools::Long                        m_nBestYSnap;
+     bool                        m_bXSnapped;
+     bool                        m_bYSnapped;
++    // Jaz: smart guides shown while moving (Impress / Draw), page coordinates
++    basegfx::B2DPolyPolygon     maSmartGuides;
+ 
+     void ImpCheckSnap(const Point& rPt);
++    SAL_DLLPRIVATE void ImpSmartGuides(Point& rPnt);
+ 
+ protected:
+     virtual void createSdrDragEntryForSdrObject(const SdrObject& rOriginal) override;
+@@ -246,6 +250,10 @@
+     virtual bool EndSdrDrag(bool bCopy) override;
+     virtual PointerStyle GetSdrDragPointer() const override;
+ 
++    virtual void CreateOverlayGeometry(
++        sdr::overlay::OverlayManager& rOverlayManager,
++        const sdr::contact::ObjectContact& rObjectContact, bool bIsGeometrySizeValid=true) override;
++
+     virtual basegfx::B2DHomMatrix getCurrentTransformation() const override;
+     virtual void applyCurrentTransformationToSdrObject(SdrObject& rTarget) override;
+ };
+--- a/svx/source/svdraw/svddrgmt.cxx
++++ b/svx/source/svdraw/svddrgmt.cxx
+@@ -58,6 +58,9 @@
+ #include <drawinglayer/primitive2d/PolygonMarkerPrimitive2D.hxx>
+ #include <drawinglayer/primitive2d/PolyPolygonSelectionPrimitive2D.hxx>
+ #include <drawinglayer/primitive2d/PolyPolygonMarkerPrimitive2D.hxx>
++#include <drawinglayer/primitive2d/PolyPolygonHairlinePrimitive2D.hxx>
++#include <svx/svdpage.hxx>
++#include "jazsmartguides.hxx"
+ #include <drawinglayer/primitive2d/transformprimitive2d.hxx>
+ #include <drawinglayer/primitive2d/markerarrayprimitive2d.hxx>
+ #include <sdr/primitive2d/sdrattributecreator.hxx>
+@@ -1508,12 +1511,94 @@
+ 
+ bool SdrDragMove::BeginSdrDrag()
+ {
++    maSmartGuides.clear();
+     DragStat().SetActionRect(GetMarkedRect());
+     Show();
+ 
+     return true;
+ }
+ 
++// Jaz: smart guides. While objects are moved in Impress or Draw, an edge or the centre of the
++// selection that comes within a few pixels of an edge or centre of another object or of the page
++// snaps to it, and so do equal gaps to the neighbours in a row or column; the matching lines are
++// shown (see CreateOverlayGeometry). The geometry itself is in jazsmartguides.hxx.
++void SdrDragMove::ImpSmartGuides(Point& rPnt)
++{
++    maSmartGuides.clear();
++
++    SdrDragView& rView = getSdrDragView();
++    if (!rView.GetModel().IsImpress() || IsDraggingPoints() || IsDraggingGluePoints())
++        return;
++
++    SdrPageView* pPV = rView.GetSdrPageView();
++    OutputDevice* pOut = rView.GetFirstOutputDevice();
++    if (!pPV || !pPV->GetPage() || !pOut)
++        return;
++    const SdrPage& rPage = *pPV->GetPage();
++
++    const tools::Rectangle& rSR = GetMarkedRect();
++    if (rSR.IsEmpty())
++        return;
++
++    namespace sg = jaz::smartguides;
++    const sg::Coord nTol = std::max<sg::Coord>(1, pOut->PixelToLogic(Size(6, 6)).Width());
++    const sg::Coord nTick = std::max<sg::Coord>(1, pOut->PixelToLogic(Size(5, 5)).Width());
++    const sg::Coord nEps = std::max<sg::Coord>(1, pOut->PixelToLogic(Size(1, 1)).Width() / 2);
++
++    const tools::Long nDX = rPnt.X() - DragStat().GetStart().X();
++    const tools::Long nDY = rPnt.Y() - DragStat().GetStart().Y();
++    const sg::Box aMoving{ rSR.Left() + nDX, rSR.Top() + nDY, rSR.Right() + nDX, rSR.Bottom() + nDY };
++
++    std::vector<sg::Box> aOthers;
++    const SdrLayerIDSet& rVisibleLayers = pPV->GetVisibleLayers();
++    const size_t nCount = rPage.GetObjCount();
++    for (size_t i = 0; i < nCount && aOthers.size() < 1000; ++i)
++    {
++        const SdrObject* pObj = rPage.GetObj(i);
++        if (!pObj || rView.IsObjMarked(pObj) || !pObj->IsVisible()
++            || !rVisibleLayers.IsSet(pObj->GetLayer()))
++            continue;
++        const tools::Rectangle aRect(pObj->GetSnapRect());
++        if (aRect.IsEmpty())
++            continue;
++        aOthers.push_back(sg::Box{ aRect.Left(), aRect.Top(), aRect.Right(), aRect.Bottom() });
++    }
++    const Size aPageSize(rPage.GetSize());
++    const sg::Box aPage{ 0, 0, aPageSize.Width(), aPageSize.Height() };
++
++    const sg::Result aRes = sg::compute(aMoving, aOthers, &aPage, nTol, nEps, nTick);
++    rPnt.AdjustX(aRes.dx);
++    rPnt.AdjustY(aRes.dy);
++
++    for (const sg::Segment& rSeg : aRes.lines)
++    {
++        basegfx::B2DPolygon aLine;
++        aLine.append(basegfx::B2DPoint(static_cast<double>(rSeg.x1), static_cast<double>(rSeg.y1)));
++        aLine.append(basegfx::B2DPoint(static_cast<double>(rSeg.x2), static_cast<double>(rSeg.y2)));
++        maSmartGuides.append(aLine);
++    }
++}
++
++void SdrDragMove::CreateOverlayGeometry(
++    sdr::overlay::OverlayManager& rOverlayManager,
++    const sdr::contact::ObjectContact& rObjectContact, bool bIsGeometrySizeValid)
++{
++    SdrDragMethod::CreateOverlayGeometry(rOverlayManager, rObjectContact, bIsGeometrySizeValid);
++
++    if (maSmartGuides.count() == 0 || comphelper::LibreOfficeKit::isActive())
++        return;
++
++    // Jaz: smart guides in Jaz orange (#D9682A), one pixel wide at any zoom
++    drawinglayer::primitive2d::Primitive2DContainer aGuides {
++        new drawinglayer::primitive2d::PolyPolygonHairlinePrimitive2D(
++            maSmartGuides, basegfx::BColor(0xD9 / 255.0, 0x68 / 255.0, 0x2A / 255.0)) };
++
++    insertNewlyCreatedOverlayObjectForSdrDragMethod(
++        std::make_unique<sdr::overlay::OverlayPrimitive2DSequenceObject>(std::move(aGuides)),
++        rObjectContact,
++        rOverlayManager);
++}
++
+ basegfx::B2DHomMatrix SdrDragMove::getCurrentTransformation() const
+ {
+     return basegfx::utils::createTranslateB2DHomMatrix(DragStat().GetDX(), DragStat().GetDY());
+@@ -1586,6 +1671,8 @@
+ 
+     if (bOrtho)
+         OrthoDistance8(DragStat().GetStart(),aPnt,getSdrDragView().IsBigOrtho());
++    else
++        ImpSmartGuides(aPnt); // Jaz: smart guides
+ 
+     if (!DragStat().CheckMinMoved(aNoSnapPnt))
+         return;
+@@ -1697,6 +1784,7 @@
+ bool SdrDragMove::EndSdrDrag(bool bCopy)
+ {
+     Hide();
++    maSmartGuides.clear();
+ 
+     if (getSdrDragView().IsInsObjPoint() || getSdrDragView().IsInsGluePoint())
+         bCopy=false;

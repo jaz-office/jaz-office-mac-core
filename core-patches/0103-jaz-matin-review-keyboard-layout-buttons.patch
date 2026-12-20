@@ -1,0 +1,140 @@
+Jaz Office 0103: Matin - "Auto Switch Keyboard Layout" and "Fix Keyboard Layout" on the Review tab
+
+Checked by Claude on the PC of Asylbek, 08.12.2026 (build 2026.12.8.2): the layout fix works (ghbdtn + Space ->
+привет, Ctrl+Z puts it back), but its switch (jaz-settings 0.32.0, Addons.xcu) is only in the Tools menu of the menu
+bar, and Jaz hides the menu bar under the ribbon - nobody can turn it off or find "Fix Keyboard Layout"; and
+Ctrl+Alt+Space can be taken by another program (on that PC the Claude app holds it system-wide).
+- Review tab of Matin, Spelling group: a fifth column - "Auto Switch Keyboard Layout" (on top, shows on / off) and
+  "Fix Keyboard Layout" (below, the selection or the word before the cursor).
+- Icons: the AutoCorrect icon and the "lower case" icon of the theme (links.txt of Colibre, Sukapura and the dark
+  ones), as for the other Jaz buttons (0092).
+- gla11y: the two buttons take their label from the command, as the other Jaz buttons (swriter.suppr).
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, solenv/sanitizers/ui/modules/swriter.suppr,
+icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt	2026-12-08 09:33:53.689480060 +0000
++++ b/icon-themes/colibre/links.txt	2026-12-08 09:33:53.782480063 +0000
+@@ -2838,3 +2838,11 @@
+ cmd/32/screenshot.png cmd/32/crop.png
+ cmd/lc_screenshot.png cmd/lc_crop.png
+ cmd/sc_screenshot.png cmd/sc_crop.png
++
++# Jaz Office 0103: keyboard layout - auto switch and fix (vnd.jaz.tools:layout-auto, layout-fix) - Review tab of Matin
++cmd/32/layout-auto.png cmd/32/autocorrectdlg.png
++cmd/lc_layout-auto.png cmd/lc_autocorrectdlg.png
++cmd/sc_layout-auto.png cmd/sc_autocorrectdlg.png
++cmd/32/layout-fix.png cmd/32/changecasetolower.png
++cmd/lc_layout-fix.png cmd/lc_changecasetolower.png
++cmd/sc_layout-fix.png cmd/sc_changecasetolower.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt	2026-12-08 09:33:53.708480061 +0000
++++ b/icon-themes/colibre_dark/links.txt	2026-12-08 09:33:53.783480063 +0000
+@@ -2823,3 +2823,11 @@
+ cmd/32/screenshot.png cmd/32/crop.png
+ cmd/lc_screenshot.png cmd/lc_crop.png
+ cmd/sc_screenshot.png cmd/sc_crop.png
++
++# Jaz Office 0103: keyboard layout - auto switch and fix (vnd.jaz.tools:layout-auto, layout-fix) - Review tab of Matin
++cmd/32/layout-auto.png cmd/32/autocorrectdlg.png
++cmd/lc_layout-auto.png cmd/lc_autocorrectdlg.png
++cmd/sc_layout-auto.png cmd/sc_autocorrectdlg.png
++cmd/32/layout-fix.png cmd/32/changecasetolower.png
++cmd/lc_layout-fix.png cmd/lc_changecasetolower.png
++cmd/sc_layout-fix.png cmd/sc_changecasetolower.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt	2026-12-08 09:33:53.729480062 +0000
++++ b/icon-themes/sukapura/links.txt	2026-12-08 09:33:53.783480063 +0000
+@@ -2858,3 +2858,11 @@
+ cmd/32/screenshot.png cmd/32/crop.png
+ cmd/lc_screenshot.png cmd/lc_crop.png
+ cmd/sc_screenshot.png cmd/sc_crop.png
++
++# Jaz Office 0103: keyboard layout - auto switch and fix (vnd.jaz.tools:layout-auto, layout-fix) - Review tab of Matin
++cmd/32/layout-auto.png cmd/32/autocorrectdlg.png
++cmd/lc_layout-auto.png cmd/lc_autocorrectdlg.png
++cmd/sc_layout-auto.png cmd/sc_autocorrectdlg.png
++cmd/32/layout-fix.png cmd/32/changecasetolower.png
++cmd/lc_layout-fix.png cmd/lc_changecasetolower.png
++cmd/sc_layout-fix.png cmd/sc_changecasetolower.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt	2026-12-08 09:33:53.750480062 +0000
++++ b/icon-themes/sukapura_dark/links.txt	2026-12-08 09:33:53.783480063 +0000
+@@ -2848,3 +2848,11 @@
+ cmd/32/screenshot.png cmd/32/crop.png
+ cmd/lc_screenshot.png cmd/lc_crop.png
+ cmd/sc_screenshot.png cmd/sc_crop.png
++
++# Jaz Office 0103: keyboard layout - auto switch and fix (vnd.jaz.tools:layout-auto, layout-fix) - Review tab of Matin
++cmd/32/layout-auto.png cmd/32/autocorrectdlg.png
++cmd/lc_layout-auto.png cmd/lc_autocorrectdlg.png
++cmd/sc_layout-auto.png cmd/sc_autocorrectdlg.png
++cmd/32/layout-fix.png cmd/32/changecasetolower.png
++cmd/lc_layout-fix.png cmd/lc_changecasetolower.png
++cmd/sc_layout-fix.png cmd/sc_changecasetolower.png
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-08 09:33:53.665480060 +0000
++++ b/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-08 09:33:53.782480063 +0000
+@@ -576,3 +576,5 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualCheck'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualSplit'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewTranslit'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewLayoutAuto'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewLayoutFix'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-08 09:33:53.633480059 +0000
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-08 09:33:53.781480063 +0000
+@@ -7553,6 +7553,52 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz103Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewLayoutAuto">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:layout-auto</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz103Box2">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewLayoutFix">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:layout-fix</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbReviewSpelling"/>
+                         </accessibility>

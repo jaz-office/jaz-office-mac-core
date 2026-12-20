@@ -1,0 +1,324 @@
+Jaz Office 0102: the music plate - bigger, transparent, a ticker for a long title, neat buttons
+
+Asylbek, 08.12.2026 (14:21, screenshot of 2026.12.8.2 with YouTube in Chrome): "make it a bit bigger - too small; the
+text narrower, and what does not fit should run like a ticker when you point at it; no white background behind it -
+transparent; and the buttons should not be such scary black diamonds".
+- Transparent: no background of its own (EnableChildTransparentMode on the tab row, ParentClipMode::NoClip,
+  SetPaintTransparent, no background in ApplySettings) - the tab row shows through.
+- Bigger: as tall as the tab row (at most 34 px instead of 28), the text in the size of the tabs (was 92 %), the
+  buttons as tall as the plate and round, the glyphs bigger (play / pause 26 % of the height, the others 22 %).
+- Narrower text: at most 210 px (the plate was up to 360 px); a title that does not fit ends with "..." and runs
+  round and round (a ticker, 30 ms, a short stop at the start) while the mouse is on it; the tip of the text only
+  tells the keys (the title is in the ticker).
+- The buttons: Color::Merge was used the wrong way round in 0097 - the shade under the mouse came out almost black
+  (the "black diamonds"). Now: anti-aliased glyphs in the colour of the text (paused - 60 %), blue under the mouse
+  on a soft round shade; the bars of pause and of previous / next are rounded.
+
+File: vcl/source/control/tabctrl.cxx
+
+--- a/vcl/source/control/tabctrl.cxx	2026-12-08 09:23:58.018461882 +0000
++++ b/vcl/source/control/tabctrl.cxx	2026-12-08 09:25:02.704463856 +0000
+@@ -51,6 +51,7 @@
+ #include <tools/poly.hxx>
+ #include <vcl/event.hxx>
+ #include <vcl/ptrstyle.hxx>
++#include <vcl/rendercontext/AntialiasingFlags.hxx>
+ #include <vcl/settings.hxx>
+ #include <vcl/timer.hxx>
+ #include <chrono>
+@@ -2274,22 +2275,40 @@
+     JazMediaPill(vcl::Window* pParent, std::function<void()> aRelayout)
+         : Control(pParent, WB_NOBORDER)
+         , maTimer("vcl JazMediaPill")
++        , maScroll("vcl JazMediaPill ticker")
+         , maRelayout(std::move(aRelayout))
+     {
++        // 0102 (Asylbek 08.12.2026: "no white background behind it - transparent"): no plate of its own, the tab
++        // row shows through
++        pParent->EnableChildTransparentMode();
++        SetParentClipMode(ParentClipMode::NoClip);
+         SetPaintTransparent(true);
++        SetBackground();
+         maTimer.SetTimeout(1000);
+         maTimer.SetInvokeHandler(LINK(this, JazMediaPill, PollHdl));
+         maTimer.Start();
++        maScroll.SetTimeout(30);
++        maScroll.SetInvokeHandler(LINK(this, JazMediaPill, ScrollHdl));
+     }
+     ~JazMediaPill() override { disposeOnce(); }
+     void dispose() override
+     {
+         maTimer.Stop();
++        maScroll.Stop();
+         maRelayout = nullptr;
+         Control::dispose();
+     }
+     bool HasMedia() const { return mbShown; }
+ 
++    /// 0102 ("the text narrower"): the width the plate wants at the height nH - the text (at most 210 px) and three
++    /// round buttons
++    tools::Long GetWantedWidth(tools::Long nH) const
++    {
++        return static_cast<tools::Long>(210 * GetDPIScaleFactor()) + 3 * nH;
++    }
++
++    void ApplySettings(vcl::RenderContext& rRenderContext) override { rRenderContext.SetBackground(); }
++
+     void Resize() override
+     {
+         Control::Resize();
+@@ -2301,48 +2320,69 @@
+         Layout();
+         const StyleSettings& rStyle = rDev.GetSettings().GetStyleSettings();
+         const Color aFace = rStyle.GetFaceColor();
+-        Color aText = rStyle.GetLabelTextColor();
++        const Color aText = rStyle.GetLabelTextColor();
++        // Color::Merge(c, n): n = 0 gives c, n = 255 keeps the colour (0097 had it the other way round - the shade
++        // under the mouse came out almost black: "scary black diamonds")
+         Color aQuiet = aText;
+-        aQuiet.Merge(aFace, 100); // quiet, as asked: the text is half-way to the background
++        aQuiet.Merge(aFace, 150); // a pause: ~60 % of the text colour
+         Color aHover = aFace;
+-        aHover.Merge(aText, aFace.IsDark() ? 40 : 24);
++        aHover.Merge(aText, 226); // a soft shade of the text over the tab row
++        const Color aAccent = rStyle.GetHighlightColor();
+ 
+         rDev.Push(vcl::PushFlags::FONT | vcl::PushFlags::TEXTCOLOR | vcl::PushFlags::LINECOLOR
+-                  | vcl::PushFlags::FILLCOLOR);
+-        vcl::Font aFont = rStyle.GetLabelFont();
+-        aFont.SetFontHeight(aFont.GetFontHeight() * 92 / 100);
++                  | vcl::PushFlags::FILLCOLOR | vcl::PushFlags::CLIPREGION);
++        const AntialiasingFlags eOldAA = rDev.GetAntialiasing();
++        rDev.SetAntialiasing(eOldAA | AntialiasingFlags::Enable);
++        vcl::Font aFont = rStyle.GetLabelFont(); // 0102: the size of the tabs (0097: 92 % - "too small")
+         aFont.SetTransparent(true);
+         rDev.SetFont(aFont);
+ 
+-        // hover: a soft rounded plate under the button or the text
+-        if (mnHot >= 0)
++        // under the mouse: a soft circle under a button, a soft rounded plate under the text
++        rDev.SetLineColor();
++        rDev.SetFillColor(aHover);
++        if (mnHot >= 0 && mnHot <= 2)
++            rDev.DrawEllipse(maButton[mnHot]);
++        else if (mnHot == 3)
+         {
+-            const tools::Rectangle& rHot = mnHot == 3 ? maTextRect : maButton[mnHot];
+-            const tools::Long nRound = rHot.GetHeight() / 2;
+-            rDev.SetLineColor();
+-            rDev.SetFillColor(aHover);
+-            rDev.DrawRect(rHot, nRound, nRound);
++            const tools::Long nRound = maTextRect.GetHeight() / 2;
++            rDev.DrawRect(maTextRect, nRound, nRound);
+         }
+ 
+-        // the note and what plays
+-        OUString aLine = u"\u266A  "_ustr + lcl_JazAppName(maApp);
++        // the note and what plays; a line that does not fit runs (a ticker) while the mouse is on it
++        OUString aLine = u"♪  "_ustr + lcl_JazAppName(maApp);
+         if (!maTitle.isEmpty())
+-            aLine += u" \u00B7 "_ustr + maTitle;
++            aLine += u" · "_ustr + maTitle;
+         rDev.SetTextColor(mbPlaying ? aText : aQuiet);
+-        const tools::Long nTextW = maTextRect.GetWidth() - 8;
+-        if (nTextW > 20)
+-        {
+-            const OUString aShown = rDev.GetEllipsisString(aLine, nTextW);
+-            rDev.DrawText(Point(maTextRect.Left() + 4, maTextRect.Top() + (maTextRect.GetHeight() - rDev.GetTextHeight()) / 2), aShown);
++        const tools::Long nPad = std::max<tools::Long>(4, maTextRect.GetHeight() / 3);
++        const tools::Rectangle aClip(Point(maTextRect.Left() + nPad, maTextRect.Top()),
++                                     Point(maTextRect.Right() - nPad / 2, maTextRect.Bottom()));
++        mnLineWidth = rDev.GetTextWidth(aLine);
++        mnClipWidth = aClip.GetWidth();
++        const tools::Long nY = maTextRect.Top() + (maTextRect.GetHeight() - rDev.GetTextHeight()) / 2;
++        if (mnClipWidth > 20)
++        {
++            if (mnLineWidth <= mnClipWidth)
++                rDev.DrawText(Point(aClip.Left(), nY), aLine);
++            else if (mnHot == 3)
++            {
++                rDev.SetClipRegion(vcl::Region(aClip));
++                const tools::Long x = aClip.Left() - mnScroll;
++                rDev.DrawText(Point(x, nY), aLine);
++                rDev.DrawText(Point(x + mnLineWidth + TickerGap(), nY), aLine);
++                rDev.SetClipRegion();
++            }
++            else
++                rDev.DrawText(Point(aClip.Left(), nY), rDev.GetEllipsisString(aLine, mnClipWidth));
+         }
+ 
+-        // previous, play / pause, next
++        // previous, play / pause, next - the colour of the text, blue under the mouse
+         rDev.SetLineColor();
+         for (int i = 0; i < 3; ++i)
+         {
+-            rDev.SetFillColor(mnHot == i ? aText : aQuiet);
++            rDev.SetFillColor(mnHot == i ? aAccent : (mbPlaying ? aText : aQuiet));
+             DrawIcon(rDev, i, maButton[i]);
+         }
++        rDev.SetAntialiasing(eOldAA);
+         rDev.Pop();
+     }
+ 
+@@ -2352,6 +2392,12 @@
+         if (nHot != mnHot)
+         {
+             mnHot = nHot;
++            mnScroll = 0;
++            mnScrollWait = 15; // the ticker starts after a moment
++            if (mnHot == 3)
++                maScroll.Start();
++            else
++                maScroll.Stop();
+             SetPointer(nHot >= 0 && nHot <= 2 ? PointerStyle::RefHand : PointerStyle::Arrow);
+             Invalidate();
+         }
+@@ -2381,17 +2427,10 @@
+             const int n = HitTest(aPos);
+             if (n >= 0)
+             {
++                // 0102: the text shows the whole title itself (the ticker) - the tip only tells the keys
+                 const tools::Rectangle& rRect = n == 3 ? maTextRect : maButton[n];
+                 const tools::Rectangle aScreen(OutputToScreenPixel(rRect.TopLeft()), rRect.GetSize());
+-                if (n == 3)
+-                {
+-                    OUString aHelp = lcl_JazAppName(maApp);
+-                    if (!maTitle.isEmpty())
+-                        aHelp += u": "_ustr + maTitle;
+-                    Help::ShowBalloon(this, rHEvt.GetMousePosPixel(), aScreen, aHelp + u"\n"_ustr + lcl_JazMediaText(3));
+-                }
+-                else
+-                    Help::ShowQuickHelp(this, aScreen, lcl_JazMediaText(n));
++                Help::ShowQuickHelp(this, aScreen, lcl_JazMediaText(n));
+                 return;
+             }
+         }
+@@ -2400,6 +2439,7 @@
+ 
+ private:
+     AutoTimer maTimer;
++    AutoTimer maScroll;
+     std::function<void()> maRelayout;
+     OUString maApp;
+     OUString maTitle;
+@@ -2411,20 +2451,25 @@
+     std::chrono::steady_clock::time_point maLastSound;
+     tools::Rectangle maButton[3];
+     tools::Rectangle maTextRect;
++    tools::Long mnScroll = 0;     // 0102: how far the ticker has run
++    int mnScrollWait = 0;         // ticks to wait before it runs (at the start and after each round)
++    tools::Long mnLineWidth = 0;  // the width of the line and of its place, from the last paint
++    tools::Long mnClipWidth = 0;
++
++    tools::Long TickerGap() const { return std::max<tools::Long>(24, maTextRect.GetHeight() * 2); }
+ 
+     void Layout()
+     {
++        // 0102: the buttons are as tall as the plate (round, 0097: two pixels smaller and square)
+         const Size aSize = GetOutputSizePixel();
+-        const tools::Long nH = aSize.Height();
+-        const tools::Long nBtn = std::max<tools::Long>(8, std::min<tools::Long>(nH - 2, nH));
+-        const tools::Long nTop = (nH - nBtn) / 2;
+-        tools::Long nX = aSize.Width() - 2 - 3 * nBtn;
++        const tools::Long nBtn = std::max<tools::Long>(12, aSize.Height());
++        tools::Long nX = aSize.Width() - 3 * nBtn;
+         for (int i = 0; i < 3; ++i)
+         {
+-            maButton[i] = tools::Rectangle(Point(nX, nTop), Size(nBtn, nBtn));
++            maButton[i] = tools::Rectangle(Point(nX, (aSize.Height() - nBtn) / 2), Size(nBtn, nBtn));
+             nX += nBtn;
+         }
+-        maTextRect = tools::Rectangle(Point(0, nTop), Size(std::max<tools::Long>(0, maButton[0].Left() - 4), nBtn));
++        maTextRect = tools::Rectangle(Point(0, maButton[0].Top()), Size(std::max<tools::Long>(0, maButton[0].Left() - 2), nBtn));
+     }
+ 
+     int HitTest(const Point& rPos)
+@@ -2438,9 +2483,10 @@
+ 
+     void DrawIcon(vcl::RenderContext& rDev, int nWhich, const tools::Rectangle& rBox)
+     {
++        // 0102: bigger glyphs with soft edges (anti-aliased), the bars rounded; no dark disc behind them
+         const Point aC = rBox.Center();
+-        const tools::Long k = std::max<tools::Long>(3, rBox.GetHeight() / 5); // half the size of the icon
+-        const tools::Long w = std::max<tools::Long>(1, k / 3);                // a bar
++        const tools::Long k = std::max<tools::Long>(4, rBox.GetHeight() * (nWhich == 1 ? 26 : 22) / 100); // half the icon
++        const tools::Long w = std::max<tools::Long>(2, k * 2 / 5);                                           // a bar
+         auto triangle = [&](tools::Long x1, tools::Long x2) // a triangle from x1 (the flat side) to x2 (the point)
+         {
+             tools::Polygon aPoly(3);
+@@ -2449,28 +2495,54 @@
+             aPoly.SetPoint(Point(x1, aC.Y() + k), 2);
+             rDev.DrawPolygon(aPoly);
+         };
++        auto bar = [&](tools::Long x)
++        {
++            rDev.DrawRect(tools::Rectangle(Point(x, aC.Y() - k), Size(w, 2 * k + 1)), w / 2, w / 2);
++        };
+         if (nWhich == 0) // |<
+         {
+-            rDev.DrawRect(tools::Rectangle(Point(aC.X() - k, aC.Y() - k), Size(w + 1, 2 * k + 1)));
++            bar(aC.X() - k);
+             triangle(aC.X() + k, aC.X() - k + w);
+         }
+         else if (nWhich == 2) // >|
+         {
+             triangle(aC.X() - k, aC.X() + k - w);
+-            rDev.DrawRect(tools::Rectangle(Point(aC.X() + k - w, aC.Y() - k), Size(w + 1, 2 * k + 1)));
++            bar(aC.X() + k - w);
+         }
+         else if (mbPlaying) // ||
+         {
+-            rDev.DrawRect(tools::Rectangle(Point(aC.X() - k + w, aC.Y() - k), Size(w + 2, 2 * k + 1)));
+-            rDev.DrawRect(tools::Rectangle(Point(aC.X() + k - 2 * w - 1, aC.Y() - k), Size(w + 2, 2 * k + 1)));
++            bar(aC.X() - k + w / 2);
++            bar(aC.X() + k - w - w / 2);
+         }
+-        else // >
+-            triangle(aC.X() - k + w, aC.X() + k);
++        else // > - a little to the right, so that it looks centred
++            triangle(aC.X() - k * 3 / 4, aC.X() + k + k / 4);
+     }
+ 
+     DECL_LINK(PollHdl, Timer*, void);
++    DECL_LINK(ScrollHdl, Timer*, void);
+ };
+ 
++IMPL_LINK_NOARG(JazMediaPill, ScrollHdl, Timer*, void)
++{
++    if (isDisposed() || mnHot != 3 || mnLineWidth <= mnClipWidth)
++    {
++        maScroll.Stop();
++        return;
++    }
++    if (mnScrollWait > 0)
++    {
++        --mnScrollWait;
++        return;
++    }
++    mnScroll += std::max<tools::Long>(1, static_cast<tools::Long>(GetDPIScaleFactor() + 0.5));
++    if (mnScroll >= mnLineWidth + TickerGap())
++    {
++        mnScroll = 0;
++        mnScrollWait = 40; // a short stop when the line is back at its start
++    }
++    Invalidate(maTextRect);
++}
++
+ IMPL_LINK_NOARG(JazMediaPill, PollHdl, Timer*, void)
+ {
+     if (isDisposed())
+@@ -2751,9 +2823,11 @@
+         const double fScale = GetDPIScaleFactor();
+         const tools::Long nGap = static_cast<tools::Long>(16 * fScale);
+         const tools::Long nRight = nWidth - nHamburgerWidth - nGap / 2;
+-        const tools::Long nW = std::min<tools::Long>(nRight - nTabsRight - nGap, static_cast<tools::Long>(360 * fScale));
+-        const tools::Long nH = std::min<tools::Long>(m_nHeaderHeight - 4, static_cast<tools::Long>(28 * fScale));
+-        if (pPill->HasMedia() && nW >= static_cast<tools::Long>(150 * fScale) && nH >= 12)
++        // 0102 ("make it a bit bigger - too small; the text narrower"): as tall as the tab row (at most 34 px), the
++        // text at most 210 px - a longer title runs when the mouse is on it
++        const tools::Long nH = std::min<tools::Long>(m_nHeaderHeight, static_cast<tools::Long>(34 * fScale));
++        const tools::Long nW = std::min<tools::Long>(nRight - nTabsRight - nGap, pPill->GetWantedWidth(nH));
++        if (pPill->HasMedia() && nW >= 3 * nH + static_cast<tools::Long>(70 * fScale) && nH >= 12)
+         {
+             pPill->SetPosSizePixel(Point(nRight - nW, (m_nHeaderHeight - nH) / 2), Size(nW, nH));
+             pPill->Show();

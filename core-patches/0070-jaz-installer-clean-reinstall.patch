@@ -1,0 +1,70 @@
+Jaz Office 0070: reinstalling over an installed Jaz Office - files always laid down, no Explorer extension
+
+Asylbek, 02.12.2026: "if something stays open (browser, Telegram, Claude), setup says it will restart the
+computer, at the end it does not; Jaz starts old, after the reboot not everything works". Two causes:
+1. All Jaz builds have the same version 26.8.2.2. RemoveExistingProducts runs early (sequence 675): the old
+   product is removed first, files in use are only scheduled for deletion at the reboot, and the new product
+   with REINSTALLMODE "omus" does not copy a file of the same version that is still in place - so after the
+   reboot such files are missing. Now REINSTALLMODE = emus: a file of an equal or older version is always
+   replaced (a file in use is replaced at the reboot, after the scheduled deletion of the old one). "e", not
+   "a": a newer shared system file is never downgraded.
+2. The Windows Explorer extension (thumbnails and properties of ODF files, shlxthdl/ooofilt/propertyhdl) is
+   loaded by Explorer and by every Open/Save dialog of any program - browsers, Telegram, Claude - so its files
+   are almost always in use. 0040 stopped installing it on new computers, but an upgrade kept it (feature
+   states migrate). Now the feature has level 0 (Condition table): it is not installed and an upgrade removes
+   it; an administrator can still keep it with JAZ_EXPLOREREXT=1.
+Plus: the new setup program "Jaz Office ... .exe" (modules\setup, jazsetup.exe) moves files that are in use
+out of the installation folder before it removes the old version, so nothing is left to replace at a reboot,
+and then passes JAZ_SETUP_SAFE=1: the check "Jaz Office is running" (0052) is skipped then, because the
+running old Jaz Office keeps its moved files and the new one is installed complete.
+
+Files: instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt, InstallE.idt, InstallU.idt,
+Condition.idt (new)
+
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/Condition.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/Condition.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Condition.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Condition.idt
+@@ -0,0 +1,4 @@
++Feature_	Level	Condition
++s38	i2	S255
++Condition	Feature_	Level
++gm_o_Winexplorerext	0	Not JAZ_EXPLOREREXT
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallE.idt
+@@ -21,7 +21,7 @@
+ InstallValidate		650
+ ISInitAllUsers	Not Installed And Privileged	525
+ IsolateComponents		450
+-JazRunningError	JAZRUNNING And Not REMOVE="ALL"	557
++JazRunningError	JAZRUNNING And Not REMOVE="ALL" And Not JAZ_SETUP_SAFE	557
+ LaunchConditions		50
+ MigrateFeatureStates		600
+ MoveFiles		1900
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/InstallU.idt
+@@ -11,7 +11,7 @@
+ InstallWelcome	Not Installed	650
+ ISInitAllUsers	Not Installed And Privileged	575
+ IsolateComponents		500
+-JazRunningError	JAZRUNNING And Not REMOVE="ALL"	557
++JazRunningError	JAZRUNNING And Not REMOVE="ALL" And Not JAZ_SETUP_SAFE	557
+ LaunchConditions		50
+ MaintenanceWelcome	Installed And Not RESUME And Not Preselected And Not PATCH	750
+ MigrateFeatureStates		600
+diff -ruN a/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt b/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
+@@ -39,9 +39,10 @@
+ ProgressType2	installed
+ ProgressType3	installs
+ Quickstarterlinkname	QUICKSTARTERLINKNAMETEMPLATE
++REINSTALLMODE	emus
+ RebootYesNo	Yes
+ ReinstallModeText	omus
+-SecureCustomProperties	NEWPRODUCTS;OLDPRODUCTS;WINMAJORVER;INSTALLLOCATION;TARGETDIR;COMPANYNAME;USERNAME;ALLUSERSPROFILE;USERPROFILE;LANG_SELECTED;APP_SELECTED;FILETYPEDIALOGUSED;SOURCEDIR;ROOTDRIVE;REGISTER_XLW;REGISTER_VST;REGISTER_VSD;CREATEDESKTOPLINK;SELECT_WORD;SELECT_EXCEL;SELECT_POWERPOINT;SELECT_VISIO
++SecureCustomProperties	NEWPRODUCTS;OLDPRODUCTS;WINMAJORVER;INSTALLLOCATION;TARGETDIR;COMPANYNAME;USERNAME;ALLUSERSPROFILE;USERPROFILE;LANG_SELECTED;APP_SELECTED;FILETYPEDIALOGUSED;SOURCEDIR;ROOTDRIVE;REGISTER_XLW;REGISTER_VST;REGISTER_VSD;CREATEDESKTOPLINK;SELECT_WORD;SELECT_EXCEL;SELECT_POWERPOINT;SELECT_VISIO;JAZ_SETUP_SAFE;JAZ_EXPLOREREXT
+ SetupType	Typical
+ SELECT_WORD	0
+ SELECT_EXCEL	0

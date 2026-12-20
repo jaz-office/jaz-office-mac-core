@@ -1,0 +1,95 @@
+Jaz Office 0049: the installer asks "Who will use Jaz Office" - all users or only me
+
+The old LibreOffice window CustomerInformation (name, organisation and "Install this application for")
+was not used any more. It is back after the welcome window (and the licence, if shown), without the
+name and organisation fields: title "Who will use [ProductName]", the choice "Anyone who uses this
+computer (all users)" (default, ALLUSERS=1) or "Only for me" (ALLUSERS empty: Start menu, desktop
+shortcuts and file types only for this user; the files still go to Program Files, so administrator
+rights are needed in both cases). The window is skipped when it cannot be used (no administrator
+rights or the same version already installed - ControlCondition hides its buttons then).
+Silent and Active Directory installations are not affected: they install for all users.
+Russian and Kazakh texts: build\core\jaz-names.ps1 (by key OOO_CONTROL_38, OOO_CONTROL_40).
+New pictures of the wizard with Jaz ornaments: overlay/instsetoo_native/inc_common/windows/msi_templates/Binary.
+
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Control.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Control.idt
+@@ -44,17 +44,13 @@
+ CustomerInformation	Back	PushButton	264	243	66	17	3		OOO_CONTROL_32	Next	
+ CustomerInformation	Banner	Bitmap	0	0	474	44	1		BannerBmp		
+ CustomerInformation	BannerLine	Line	0	44	474	0	1				
+-CustomerInformation	Cancel	PushButton	401	243	66	17	3		OOO_CONTROL_35	NameLabel	
+-CustomerInformation	CompanyEdit	Edit	21	105	420	19	3	COMPANYNAME	OOO_CONTROL_36	RadioGroup	
+-CustomerInformation	CompanyLabel	Text	21	89	175	17	3		OOO_CONTROL_37	CompanyEdit	
++CustomerInformation	Cancel	PushButton	401	243	66	17	3		OOO_CONTROL_35	RadioGroup	
+ CustomerInformation	DlgDesc	Text	21	23	372	25	65539		OOO_CONTROL_38		
+ CustomerInformation	DlgLine	Line	0	234	474	0	1				
+-CustomerInformation	DlgRadioGroupText	Text	21	161	400	14	3		OOO_CONTROL_39		
++CustomerInformation	DlgRadioGroupText	Text	21	60	400	14	3		OOO_CONTROL_39		
+ CustomerInformation	DlgTitle	Text	13	6	380	25	65539		OOO_CONTROL_40		
+-CustomerInformation	NameEdit	Edit	21	69	420	19	3	USERNAME	OOO_CONTROL_41	CompanyLabel	
+-CustomerInformation	NameLabel	Text	21	52	175	10	3		OOO_CONTROL_42	NameEdit	
+ CustomerInformation	Next	PushButton	330	243	66	17	3		OOO_CONTROL_43	Cancel	
+-CustomerInformation	RadioGroup	RadioButtonGroup	21	170	400	50	3	ApplicationUsers		Back	
++CustomerInformation	RadioGroup	RadioButtonGroup	21	76	400	50	3	ApplicationUsers		Back	
+ CustomSetup	Back	PushButton	264	243	66	17	3		OOO_CONTROL_46	Next	
+ CustomSetup	Banner	Bitmap	0	0	474	44	1		BannerBmp		
+ CustomSetup	BannerLine	Line	0	44	474	0	1				
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/ControlE.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/ControlE.idt
+@@ -58,11 +58,13 @@
+ InstallWelcome	Back	NewDialog	SplashBitmap	Display_IsBitmapDlg	1
+ InstallWelcome	Cancel	SpawnDialog	CancelSetup	1	0
+ InstallWelcome	Next	NewDialog	LicenseAgreement	HIDEEULA <> 1	0
+-InstallWelcome	Next	NewDialog	SetupType	HIDEEULA = 1	0
++InstallWelcome	Next	NewDialog	CustomerInformation	HIDEEULA = 1 AND Privileged AND ProductState < 1	0
++InstallWelcome	Next	NewDialog	SetupType	HIDEEULA = 1 AND NOT (Privileged AND ProductState < 1)	0
+ LanguageInfo1	OK	EndDialog	Return	1	0
+ LicenseAgreement	Back	NewDialog	InstallWelcome	1	0
+ LicenseAgreement	Cancel	SpawnDialog	CancelSetup	1	0
+-LicenseAgreement	Next	NewDialog	SetupType	AgreeToLicense = "Yes"	0
++LicenseAgreement	Next	NewDialog	CustomerInformation	AgreeToLicense = "Yes" AND Privileged AND ProductState < 1	0
++LicenseAgreement	Next	NewDialog	SetupType	AgreeToLicense = "Yes" AND NOT (Privileged AND ProductState < 1)	0
+ MaintenanceType	Back	NewDialog	MaintenanceWelcome	1	0
+ MaintenanceType	Cancel	SpawnDialog	CancelSetup	1	0
+ MaintenanceType	Next	[ProgressType0]	Modify	_IsMaintenance = "Change"	2
+@@ -130,8 +132,9 @@
+ SetupResume	Cancel	SpawnDialog	CancelSetup	1	0
+ SetupResume	Next	EndDialog	Return	OutOfNoRbDiskSpace <> 1	0
+ SetupResume	Next	NewDialog	OutOfSpace	OutOfNoRbDiskSpace = 1	0
+-SetupType	Back	NewDialog	LicenseAgreement	HIDEEULA <> 1	1
+-SetupType	Back	NewDialog	InstallWelcome	HIDEEULA = 1	1
++SetupType	Back	NewDialog	CustomerInformation	Privileged AND ProductState < 1	1
++SetupType	Back	NewDialog	LicenseAgreement	HIDEEULA <> 1 AND NOT (Privileged AND ProductState < 1)	1
++SetupType	Back	NewDialog	InstallWelcome	HIDEEULA = 1 AND NOT (Privileged AND ProductState < 1)	1
+ SetupType	Cancel	SpawnDialog	CancelSetup	1	0
+ SetupType	Next	NewDialog	CustomSetup	_IsSetupTypeMin = "Custom"	0
+ SetupType	Next	[FILETYPEDIALOGUSED]	0	_IsSetupTypeMin <> "Custom"	5
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Dialog.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Dialog.idt
+@@ -6,7 +6,7 @@
+ AdminWelcome	50	50	474	266	3	[ProductName] - [STR_INSTALLATION_WIZARD]	Next	Next	Cancel
+ ApplicationInfo1	50	50	300	104	3	[ProductName]  - [STR_INSTALLATION_WIZARD]	OK	OK	OK
+ CancelSetup	50	50	260	104	3	[ProductName] [Setup]	No	No	No
+-CustomerInformation	50	50	474	266	3	[ProductName] - [STR_INSTALLATION_WIZARD]	NameLabel	Next	Cancel
++CustomerInformation	50	50	474	266	3	[ProductName] - [STR_INSTALLATION_WIZARD]	RadioGroup	Next	Cancel
+ CustomSetup	50	50	474	266	35	[ProductName] - [STR_INSTALLATION_WIZARD]	Tree	Next	Cancel
+ CustomSetupTips	50	50	474	266	3	[ProductName] - [STR_INSTALLATION_WIZARD]	OK	OK	OK
+ DiskSpaceRequirements	50	50	474	266	3	[ProductName] - [STR_INSTALLATION_WIZARD]	OK	OK	OK
+--- a/instsetoo_native/inc_openoffice/windows/msi_languages/Control.ulf
++++ b/instsetoo_native/inc_openoffice/windows/msi_languages/Control.ulf
+@@ -101,13 +101,13 @@
+ en-US = "&Organization:"
+ 
+ [OOO_CONTROL_38]
+-en-US = "Please enter your information."
++en-US = "Choose who will use [ProductName] on this computer."
+ 
+ [OOO_CONTROL_39]
+ en-US = "Install this application for:"
+ 
+ [OOO_CONTROL_40]
+-en-US = "{&DialogDefaultBold}User Information"
++en-US = "{&DialogDefaultBold}Who will use [ProductName]"
+ 
+ [OOO_CONTROL_41]
+ en-US = "{\DialogDefault}{50}"

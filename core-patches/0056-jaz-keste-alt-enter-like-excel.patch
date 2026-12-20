@@ -1,0 +1,38 @@
+Jaz Office 0056: Keste - Alt+Enter is a new line in the cell, Ctrl+Enter fills the selected cells, as in Excel
+
+Testing No 11 (19.11.2026): in Microsoft Excel Alt+Enter starts a new line inside the cell and Ctrl+Enter puts the
+same input into all selected cells; LibreOffice Calc had them the other way round (Ctrl+Enter - new line,
+Alt+Enter - fill the selection), and the shortcut settings cannot change it - it is the code of the cell input.
+For people coming from Excel (accountants of Ulytau Group) the habit is strong.
+Now, while typing in a cell or in the input line: Alt+Enter - new line; Ctrl+Enter - the input goes into every
+selected cell (ScEnterMode::BLOCK, as Alt+Enter did); Ctrl+Shift+Enter - array formula (unchanged); Shift+Enter in
+the input line - new line (unchanged), in the cell - enter and move up (unchanged). Other Alt combinations with
+Enter keep filling the selection. File: sc/source/ui/app/inputhdl.cxx (ScInputHandler::KeyInput)
+
+--- a/sc/source/ui/app/inputhdl.cxx
++++ b/sc/source/ui/app/inputhdl.cxx
+@@ -3988,9 +3988,10 @@
+     switch ( nCode )
+     {
+         case KEY_RETURN:
+-            // New line when in the input line and Shift/Ctrl-Enter is pressed,
+-            // or when in a cell and Ctrl-Enter is pressed.
+-            if ((pInputWin && bInputLine && bControl != bShift) || (!bInputLine && bControl && !bShift))
++            // Jaz Office (Keste), as in Microsoft Excel: Alt+Enter - a new line in the cell or in the input
++            // line, Ctrl+Enter - the same input into all selected cells (LibreOffice had them the other way
++            // round). Shift+Enter in the input line stays a new line.
++            if ((bAlt && !bControl && !bShift) || (pInputWin && bInputLine && bShift && !bControl && !bAlt))
+             {
+                 bDoEnter = true;
+             }
+@@ -4009,8 +4010,8 @@
+                 ScEnterMode nMode = ScEnterMode::NORMAL;
+                 if ( bShift && bControl )
+                     nMode = ScEnterMode::MATRIX;
+-                else if ( bAlt )
+-                    nMode = ScEnterMode::BLOCK;
++                else if ( bControl || bAlt )
++                    nMode = ScEnterMode::BLOCK;   // Jaz Office: Ctrl+Enter, as in Excel
+                 EnterHandler( nMode );
+ 
+                 if (pActiveViewSh)

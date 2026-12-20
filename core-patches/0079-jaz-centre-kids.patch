@@ -1,0 +1,190 @@
+Jaz Office 0079: Centre - Jaz Kids next to the programs, grey until downloaded; "Remove Jaz Kids" in the "⋯" menu
+
+Asylbek, 04.12.2026: "Jaz Kids is installed separately from Jaz Office, downloaded from Jaz Hub - only a bought
+Jaz Office can call it; on the home page a Jaz Kids button: grey while not downloaded, then a launcher; in the
+view menu of the home page - remove the Jaz Kids button, some people do not want it".
+- The Create tile (Matin, Keste, Korme, Qujat, Joba, Esep) gets "Jaz Kids" with a new icon (a star). It is grey
+  (icon under a half transparent veil, grey name) with the second line "Download" (bought licence) or "Gift with
+  Jaz Office" (trial) until Jaz Kids is installed; then it is a normal button. A click dispatches
+  vnd.jaz.tools:kids: jaz-settings 0.17.0 (jaz_kids.py) starts Jaz Kids, or downloads it from jazhub.kz for a
+  bought licence (signed description of releases + SHA-256) and installs it for the user, or tells that it is a
+  gift with a bought Jaz Office and offers to enter the key.
+- The state comes from the record "kids" of CentreBento (ready / get / locked / hidden); without the record (the
+  corporate editions, policy Kids\Disable) there is no button and no menu item. The Centre reads CentreBento every
+  3 seconds, so the button turns from grey to normal by itself after the installation.
+- The "⋯" menu at the top right gets "Remove Jaz Kids from the home page" / "Show Jaz Kids on the home page"
+  (vnd.jaz.tools:kids-hide / kids-show, labels from the records "t" menu_kids_hide / menu_kids_show).
+- A small badge "For kids" (orange; grey while not installed) at the right of the second line of the button -
+  feedback of 04.12.2026 ("a badge Kids/Bonus on the tile"); the label comes from the record "t" kids_badge.
+- In a low window the row that does not fit is not drawn (before, a third row of buttons could be cut in half).
+
+Files: sfx2/source/dialog/backingwindow.cxx, sfx2/uiconfig/ui/startcenter.ui
+
+diff -ruN a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1362,6 +1362,8 @@
+         { u"folder", { Color(0xED, 0xBE, 0x4A), Color(0xC2, 0x8C, 0x10), u"M3 6h6l2 2h10v11H3z" } },
+         // 0077: document chains - three linked sheets (request -> contract -> act)
+         { u"chain", { Color(0x3C, 0xC1, 0x73), Color(0x16, 0x82, 0x43), u"M3 5h6v6H3zM15 5h6v6h-6zM9 15h6v6H9zM9 8h6M18 11v4h-3M6 11v4h3" } },
++        // 0079: Jaz Kids - a star (the gift for the children)
++        { u"kids", { Color(0xFF, 0xB3, 0x47), Color(0xE0, 0x6A, 0x1B), u"M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z" } },
+         { u"other", { Color(0x9C, 0x8A, 0xDE), Color(0x6E, 0x4F, 0xC9), u"M7 3h7l4 4v14H7zM14 3v4h4" } },
+     };
+     auto it = aIcons.find(aName);
+@@ -1461,6 +1463,9 @@
+     bool bTaxPinned = false;    // VCLSettings/Jaz/CentreTaxPinned, set by BackingWindow after Parse
+     OUString aSeasonChosen;     // VCLSettings/Jaz/CentreSeason: the season chosen with the dots (empty - calendar)
+     OUString aDeadlinesMore;
++    // 0079: Jaz Kids (jaz-settings, record "kids": ready - installed, get - to download for a bought licence,
++    // locked - a gift with a bought licence, hidden - removed from the home page by the person; no record - not here)
++    OUString aKids;
+     OUString aStatus;
+     std::vector<Doc> aDocs;
+     std::vector<std::pair<OUString, OUString>> aLanguages; // id, short name
+@@ -1556,6 +1561,8 @@
+                 aNew.push_back(jazField(f, 1));
+             else if (aType == "months")
+                 aMonths.assign(f.begin() + 1, f.end());
++            else if (aType == "kids")
++                aKids = jazField(f, 1);
+         }
+         for (sal_Int32 nIndex = 0; nIndex >= 0 && aTemplates.size() < 10;)
+         {
+@@ -2866,6 +2873,8 @@
+         {
+             std::u16string_view aKind, aApp, aAction;
+             OUString aName;
++            OUString aSub;      // 0079: the second line instead of aApp (Jaz Kids: "Download", "Gift")
++            bool bDim = false;  // 0079: grey - Jaz Kids is not installed yet
+         };
+         std::vector<Item> aItems{
+             { u"matin", u"Matin", u"new:writer", mrModel.T(u"new_doc"_ustr, u"Document"_ustr) },
+@@ -2877,6 +2886,18 @@
+         if (mrModel.bJoba)
+             aItems.push_back({ u"joba", u"Joba", u"joba:new", mrModel.T(u"new_project"_ustr, u"Project"_ustr) });
+         aItems.push_back({ u"esep", u"Esep", u"esep", mrModel.T(u"new_report"_ustr, u"Report"_ustr) });
++        // 0079: Jaz Kids next to the programs - grey until it is downloaded (only with a bought licence)
++        if (mrModel.aKids == "ready" || mrModel.aKids == "get" || mrModel.aKids == "locked")
++        {
++            Item aKids{ u"kids", u"Kids", u"kids", mrModel.T(u"kids"_ustr, u"Jaz Kids"_ustr) };
++            if (mrModel.aKids != "ready")
++            {
++                aKids.bDim = true;
++                aKids.aSub = mrModel.aKids == "get" ? mrModel.T(u"kids_get"_ustr, u"Download"_ustr)
++                                                    : mrModel.T(u"kids_locked"_ustr, u"Gift with Jaz Office"_ustr);
++            }
++            aItems.push_back(aKids);
++        }
+         const int nCols = r.GetWidth() >= P(560) ? 3 : r.GetWidth() >= P(300) ? 2 : 1;
+         const int nRows = (int(aItems.size()) + nCols - 1) / nCols;
+         const tools::Long nGap = P(8), w = (r.GetWidth() - (nCols - 1) * nGap) / nCols;
+@@ -2886,18 +2907,45 @@
+             const Item& rItem = aItems[i];
+             const tools::Rectangle b(Point(r.Left() + tools::Long(i % nCols) * (w + nGap), y + tools::Long(i / nCols) * (h + nGap)),
+                                      Size(w, h));
+-            const bool bHot = Hot(b, OUString(rItem.aAction), rItem.aName + " (" + rItem.aApp + ")");
++            if (b.Bottom() > r.Bottom() + P(6))
++                break;          // 0079: a low window - the last row (Jaz Kids) does not fit, no half-drawn buttons
++            const OUString aSub(rItem.aSub.isEmpty() ? OUString(rItem.aApp) : rItem.aSub);
++            const bool bHot = Hot(b, OUString(rItem.aAction), rItem.aName + " (" + aSub + ")");
+             const Color aBack(bHot ? mp.aHover : mp.aSoft);
+             jazFill(rDev, jazRoundRect(jazRange(b), P(12)), aBack);
+             if (mp.bPlain)
+                 jazOutline(rDev, jazRoundRect(jazRange(b), P(12)), mp.aText);
+             const tools::Long nIcon = std::min<tools::Long>(P(32), h - P(10));
+-            DrawIcon(rDev, rItem.aKind, Point(b.Left() + P(9), b.Top() + (h - nIcon) / 2), nIcon, aBack);
++            const Point aIconAt(b.Left() + P(9), b.Top() + (h - nIcon) / 2);
++            DrawIcon(rDev, rItem.aKind, aIconAt, nIcon, aBack);
++            if (rItem.bDim)
++            {
++                // 0079: grey icon - the background colour over it, half transparent
++                auto popIt = rDev.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
++                rDev.SetLineColor();
++                rDev.SetFillColor(aBack);
++                rDev.DrawTransparent(tools::PolyPolygon(tools::Polygon(tools::Rectangle(aIconAt, Size(nIcon, nIcon)))), 35);
++            }
+             const tools::Long tx = b.Left() + P(9) + nIcon + P(9);
++            tools::Long nSubRight = b.Right() - P(4);
++            if (rItem.aKind == u"kids")
++            {
++                // 0079: a small badge "For kids" at the right of the second line (feedback 04.12: "badge Kids/Bonus")
++                const OUString aBadge(mrModel.T(u"kids_badge"_ustr, u"For kids"_ustr));
++                const tools::Long nBw = TextWidth(rDev, aBadge, 9.5, WEIGHT_BOLD) + P(12), nBh = P(16);
++                if (b.Right() - P(6) - nBw > tx + P(30))
++                {
++                    const tools::Rectangle aPill(Point(b.Right() - P(6) - nBw, b.Bottom() - P(5) - nBh), Size(nBw, nBh));
++                    jazFill(rDev, jazRoundRect(jazRange(aPill), P(8)), rItem.bDim ? mp.aText2 : Color(0xE0, 0x6A, 0x1B));
++                    Text(rDev, aPill, aBadge, 9.5, WEIGHT_BOLD, COL_WHITE, DrawTextFlags::Center | DrawTextFlags::VCenter);
++                    nSubRight = aPill.Left() - P(4);
++                }
++            }
+             Text(rDev, tools::Rectangle(Point(tx, b.Top() + P(4)), Point(b.Right() - P(4), b.Center().Y() + P(1))),
+-                 rItem.aName, 13, WEIGHT_SEMIBOLD, mp.aText, DrawTextFlags::Left | DrawTextFlags::Bottom | DrawTextFlags::EndEllipsis);
+-            Text(rDev, tools::Rectangle(Point(tx, b.Center().Y() + P(2)), Point(b.Right() - P(4), b.Bottom() - P(3))),
+-                 OUString(rItem.aApp), 11, WEIGHT_NORMAL, mp.aText2, DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
++                 rItem.aName, 13, WEIGHT_SEMIBOLD, rItem.bDim ? mp.aText2 : mp.aText,
++                 DrawTextFlags::Left | DrawTextFlags::Bottom | DrawTextFlags::EndEllipsis);
++            Text(rDev, tools::Rectangle(Point(tx, b.Center().Y() + P(2)), Point(nSubRight, b.Bottom() - P(3))),
++                 aSub, 11, WEIGHT_NORMAL, mp.aText2, DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
+         }
+     }
+ 
+@@ -4225,6 +4273,12 @@
+             for (const auto& [aId, aDefault] : aItems)
+                 mxJazMoreMenu->set_label("jm_" + aId, mpJazModel->T("menu_" + aId, aDefault));
+             mxJazMoreMenu->set_visible(u"jm_joba"_ustr, !aJobaProgram.isEmpty());
++            // 0079: remove Jaz Kids from the home page (or show it again) - for families without children
++            const bool bKidsHidden = mpJazModel->aKids == "hidden";
++            mxJazMoreMenu->set_label(u"jm_kids"_ustr,
++                                     bKidsHidden ? mpJazModel->T(u"menu_kids_show"_ustr, u"Show Jaz Kids on the home page"_ustr)
++                                                 : mpJazModel->T(u"menu_kids_hide"_ustr, u"Remove Jaz Kids from the home page"_ustr));
++            mxJazMoreMenu->set_visible(u"jm_kids"_ustr, !mpJazModel->aKids.isEmpty());
+         }
+         refreshJazDocs();
+     }
+@@ -5326,6 +5380,13 @@
+         jazStart(jazPdfProgram());
+     else if (rAction == "joba:new")
+         jazStart(jazJobaProgram());
++    else if (rAction == "kids")
++    {
++        // 0079: Jaz Kids - jaz-settings (jaz_kids.py) starts it, or downloads it for a bought licence, or tells
++        // that it is a gift with a bought Jaz Office
++        Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
++        dispatchURL(u"vnd.jaz.tools:kids"_ustr, OUString(), xFrame);
++    }
+     else if (rAction == "chains")
+     {
+         // 0077: "Document chains" of the Templates tile - jaz-settings (jaz_chains.py) shows the window
+@@ -5454,6 +5515,12 @@
+             setJazPage(2);
+         else if (aId == "jm_joba")
+             ClickJazJobaHdl(*mxJazJobaButton);
++        else if (aId == "jm_kids" && mpJazModel)
++        {
++            Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
++            dispatchURL(mpJazModel->aKids == "hidden" ? u"vnd.jaz.tools:kids-show"_ustr : u"vnd.jaz.tools:kids-hide"_ustr,
++                        OUString(), xFrame);
++        }
+         else if (aId == "jm_draw")
+             ClickHdl(*mxDrawAllButton);
+         else if (aId == "jm_database")
+diff -ruN a/sfx2/uiconfig/ui/startcenter.ui b/sfx2/uiconfig/ui/startcenter.ui
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -146,6 +146,14 @@
+       </object>
+     </child>
+     <child>
++      <object class="GtkMenuItem" id="jm_kids">
++        <property name="visible">False</property>
++        <property name="can-focus">False</property>
++        <property name="label" translatable="yes" context="startcenter|jaz_more_kids">Jaz Kids</property>
++        <property name="use-underline">True</property>
++      </object>
++    </child>
++    <child>
+       <object class="GtkMenuItem" id="jm_draw">
+         <property name="visible">True</property>
+         <property name="can-focus">False</property>

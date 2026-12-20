@@ -1,0 +1,107 @@
+Jaz Office 0094: Centre - a low window makes the home page smaller instead of a scroll bar
+
+Asylbek, 07.12.2026 (photo of a low Centre window): "across, the Centre scales fine; but in height the bottom
+disappears - a scroll bar appears on the right; and the activation and the three buttons at the bottom right
+disappear". The home page needs about 730 px at 100 % (3 rows of tiles of at least 212 px, the status line); a
+lower window scrolled it, and the status line (licence, Jaz Rest, Feedback, Enter key) went out of sight.
+- JazBento (Part::Body): the scrolled window of the page (jaz_home_scroll) reports its height (connect_size_allocate
+  -> SetViewportHeight). When the page is taller than that, UpdateSize makes the whole page smaller - tiles, texts,
+  paddings and the status line together (the scale mfS times mfFit), down to 70 %; Paint draws with the same scale.
+  Only a window lower than that still scrolls. A window high enough - mfFit 1, nothing changes.
+- The link is cut in dispose before the page is destroyed.
+
+File: sfx2/source/dialog/backingwindow.cxx (after 0093)
+
+diff -ruN a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-07 11:46:37.399815836 +0500
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-07 11:46:37.383981263 +0500
+@@ -1742,6 +1742,17 @@
+         Invalidate();
+     }
+ 
++    // 0094: the scrolled window of the home page got a new size
++    void SetViewportHeight(tools::Long nHeight)
++    {
++        nHeight -= 4; // the frame of the scrolled window
++        if (nHeight == mnViewportH || mePart != Part::Body)
++            return;
++        mnViewportH = nHeight;
++        UpdateSize();
++        Invalidate();
++    }
++
+     virtual void StyleUpdated() override
+     {
+         maIcons.clear();
+@@ -1762,6 +1773,8 @@
+         const AntialiasingFlags eAntialiasing = rDev.GetAntialiasing();
+         rDev.SetAntialiasing(eAntialiasing | AntialiasingFlags::Enable);
+         const Size aSize(GetOutputSizePixel());
++        if (mePart == Part::Body)
++            mfS *= mfFit; // 0094: a low window - the page is drawn smaller (UpdateSize)
+         rDev.SetLineColor();
+         rDev.SetFillColor(mePart == Part::Body ? mp.aPage : mp.aTop);
+         rDev.DrawRect(tools::Rectangle(Point(), aSize));
+@@ -2100,7 +2113,18 @@
+         }
+         const Size aSize(GetOutputSizePixel());
+         const tools::Long nWidth = aSize.Width() > 0 ? aSize.Width() : P(1280);
+-        const tools::Long nNeed = mnPage == 3 ? GuideLayout(nWidth).nNeed : Layout(nWidth, 0).nNeed;
++        tools::Long nNeed = mnPage == 3 ? GuideLayout(nWidth).nNeed : Layout(nWidth, 0).nNeed;
++        // 0094 (Asylbek, 07.12.2026: "across, the Centre scales fine; in a low window the bottom disappears - the
++        // activation and the three buttons at the bottom right - and a scroll bar appears"): when the page is taller
++        // than its area, the whole page gets smaller (tiles, texts, the status line), down to 70 %; only a window
++        // lower than that scrolls
++        mfFit = 1.0;
++        for (int i = 0; i < 4 && mnViewportH > 0 && nNeed > mnViewportH && mfFit > 0.7; ++i)
++        {
++            mfFit = std::max(0.7, mfFit * double(mnViewportH) / double(nNeed));
++            mfS = Scale() * mfFit;
++            nNeed = mnPage == 3 ? GuideLayout(nWidth).nNeed : Layout(nWidth, 0).nNeed;
++        }
+         if (nNeed != mnNeed)
+         {
+             mnNeed = nNeed;
+@@ -3995,6 +4019,9 @@
+     int mnGuideTab = 0;      // 0085: "Jaz features" - 0 only in Jaz, 1 learn
+     OUString maRefocus;      // 0067: the action the keyboard focus goes back to after the tiles moved
+     tools::Long mnNeed = 0;
++    // 0094: the height of the area of the page (the scrolled window around it) and how much the page is made smaller
++    tools::Long mnViewportH = 0;
++    double mfFit = 1.0;
+     tools::Rectangle maActionRect;
+     // 0089: the shares of the resizable panels (-1 - as the five columns), the gap being dragged and the one under the
+     // mouse (1 - right column, 2 - left / right half, 3 - top row), the shares last saved
+@@ -4010,6 +4037,13 @@
+ // increase size of the text in the buttons on the left fMultiplier-times
+ float const g_fMultiplier = 1.2f;
+ 
++// 0094: the size of the scrolled window of the home page - for the page itself (JazBento::SetViewportHeight)
++static void lcl_JazHomeHeight(void* pBento, const Size& rSize)
++{
++    if (pBento)
++        static_cast<JazBento*>(pBento)->SetViewportHeight(rSize.Height());
++}
++
+ BackingWindow::BackingWindow(vcl::Window* i_pParent)
+     : InterimItemWindow(i_pParent, u"sfx/ui/startcenter.ui"_ustr, u"StartCenter"_ustr, false)
+     , mxOpenButton(m_xBuilder->weld_button(u"open_all"_ustr))
+@@ -4183,6 +4217,9 @@
+     mxJazBentoWeld.reset(new weld::CustomWeld(*m_xBuilder, u"daJazBento"_ustr, *mxJazBento));
+     mxJazTopBar = m_xBuilder->weld_container(u"jaz_topbar"_ustr);
+     mxJazHomeScroll = m_xBuilder->weld_widget(u"jaz_home_scroll"_ustr);
++    // 0094: a low window makes the home page smaller instead of a scroll bar
++    if (mxJazHomeScroll)
++        mxJazHomeScroll->connect_size_allocate(LINK_NONMEMBER(mxJazBento.get(), lcl_JazHomeHeight));
+     // only the left column: "box1" holds the right part (box2) too
+     mxJazLeftColumn = m_xBuilder->weld_widget(u"frame1"_ustr);
+     mxJazActions = m_xBuilder->weld_widget(u"actions"_ustr);
+@@ -4288,6 +4325,8 @@
+     mxBrandImageWeld.reset();
+     mxBrandImage.reset();
+     maJazSideTimer.Stop();
++    if (mxJazHomeScroll)
++        mxJazHomeScroll->connect_size_allocate(Link<const Size&, void>());
+     mxJazTopLeftWeld.reset();
+     mxJazTopRightWeld.reset();
+     mxJazBentoWeld.reset();

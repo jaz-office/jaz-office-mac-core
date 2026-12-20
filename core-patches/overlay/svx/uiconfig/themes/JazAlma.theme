@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Alma">
+    <theme-colors name="Jaz Alma">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#3A1F1D" />
+        <color name="light2" color="#FFF4F0" />
+        <color name="accent1" color="#C0392B" />
+        <color name="accent2" color="#E67E22" />
+        <color name="accent3" color="#27AE60" />
+        <color name="accent4" color="#8E44AD" />
+        <color name="accent5" color="#F1C40F" />
+        <color name="accent6" color="#2C3E50" />
+        <color name="hyperlink" color="#2C3E50" />
+        <color name="followed-hyperlink" color="#8E44AD" />
+    </theme-colors>
+</theme>

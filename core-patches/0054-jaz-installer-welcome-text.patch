@@ -1,0 +1,22 @@
+Jaz Office 0054: the welcome page of the installer without "Build contributed in collaboration with the community"
+
+Testing No 18 (20.11.2026): the first page of the installer said, in Russian, "The build was created in
+collaboration of the community with Jaz Office, see: https://www.documentfoundation.org" - an odd phrase and a link
+that a customer of Jaz Office does not need. This text (OOO_CONTROL_124, control "Copyright" of the dialog
+InstallWelcome) is shown when the property SHOWCOPYRIGHT is "Yes". Now it is always hidden; the welcome page keeps
+its title and the line "The wizard will install Jaz Office on your computer". The credits of LibreOffice stay in
+Help - About and Help - License Information (LICENSE.html). File:
+instsetoo_native/inc_openoffice/windows/msi_templates/ControlC.idt
+
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/ControlC.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/ControlC.idt
+@@ -16,8 +16,7 @@
+ FileTypeDialog	CheckBox3	Disable	NOT ( &gm_p_Impress=3 OR ( !gm_p_Impress=3 AND &gm_p_Impress=-1 ) )
+ FileTypeDialog	CheckBox4	Enable	&gm_p_Draw=3 OR ( !gm_p_Draw=3 AND &gm_p_Draw=-1 )
+ FileTypeDialog	CheckBox4	Disable	NOT ( &gm_p_Draw=3 OR ( !gm_p_Draw=3 AND &gm_p_Draw=-1 ) )
+-InstallWelcome	Copyright	Hide	SHOWCOPYRIGHT="No"
+-InstallWelcome	Copyright	Show	SHOWCOPYRIGHT="Yes"
++InstallWelcome	Copyright	Hide	1
+ LicenseAgreement	Next	Disable	AgreeToLicense <> "Yes"
+ LicenseAgreement	Next	Enable	AgreeToLicense = "Yes"
+ ReadyToInstall	DlgTitle	Show	ProgressType0="Modify"

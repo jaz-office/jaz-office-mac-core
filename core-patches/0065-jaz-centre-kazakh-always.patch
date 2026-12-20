@@ -1,0 +1,74 @@
+Jaz Office 0065: Centre - "Қаз" is always offered; a missing Kazakh language pack can be added from there
+
+Feedback 01.12.2026: on a colleague's PC the Centre showed only "Рус | Eng" - the Kazakh language pack was not
+installed there (the Centre lists only installed interface languages, 0038). Now Kazakh stays in the list. When its
+language pack is missing, choosing it keeps the current language and dispatches vnd.jaz.tools:addlang-kk:
+jaz-settings (jaz_addlang.py, 0.12.1) asks, closes Jaz Office, lets Windows Installer add the language pack and
+its dictionary (msiexec /i <product code> ADDLOCAL=gm_Langpack_r_kk,gm_r_ex_Dictionary_Kk /passive) and opens Jaz
+Office again. Russian and English are still listed only when installed.
+
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -4264,9 +4264,29 @@
+     applyFilter();
+ }
+ 
++namespace
++{
++// Jaz Office (0065): is the language pack of this interface language installed?
++bool jazLanguageInstalled(const OUString& rId)
++{
++    try
++    {
++        css::uno::Reference<css::container::XNameAccess> xInstalled(
++            officecfg::Setup::Office::InstalledLocales::get());
++        return !xInstalled.is() || xInstalled->hasByName(rId);
++    }
++    catch (const css::uno::Exception&)
++    {
++        return true;
++    }
++}
++}
++
+ // Jaz Office: choose the interface language (Kazakh, Russian, English) right on the start page.
+ // Only languages that are installed are offered; the choice is the same setting as
+ // Tools > Options > Languages and Locales > General > User interface, and takes effect after a restart.
++// 0065: Kazakh is always offered - when its language pack is missing on this computer (seen
++// 01.12.2026), choosing it offers to add it (jaz-settings, vnd.jaz.tools:addlang-kk).
+ void BackingWindow::initLanguage()
+ {
+     css::uno::Reference<css::container::XNameAccess> xInstalled;
+@@ -4280,7 +4300,7 @@
+     }
+     for (const OUString& rId : { u"kk"_ustr, u"ru"_ustr, u"en-US"_ustr })
+     {
+-        if (xInstalled.is() && !xInstalled->hasByName(rId))
++        if (xInstalled.is() && !xInstalled->hasByName(rId) && rId != "kk")
+             mxLanguage->remove_id(rId);
+     }
+     if (mxLanguage->get_count() < 2)
+@@ -4304,6 +4324,21 @@
+     const OUString aLang = mxLanguage->get_active_id();
+     if (aLang.isEmpty())
+         return;
++    if (!jazLanguageInstalled(aLang))
++    {
++        // 0065: the language pack is missing - stay with the current language; jaz-settings asks
++        // whether to add it (Windows Installer adds it after Jaz Office closes, then opens it again)
++        const OUString aCur = Application::GetSettings().GetUILanguageTag().getLanguage();
++        const OUString aBack(aCur == "kk" ? u"kk"_ustr : aCur == "en" ? u"en-US"_ustr : u"ru"_ustr);
++        mxLanguage->set_active_id(aBack);
++        if (mpJazModel)
++            mpJazModel->aLanguage = aBack;
++        if (mxJazTopRight)
++            mxJazTopRight->Refresh();
++        Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
++        dispatchURL(OUString(u"vnd.jaz.tools:addlang-"_ustr + LanguageTag(aLang).getLanguage()), OUString(), xFrame);
++        return;
++    }
+     try
+     {
+         std::shared_ptr<comphelper::ConfigurationChanges> xChanges(

@@ -1,0 +1,959 @@
+Jaz Office: мягкий интерфейс на Windows (шаг Я.5, версия 7).
+Jaz сам рисует главные элементы вместо квадратных стандартных Windows 10, в светлой и в тёмной теме
+(свои цвета для каждой): кнопки панелей и ленты, обычные кнопки, поля ввода, раскрывающиеся списки и
+поля со счётчиком (тонкая «галочка-стрелка» без коробки), флажки и переключатели (скруглённый
+квадрат / круг, включённый — синий Aspan с белой отметкой), вкладки (акцентная полоска под
+выбранной), список-вкладки слева в окнах настроек, рамку страниц с вкладками, пункты меню, полосы
+прокрутки (тонкий скруглённый ползунок), в деревьях (Параметры, Навигатор) — стрелки вместо [+]/[-]
+и без соединительных линий. Углы скруглённые и сглаженные.
+Исправлено: включённая кнопка панели под мышью больше не путается с выключенной (кэш отрисовки);
+линии деревьев не убирались ни на одной платформе (svimpbox: пустая область отвергалась).
+Светлые или тёмные цвета — по цветам, которые реально на экране (фон окна / меню), а не по выбору
+в настройках: после переключения темы окна до перезапуска остаются прежними.
+В режиме высокой контрастности и с «Темой LibreOffice» — как было.
+Диагностика: переменная окружения JAZ_NWF_LOG=<файл> — журнал того, что и как рисуется (build\core\run-debug.bat).
+
+--- a/vcl/source/treelist/svimpbox.cxx
++++ b/vcl/source/treelist/svimpbox.cxx
+@@ -990,17 +990,11 @@
+         return;
+     }
+ 
+-    // for platforms that don't have nets, DrawNativeControl does nothing and returns true
+-    // so that SvImpLBox::DrawNet() doesn't draw anything either
++    // for platforms that don't have nets, IsNativeControlSupported(ListNet) is true and nothing
++    // is drawn here (Jaz Office: do not depend on DrawNativeControl(), it refuses the empty
++    // region, so the lines were drawn anyway)
+     if (rRenderContext.IsNativeControlSupported(ControlType::ListNet, ControlPart::Entire))
+-    {
+-        ImplControlValue aControlValue;
+-        if (rRenderContext.DrawNativeControl(ControlType::ListNet, ControlPart::Entire,
+-                                             tools::Rectangle(), ControlState::ENABLED, aControlValue, OUString()))
+-        {
+-            return;
+-        }
+-    }
++        return;
+ 
+     tools::Long nEntryHeight = m_rView.GetEntryHeight();
+     tools::Long nEntryHeightDIV2 = nEntryHeight / 2;
+--- a/vcl/win/gdi/salnativewidgets-luna.cxx
++++ b/vcl/win/gdi/salnativewidgets-luna.cxx
+@@ -59,9 +59,14 @@
+ #include <uxtheme.h>
+ #include <vssym32.h>
+ 
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ #include <map>
+ #include <string>
+ #include <optional>
++#include <vector>
+ #include <ControlCacheKey.hxx>
+ 
+ typedef std::map< std::wstring, HTHEME > ThemeMap;
+@@ -209,6 +214,12 @@
+             if( nPart == ControlPart::Entire )
+                 hTheme = getThemeHandle(mhWnd, L"TreeView", mWinSalGraphicsImplBase);
+             break;
++        case ControlType::ListNet:
++            // Jaz Office: no connecting lines in tree lists (modern look, as on macOS);
++            // drawNativeControl() then draws nothing for them
++            return nPart == ControlPart::Entire
++                   && !ThemeColors::VclPluginCanUseThemeColors()
++                   && !Application::GetSettings().GetStyleSettings().GetHighContrastMode();
+         default:
+             hTheme = nullptr;
+             break;
+@@ -654,6 +665,834 @@
+     return false;
+ }
+ 
++// Jaz Office: own soft, rounded drawing of the main controls in the light and the dark theme
++// (toolbar and ribbon buttons, push buttons, text fields, drop-downs, spin fields, check boxes,
++// radio buttons, tabs, tree expanders, menu items, scrollbars).
++// Shapes are anti-aliased by a signed distance field and blended with GdiAlphaBlend,
++// so they work both in plain GDI and in the Skia black/white alpha rendering.
++namespace jaz
++{
++const Color COL_ASPAN(0x0E, 0x7A, 0xAB);
++
++// diagnostics: set JAZ_NWF_LOG=<file> to log native control drawing
++FILE* logFile()
++{
++    static FILE* pFile = []() -> FILE* {
++        const char* pPath = std::getenv("JAZ_NWF_LOG");
++        return (pPath && *pPath) ? std::fopen(pPath, "a") : nullptr;
++    }();
++    return pFile;
++}
++
++void log(const char* pWhat, ControlType nType, ControlPart nPart, ControlState nState, int nExtra)
++{
++    if (FILE* pFile = logFile())
++    {
++        std::fprintf(pFile, "%s type=%d part=%d state=0x%x extra=%d\n", pWhat, static_cast<int>(nType),
++                     static_cast<int>(nPart), static_cast<unsigned>(nState), nExtra);
++        std::fflush(pFile);
++    }
++}
++
++double roundBoxDistance(double fX, double fY, double fHalfW, double fHalfH, double fRadius)
++{
++    const double qx = std::abs(fX) - (fHalfW - fRadius);
++    const double qy = std::abs(fY) - (fHalfH - fRadius);
++    const double ox = std::max(qx, 0.0);
++    const double oy = std::max(qy, 0.0);
++    return std::sqrt(ox * ox + oy * oy) + std::min(std::max(qx, qy), 0.0) - fRadius;
++}
++
++double coverage(double fDistance) { return std::clamp(0.5 - fDistance, 0.0, 1.0); }
++
++RECT inset(const RECT& rRect, int nLeft, int nTop, int nRight, int nBottom)
++{
++    RECT aRect = rRect;
++    aRect.left += nLeft;
++    aRect.top += nTop;
++    aRect.right -= nRight;
++    aRect.bottom -= nBottom;
++    return aRect;
++}
++
++// copy premultiplied BGRA pixels (top-down) to the DC with per-pixel alpha
++void blendPixels(HDC hDC, const RECT& rRect, const std::vector<sal_uInt32>& rPixels)
++{
++    const int nW = rRect.right - rRect.left;
++    const int nH = rRect.bottom - rRect.top;
++    if (nW <= 0 || nH <= 0 || rPixels.size() < static_cast<size_t>(nW) * nH)
++        return;
++
++    BITMAPINFO aBmi = {};
++    aBmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
++    aBmi.bmiHeader.biWidth = nW;
++    aBmi.bmiHeader.biHeight = -nH;
++    aBmi.bmiHeader.biPlanes = 1;
++    aBmi.bmiHeader.biBitCount = 32;
++    aBmi.bmiHeader.biCompression = BI_RGB;
++    void* pBits = nullptr;
++    HBITMAP hBmp = CreateDIBSection(hDC, &aBmi, DIB_RGB_COLORS, &pBits, nullptr, 0);
++    if (!hBmp)
++        return;
++    if (!pBits)
++    {
++        DeleteObject(hBmp);
++        return;
++    }
++    HDC hMemDC = CreateCompatibleDC(hDC);
++    if (!hMemDC)
++    {
++        DeleteObject(hBmp);
++        return;
++    }
++    HGDIOBJ hOld = SelectObject(hMemDC, hBmp);
++    std::copy(rPixels.begin(), rPixels.begin() + static_cast<size_t>(nW) * nH,
++              static_cast<sal_uInt32*>(pBits));
++    BLENDFUNCTION aBlend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
++    GdiAlphaBlend(hDC, rRect.left, rRect.top, nW, nH, hMemDC, 0, 0, nW, nH, aBlend);
++    SelectObject(hMemDC, hOld);
++    DeleteDC(hMemDC);
++    DeleteObject(hBmp);
++}
++
++// small anti-aliased canvas: shapes are composited one over another (premultiplied),
++// then the result is alpha-blended onto the DC
++class Canvas
++{
++public:
++    explicit Canvas(const RECT& rRect)
++        : maRect(rRect)
++        , mnW(std::max(static_cast<int>(rRect.right - rRect.left), 0))
++        , mnH(std::max(static_cast<int>(rRect.bottom - rRect.top), 0))
++        , maPix(static_cast<size_t>(mnW) * mnH * 4, 0.0f)
++    {
++    }
++
++    double width() const { return mnW; }
++    double height() const { return mnH; }
++
++    // rounded box in local pixel coordinates, optional fill and border (fBorder > 0)
++    void roundRect(double fL, double fT, double fR, double fB, double fRadius, bool bFill,
++                   const Color& rFill, double fBorder, const Color& rBorder)
++    {
++        const double fHalfW = (fR - fL) / 2.0;
++        const double fHalfH = (fB - fT) / 2.0;
++        if (fHalfW <= 0.0 || fHalfH <= 0.0)
++            return;
++        const double fCx = (fL + fR) / 2.0;
++        const double fCy = (fT + fB) / 2.0;
++        const double fRad = std::min({ fRadius, fHalfW, fHalfH });
++        const double fRi = std::max(fRad - fBorder, 0.0);
++        for (int y = 0; y < mnH; ++y)
++        {
++            for (int x = 0; x < mnW; ++x)
++            {
++                const double fX = x + 0.5 - fCx;
++                const double fY = y + 0.5 - fCy;
++                const double fOuter = coverage(roundBoxDistance(fX, fY, fHalfW, fHalfH, fRad));
++                if (fOuter <= 0.0)
++                    continue;
++                const double fInner
++                    = fBorder > 0.0 ? coverage(roundBoxDistance(fX, fY, fHalfW - fBorder,
++                                                                fHalfH - fBorder, fRi))
++                                    : fOuter;
++                const double fBo = fBorder > 0.0 ? std::max(fOuter - fInner, 0.0) : 0.0;
++                const double fFi = bFill ? fInner : 0.0;
++                over(x, y, (rBorder.GetRed() * fBo + rFill.GetRed() * fFi) / 255.0,
++                     (rBorder.GetGreen() * fBo + rFill.GetGreen() * fFi) / 255.0,
++                     (rBorder.GetBlue() * fBo + rFill.GetBlue() * fFi) / 255.0, fBo + fFi);
++            }
++        }
++    }
++
++    // open polyline with round joins and caps; pPoints = x0,y0,x1,y1,...
++    void polyline(const double* pPoints, int nPoints, double fWidth, const Color& rColor)
++    {
++        if (nPoints < 2)
++            return;
++        const double fHalf = fWidth / 2.0;
++        for (int y = 0; y < mnH; ++y)
++        {
++            for (int x = 0; x < mnW; ++x)
++            {
++                const double px = x + 0.5;
++                const double py = y + 0.5;
++                double fDist = 1e9;
++                for (int i = 0; i + 1 < nPoints; ++i)
++                {
++                    const double ax = pPoints[2 * i], ay = pPoints[2 * i + 1];
++                    const double bx = pPoints[2 * i + 2], by = pPoints[2 * i + 3];
++                    const double dx = bx - ax, dy = by - ay;
++                    const double fLen2 = dx * dx + dy * dy;
++                    const double t
++                        = fLen2 > 0.0 ? std::clamp(((px - ax) * dx + (py - ay) * dy) / fLen2, 0.0, 1.0)
++                                      : 0.0;
++                    const double ex = px - (ax + t * dx), ey = py - (ay + t * dy);
++                    fDist = std::min(fDist, std::sqrt(ex * ex + ey * ey));
++                }
++                const double fA = coverage(fDist - fHalf);
++                if (fA > 0.0)
++                    over(x, y, rColor.GetRed() / 255.0 * fA, rColor.GetGreen() / 255.0 * fA,
++                         rColor.GetBlue() / 255.0 * fA, fA);
++            }
++        }
++    }
++
++    void blit(HDC hDC) const
++    {
++        std::vector<sal_uInt32> aOut(static_cast<size_t>(mnW) * mnH);
++        auto byte = [](float f) {
++            return static_cast<sal_uInt32>(std::clamp(std::lround(f * 255.0f), 0L, 255L));
++        };
++        for (size_t i = 0; i < aOut.size(); ++i)
++            aOut[i] = (byte(maPix[4 * i + 3]) << 24) | (byte(maPix[4 * i]) << 16)
++                      | (byte(maPix[4 * i + 1]) << 8) | byte(maPix[4 * i + 2]);
++        blendPixels(hDC, maRect, aOut);
++    }
++
++private:
++    // premultiplied source over the current pixel
++    void over(int x, int y, double fR, double fG, double fB, double fA)
++    {
++        fA = std::min(fA, 1.0);
++        float* p = &maPix[(static_cast<size_t>(y) * mnW + x) * 4];
++        const double fKeep = 1.0 - fA;
++        p[0] = static_cast<float>(fR + p[0] * fKeep);
++        p[1] = static_cast<float>(fG + p[1] * fKeep);
++        p[2] = static_cast<float>(fB + p[2] * fKeep);
++        p[3] = static_cast<float>(fA + p[3] * fKeep);
++    }
++
++    RECT maRect;
++    int mnW;
++    int mnH;
++    std::vector<float> maPix;
++};
++
++// rounded rectangle: optional fill and optional border (fBorder > 0), anti-aliased
++void drawRoundRect(HDC hDC, const RECT& rRect, double fRadius, bool bFill, const Color& rFill,
++                   double fBorder, const Color& rBorder)
++{
++    Canvas aCanvas(rRect);
++    aCanvas.roundRect(0.0, 0.0, aCanvas.width(), aCanvas.height(), fRadius, bFill, rFill, fBorder,
++                      rBorder);
++    aCanvas.blit(hDC);
++}
++
++void fillRect(HDC hDC, const RECT& rRect, const Color& rColor)
++{
++    ScopedHBRUSH hBrush(CreateSolidBrush(RGB(rColor.GetRed(), rColor.GetGreen(), rColor.GetBlue())));
++    FillRect(hDC, &rRect, hBrush.get());
++}
++
++
++// colours of the Jaz look; one set for the light and one for the dark theme
++struct Palette
++{
++    bool bDark;
++    Color aField; // text field background (from the system settings)
++    Color aFieldDisabled;
++    Color aBorder; // fields, buttons
++    Color aFieldBorderHot;
++    Color aBorderHot; // buttons
++    Color aBorderDisabled;
++    Color aButton;
++    Color aButtonHot;
++    Color aButtonPressed;
++    Color aButtonDisabled;
++    Color aSoftHot; // hover highlight: toolbar buttons, tabs, menus, arrows
++    Color aSoftSelected; // selected / checked highlight
++    Color aSoftSelectedBorder;
++    Color aSoftCheckedHot;
++    Color aSoftCheckedHotBorder;
++    Color aSoftPressed;
++    Color aTravelDisabled; // keyboard travel over a disabled toolbar entry
++    Color aArrowHot; // drop-down / spin button under the mouse
++    Color aArrowPressed;
++    Color aPane; // tab pages, the ribbon card
++    Color aPaneBorder;
++    Color aTrack; // scroll bar
++    Color aThumb;
++    Color aThumbHot;
++    Color aThumbPressed;
++    Color aThumbDisabled;
++    Color aScrollArrow;
++    Color aScrollArrowHot;
++    Color aScrollArrowPressed;
++    Color aScrollArrowDisabled;
++    Color aGlyph; // chevrons
++    Color aGlyphHot;
++    Color aGlyphDisabled;
++    Color aAccent; // check boxes, radio buttons, default button, focus, selected tab
++    Color aAccentHot;
++    Color aAccentPressed;
++    Color aAccentDisabled;
++    Color aMark; // check mark on the accent
++    Color aCheckBorder;
++    Color aCheckBorderHot;
++    Color aCheckBorderDisabled;
++    Color aMenuSelected;
++    Color aMenuSelectedDisabled;
++};
++
++Palette makePalette(bool bDark, const Color& rField)
++{
++    Palette p;
++    p.bDark = bDark;
++    p.aField = rField;
++    if (!bDark)
++    {
++        p.aFieldDisabled = Color(0xF6, 0xF8, 0xFA);
++        p.aBorder = Color(0xC5, 0xCF, 0xD8);
++        p.aFieldBorderHot = Color(0x9F, 0xB0, 0xBD);
++        p.aBorderHot = Color(0xA9, 0xB8, 0xC4);
++        p.aBorderDisabled = Color(0xDE, 0xE4, 0xE9);
++        p.aButton = Color(0xFF, 0xFF, 0xFF);
++        p.aButtonHot = Color(0xF3, 0xF7, 0xFA);
++        p.aButtonPressed = Color(0xE4, 0xEC, 0xF2);
++        p.aButtonDisabled = Color(0xF6, 0xF8, 0xFA);
++        p.aSoftHot = Color(0xE4, 0xEB, 0xF1);
++        p.aSoftSelected = Color(0xD7, 0xE9, 0xF3);
++        p.aSoftSelectedBorder = Color(0xB3, 0xD3, 0xE6);
++        p.aSoftCheckedHot = Color(0xC4, 0xDD, 0xEC);
++        p.aSoftCheckedHotBorder = Color(0x9A, 0xC4, 0xDD);
++        p.aSoftPressed = Color(0xC6, 0xDB, 0xE8);
++        p.aTravelDisabled = Color(0xEE, 0xF2, 0xF5);
++        p.aArrowHot = Color(0xE8, 0xEE, 0xF3);
++        p.aArrowPressed = Color(0xD7, 0xE9, 0xF3);
++        p.aPane = Color(0xFF, 0xFF, 0xFF);
++        p.aPaneBorder = Color(0xDA, 0xE2, 0xE8);
++        p.aTrack = Color(0xF5, 0xF7, 0xF9);
++        p.aThumb = Color(0xC3, 0xCD, 0xD6);
++        p.aThumbHot = Color(0xA7, 0xB5, 0xC1);
++        p.aThumbPressed = Color(0x8E, 0x9F, 0xAD);
++        p.aThumbDisabled = Color(0xDD, 0xE3, 0xE8);
++        p.aScrollArrow = Color(0x8A, 0x99, 0xA6);
++        p.aScrollArrowHot = Color(0x5A, 0x6B, 0x7B);
++        p.aScrollArrowPressed = Color(0x10, 0x26, 0x3B);
++        p.aScrollArrowDisabled = Color(0xC8, 0xD1, 0xD8);
++        p.aGlyph = Color(0x4E, 0x5F, 0x6E);
++        p.aGlyphHot = Color(0x10, 0x26, 0x3B);
++        p.aGlyphDisabled = Color(0xB7, 0xC2, 0xCB);
++        p.aAccent = COL_ASPAN;
++        p.aAccentHot = Color(0x16, 0x89, 0xBE);
++        p.aAccentPressed = Color(0x0B, 0x68, 0x90);
++        p.aAccentDisabled = Color(0xB9, 0xCB, 0xD6);
++        p.aMark = Color(0xFF, 0xFF, 0xFF);
++        p.aCheckBorder = Color(0x8D, 0x9B, 0xA7);
++        p.aCheckBorderHot = Color(0x5F, 0x75, 0x84);
++        p.aCheckBorderDisabled = Color(0xCB, 0xD3, 0xDA);
++        p.aMenuSelected = Color(0xE4, 0xEB, 0xF1);
++        p.aMenuSelectedDisabled = Color(0xEE, 0xF2, 0xF5);
++    }
++    else
++    {
++        p.aFieldDisabled = Color(0x26, 0x29, 0x2C);
++        p.aBorder = Color(0x4A, 0x52, 0x59);
++        p.aFieldBorderHot = Color(0x66, 0x73, 0x7E);
++        p.aBorderHot = Color(0x66, 0x73, 0x7E);
++        p.aBorderDisabled = Color(0x36, 0x3B, 0x40);
++        p.aButton = Color(0x2D, 0x31, 0x35);
++        p.aButtonHot = Color(0x36, 0x3B, 0x40);
++        p.aButtonPressed = Color(0x3A, 0x42, 0x48);
++        p.aButtonDisabled = Color(0x26, 0x29, 0x2C);
++        p.aSoftHot = Color(0x33, 0x38, 0x3D);
++        p.aSoftSelected = Color(0x23, 0x43, 0x5A);
++        p.aSoftSelectedBorder = Color(0x36, 0x65, 0x8A);
++        p.aSoftCheckedHot = Color(0x2D, 0x54, 0x70);
++        p.aSoftCheckedHotBorder = Color(0x4A, 0x7E, 0xA3);
++        p.aSoftPressed = Color(0x2F, 0x4A, 0x5E);
++        p.aTravelDisabled = Color(0x2E, 0x32, 0x36);
++        p.aArrowHot = Color(0x36, 0x3B, 0x40);
++        p.aArrowPressed = Color(0x2F, 0x4A, 0x5E);
++        p.aPane = Color(0x2A, 0x2E, 0x32);
++        p.aPaneBorder = Color(0x3C, 0x42, 0x47);
++        p.aTrack = Color(0x23, 0x26, 0x29);
++        p.aThumb = Color(0x4D, 0x55, 0x5C);
++        p.aThumbHot = Color(0x64, 0x6E, 0x77);
++        p.aThumbPressed = Color(0x7D, 0x89, 0x93);
++        p.aThumbDisabled = Color(0x33, 0x38, 0x3C);
++        p.aScrollArrow = Color(0x8A, 0x96, 0xA0);
++        p.aScrollArrowHot = Color(0xC2, 0xCC, 0xD4);
++        p.aScrollArrowPressed = Color(0xFF, 0xFF, 0xFF);
++        p.aScrollArrowDisabled = Color(0x4A, 0x52, 0x59);
++        p.aGlyph = Color(0xB8, 0xC4, 0xCE);
++        p.aGlyphHot = Color(0xFF, 0xFF, 0xFF);
++        p.aGlyphDisabled = Color(0x5B, 0x64, 0x6C);
++        p.aAccent = Color(0x2B, 0x95, 0xD6);
++        p.aAccentHot = Color(0x44, 0xA6, 0xE0);
++        p.aAccentPressed = Color(0x1F, 0x7D, 0xB8);
++        p.aAccentDisabled = Color(0x34, 0x55, 0x6B);
++        p.aMark = Color(0xFF, 0xFF, 0xFF);
++        p.aCheckBorder = Color(0x8A, 0x96, 0xA0);
++        p.aCheckBorderHot = Color(0xB8, 0xC4, 0xCE);
++        p.aCheckBorderDisabled = Color(0x4A, 0x52, 0x59);
++        p.aMenuSelected = Color(0x33, 0x38, 0x3D);
++        p.aMenuSelectedDisabled = Color(0x2A, 0x2E, 0x32);
++    }
++    return p;
++}
++
++// text field frame: edit boxes, combo boxes, spin fields, drop-down list boxes
++void drawField(HDC hDC, const RECT& rc, ControlState nState, const Palette& p)
++{
++    Color aFill = p.aField;
++    Color aBorder = p.aBorder;
++    if (!(nState & ControlState::ENABLED))
++    {
++        aFill = p.aFieldDisabled;
++        aBorder = p.aBorderDisabled;
++    }
++    else if (nState & ControlState::FOCUSED)
++        aBorder = p.aAccent;
++    else if (nState & ControlState::ROLLOVER)
++        aBorder = p.aFieldBorderHot;
++    drawRoundRect(hDC, rc, 4.0, true, aFill, 1.0, aBorder);
++}
++
++enum class Dir
++{
++    Down,
++    Up,
++    Left,
++    Right
++};
++
++// thin open arrow ("chevron") in the middle of the canvas
++void drawChevron(Canvas& rCanvas, Dir eDir, double fHalf, double fWidth, const Color& rColor)
++{
++    const double cx = rCanvas.width() / 2.0;
++    const double cy = rCanvas.height() / 2.0;
++    const double h = fHalf;
++    const double d = fHalf / 2.0;
++    double aPt[6];
++    switch (eDir)
++    {
++        case Dir::Down:
++            aPt[0] = cx - h; aPt[1] = cy - d; aPt[2] = cx; aPt[3] = cy + d; aPt[4] = cx + h; aPt[5] = cy - d;
++            break;
++        case Dir::Up:
++            aPt[0] = cx - h; aPt[1] = cy + d; aPt[2] = cx; aPt[3] = cy - d; aPt[4] = cx + h; aPt[5] = cy + d;
++            break;
++        case Dir::Left:
++            aPt[0] = cx + d; aPt[1] = cy - h; aPt[2] = cx - d; aPt[3] = cy; aPt[4] = cx + d; aPt[5] = cy + h;
++            break;
++        case Dir::Right:
++        default:
++            aPt[0] = cx - d; aPt[1] = cy - h; aPt[2] = cx + d; aPt[3] = cy; aPt[4] = cx - d; aPt[5] = cy + h;
++            break;
++    }
++    rCanvas.polyline(aPt, 3, fWidth, rColor);
++}
++
++// drop-down button and spin buttons: no box, a soft rounded highlight and a thin chevron
++void drawArrowButton(HDC hDC, const RECT& rc, ControlState nState, Dir eDir, bool bFieldFill,
++                     double fScale, const Palette& p)
++{
++    Canvas aCanvas(rc);
++    const double fW = aCanvas.width();
++    const double fH = aCanvas.height();
++    if (fW < 4.0 || fH < 4.0)
++        return;
++    const bool bEnabled(nState & ControlState::ENABLED);
++    if (bFieldFill)
++        aCanvas.roundRect(0.0, 0.0, fW, fH, 0.0, true, bEnabled ? p.aField : p.aFieldDisabled, 0.0,
++                          Color());
++    if (bEnabled && (nState & (ControlState::PRESSED | ControlState::ROLLOVER)))
++    {
++        const double fIn = std::min(2.0, std::min(fW, fH) / 6.0);
++        aCanvas.roundRect(fIn, fIn, fW - fIn, fH - fIn, 4.0, true,
++                          (nState & ControlState::PRESSED) ? p.aArrowPressed : p.aArrowHot, 0.0,
++                          Color());
++    }
++    Color aArrow = p.aGlyph;
++    if (!bEnabled)
++        aArrow = p.aGlyphDisabled;
++    else if (nState & (ControlState::PRESSED | ControlState::ROLLOVER))
++        aArrow = p.aGlyphHot;
++    const double fSide = std::min(fW, fH);
++    const double fHalf = std::clamp(fSide * fScale, 2.5, 7.0);
++    const double fWidth = std::clamp(fSide * 0.08, 1.25, 2.2);
++    drawChevron(aCanvas, eDir, fHalf, fWidth, aArrow);
++    aCanvas.blit(hDC);
++}
++
++Dir spinDir(ControlPart nPart)
++{
++    switch (nPart)
++    {
++        case ControlPart::ButtonUp:
++            return Dir::Up;
++        case ControlPart::ButtonLeft:
++            return Dir::Left;
++        case ControlPart::ButtonRight:
++            return Dir::Right;
++        default:
++            return Dir::Down;
++    }
++}
++
++RECT toRECT(const tools::Rectangle& rRect)
++{
++    RECT aRect;
++    aRect.left = rRect.Left();
++    aRect.top = rRect.Top();
++    aRect.right = rRect.Right() + 1;
++    aRect.bottom = rRect.Bottom() + 1;
++    return aRect;
++}
++
++// check box and radio button: rounded square / circle, filled with the accent colour when on
++void drawCheckOrRadio(HDC hDC, const RECT& rc, ControlState nState, bool bRadio, ButtonValue eValue,
++                      const Palette& p)
++{
++    const int nW = rc.right - rc.left;
++    const int nH = rc.bottom - rc.top;
++    const int nSide = std::min(nW, nH);
++    RECT aBox;
++    aBox.left = rc.left + (nW - nSide) / 2;
++    aBox.top = rc.top + (nH - nSide) / 2;
++    aBox.right = aBox.left + nSide;
++    aBox.bottom = aBox.top + nSide;
++    Canvas aCanvas(aBox);
++    const double s = nSide;
++
++    const bool bEnabled(nState & ControlState::ENABLED);
++    const bool bPressed(nState & ControlState::PRESSED);
++    const bool bHot(nState & ControlState::ROLLOVER);
++    const bool bOn = eValue == ButtonValue::On;
++    const bool bMixed = !bRadio && eValue == ButtonValue::Mixed;
++
++    Color aFill;
++    Color aBorder;
++    if (bOn || bMixed)
++    {
++        if (!bEnabled)
++            aFill = p.aAccentDisabled;
++        else if (bPressed)
++            aFill = p.aAccentPressed;
++        else if (bHot)
++            aFill = p.aAccentHot;
++        else
++            aFill = p.aAccent;
++        aBorder = aFill;
++    }
++    else
++    {
++        aFill = p.aField;
++        aBorder = p.aCheckBorder;
++        if (!bEnabled)
++        {
++            aFill = p.aFieldDisabled;
++            aBorder = p.aCheckBorderDisabled;
++        }
++        else if (bPressed)
++        {
++            aFill = p.aButtonPressed;
++            aBorder = p.aCheckBorderHot;
++        }
++        else if (bHot)
++        {
++            aFill = p.aButtonHot;
++            aBorder = p.aCheckBorderHot;
++        }
++    }
++    aCanvas.roundRect(0.0, 0.0, s, s, bRadio ? s : std::max(2.0, s * 0.22), true, aFill, 1.0, aBorder);
++
++    const double fStroke = std::max(1.5, s * 0.13);
++    if (bRadio && bOn)
++    {
++        const double r = std::max(1.5, s * 0.2);
++        aCanvas.roundRect(s / 2 - r, s / 2 - r, s / 2 + r, s / 2 + r, r, true, p.aMark, 0.0, Color());
++    }
++    else if (bOn)
++    {
++        const double aCheck[6] = { s * 0.26, s * 0.52, s * 0.43, s * 0.69, s * 0.75, s * 0.34 };
++        aCanvas.polyline(aCheck, 3, fStroke, p.aMark);
++    }
++    else if (bMixed)
++    {
++        const double aDash[4] = { s * 0.28, s * 0.5, s * 0.72, s * 0.5 };
++        aCanvas.polyline(aDash, 2, fStroke, p.aMark);
++    }
++    aCanvas.blit(hDC);
++}
++
++// returns true if the control was drawn here
++bool drawControl(HDC hDC, const RECT& rc, ControlType nType, ControlPart nPart,
++                 ControlState nState, const ImplControlValue& rValue, const Palette& p)
++{
++    const bool bEnabled(nState & ControlState::ENABLED);
++    const bool bPressed(nState & ControlState::PRESSED);
++    const bool bHot(nState & ControlState::ROLLOVER);
++    const bool bSelected(nState & ControlState::SELECTED);
++
++    switch (nType)
++    {
++        case ControlType::Toolbar:
++        {
++            if (nPart != ControlPart::Button)
++                return false;
++            const bool bChecked = rValue.getTristateVal() == ButtonValue::On;
++            Color aFill;
++            Color aBorder;
++            double fBorder = 0.0;
++            if (!bEnabled)
++                aFill = p.aTravelDisabled;
++            else if (bPressed)
++                aFill = p.aSoftPressed;
++            else if (bChecked && bHot)
++            {
++                aFill = p.aSoftCheckedHot;
++                aBorder = p.aSoftCheckedHotBorder;
++                fBorder = 1.0;
++            }
++            else if (bChecked)
++            {
++                aFill = p.aSoftSelected;
++                aBorder = p.aSoftSelectedBorder;
++                fBorder = 1.0;
++            }
++            else if (bHot)
++                aFill = p.aSoftHot;
++            else
++                return true; // normal state: nothing, the toolbar background shows through
++            drawRoundRect(hDC, inset(rc, 1, 1, 1, 1), 5.0, true, aFill, fBorder, aBorder);
++            return true;
++        }
++        case ControlType::Pushbutton:
++        {
++            Color aFill = p.aButton;
++            Color aBorder = p.aBorder;
++            if (!bEnabled)
++            {
++                aFill = p.aButtonDisabled;
++                aBorder = p.aBorderDisabled;
++            }
++            else if (bPressed)
++            {
++                aFill = p.aButtonPressed;
++                aBorder = p.aBorderHot;
++            }
++            else if (bHot)
++            {
++                aFill = p.aButtonHot;
++                aBorder = p.aBorderHot;
++            }
++            else if (nState & ControlState::DEFAULT)
++                aBorder = p.aAccent;
++            drawRoundRect(hDC, inset(rc, 1, 1, 1, 1), 5.0, true, aFill, 1.0, aBorder);
++            return true;
++        }
++        case ControlType::Editbox:
++        {
++            drawField(hDC, rc, nState, p);
++            return true;
++        }
++        case ControlType::Listbox:
++        {
++            // the frame of a drop-down list box looks like a text field
++            if (nPart != ControlPart::Entire)
++                return false;
++            drawField(hDC, rc, nState, p);
++            return true;
++        }
++        case ControlType::Combobox:
++        {
++            // drop-down button of combo boxes and list boxes (the caller maps the list box one here)
++            if (nPart != ControlPart::ButtonDown)
++                return false;
++            drawArrowButton(hDC, rc, nState, Dir::Down, true, 0.24, p);
++            return true;
++        }
++        case ControlType::Spinbox:
++        case ControlType::SpinButtons:
++        {
++            // spin fields draw inside the field, stand-alone spin buttons on the dialog
++            const bool bInField = nType == ControlType::Spinbox;
++            if (nPart == ControlPart::AllButtons)
++            {
++                if (rValue.getType() != ControlType::SpinButtons)
++                    return false;
++                const SpinbuttonValue& rSpin = static_cast<const SpinbuttonValue&>(rValue);
++                if (!rSpin.maUpperRect.IsEmpty())
++                    drawArrowButton(hDC, toRECT(rSpin.maUpperRect), rSpin.mnUpperState,
++                                    spinDir(rSpin.mnUpperPart), bInField, 0.36, p);
++                if (!rSpin.maLowerRect.IsEmpty())
++                    drawArrowButton(hDC, toRECT(rSpin.maLowerRect), rSpin.mnLowerState,
++                                    spinDir(rSpin.mnLowerPart), bInField, 0.36, p);
++                return true;
++            }
++            if (bInField
++                && (nPart == ControlPart::ButtonUp || nPart == ControlPart::ButtonDown
++                    || nPart == ControlPart::ButtonLeft || nPart == ControlPart::ButtonRight))
++            {
++                drawArrowButton(hDC, rc, nState, spinDir(nPart), true, 0.36, p);
++                return true;
++            }
++            return false;
++        }
++        case ControlType::Checkbox:
++        case ControlType::Radiobutton:
++        {
++            if (nPart != ControlPart::Entire || std::min(rc.right - rc.left, rc.bottom - rc.top) < 6)
++                return false;
++            drawCheckOrRadio(hDC, rc, nState, nType == ControlType::Radiobutton,
++                             rValue.getTristateVal(), p);
++            return true;
++        }
++        case ControlType::ListNode:
++        {
++            // tree expander: a small chevron instead of the old [+] / [-] box
++            if (nPart != ControlPart::Entire)
++                return false;
++            const ButtonValue eValue = rValue.getTristateVal();
++            if (eValue != ButtonValue::On && eValue != ButtonValue::Off
++                && eValue != ButtonValue::DontKnow)
++                return false;
++            Canvas aCanvas(rc);
++            const double fSide = std::min(aCanvas.width(), aCanvas.height());
++            if (fSide < 5.0)
++                return false;
++            drawChevron(aCanvas, eValue == ButtonValue::On ? Dir::Down : Dir::Right,
++                        std::clamp(fSide * 0.34, 3.0, 5.0), std::clamp(fSide * 0.13, 1.4, 2.0),
++                        bEnabled ? p.aGlyph : p.aGlyphDisabled);
++            aCanvas.blit(hDC);
++            return true;
++        }
++        case ControlType::TabItem:
++        {
++            // vertical tab lists in dialogs (VerticalTabControl) come with ControlPart::MenuItem
++            if ((nPart != ControlPart::Entire && nPart != ControlPart::MenuItem)
++                || rValue.getType() != ControlType::TabItem)
++                return false;
++            const TabitemValue& rTab = static_cast<const TabitemValue&>(rValue);
++            const bool bVertical = rTab.meTabBarPosition == TabBarPosition::Left
++                                   || rTab.meTabBarPosition == TabBarPosition::Right;
++            if (bVertical)
++            {
++                if (bSelected)
++                    drawRoundRect(hDC, inset(rc, 2, 1, 2, 1), 5.0, true, p.aSoftSelected, 0.0, Color());
++                else if (bHot && bEnabled)
++                    drawRoundRect(hDC, inset(rc, 2, 1, 2, 1), 5.0, true, p.aArrowHot, 0.0, Color());
++                return true;
++            }
++            if (bSelected)
++            {
++                // modern tab: an accent bar under the selected tab, no box
++                RECT aBar = rc;
++                aBar.top = aBar.bottom - 3;
++                aBar.left += 6;
++                aBar.right -= 6;
++                drawRoundRect(hDC, aBar, 1.5, true, p.aAccent, 0.0, Color());
++            }
++            else if (bHot && bEnabled)
++                drawRoundRect(hDC, inset(rc, 2, 2, 2, 2), 5.0, true, p.aArrowHot, 0.0, Color());
++            return true;
++        }
++        case ControlType::TabPane:
++        {
++            drawRoundRect(hDC, rc, 6.0, true, p.aPane, 1.0, p.aPaneBorder);
++            return true;
++        }
++        case ControlType::Scrollbar:
++        {
++            switch (nPart)
++            {
++                case ControlPart::TrackHorzLeft:
++                case ControlPart::TrackHorzRight:
++                case ControlPart::TrackVertUpper:
++                case ControlPart::TrackVertLower:
++                    fillRect(hDC, rc, p.aTrack);
++                    return true;
++                case ControlPart::ThumbHorz:
++                case ControlPart::ThumbVert:
++                {
++                    fillRect(hDC, rc, p.aTrack);
++                    Color aThumb = p.aThumb;
++                    if (!bEnabled)
++                        aThumb = p.aThumbDisabled;
++                    else if (bPressed)
++                        aThumb = p.aThumbPressed;
++                    else if (bHot)
++                        aThumb = p.aThumbHot;
++                    const bool bHorz = nPart == ControlPart::ThumbHorz;
++                    const RECT aPill = bHorz ? inset(rc, 2, 3, 2, 3) : inset(rc, 3, 2, 3, 2);
++                    const double fThick = bHorz ? aPill.bottom - aPill.top : aPill.right - aPill.left;
++                    drawRoundRect(hDC, aPill, fThick / 2.0, true, aThumb, 0.0, Color());
++                    return true;
++                }
++                case ControlPart::ButtonUp:
++                case ControlPart::ButtonDown:
++                case ControlPart::ButtonLeft:
++                case ControlPart::ButtonRight:
++                {
++                    fillRect(hDC, rc, p.aTrack);
++                    Color aArrow = p.aScrollArrow;
++                    if (bPressed)
++                        aArrow = p.aScrollArrowPressed;
++                    else if (bHot)
++                        aArrow = p.aScrollArrowHot;
++                    else if (!bEnabled)
++                        aArrow = p.aScrollArrowDisabled;
++                    const int cx = (rc.left + rc.right) / 2;
++                    const int cy = (rc.top + rc.bottom) / 2;
++                    // small triangle: dx/dy = direction of the tip
++                    int dx = 0;
++                    int dy = 0;
++                    if (nPart == ControlPart::ButtonUp)
++                        dy = -1;
++                    else if (nPart == ControlPart::ButtonDown)
++                        dy = 1;
++                    else if (nPart == ControlPart::ButtonLeft)
++                        dx = -1;
++                    else
++                        dx = 1;
++                    POINT aPt[3];
++                    aPt[0].x = cx - 2 * dx + 4 * dy;
++                    aPt[0].y = cy - 2 * dy + 4 * dx;
++                    aPt[1].x = cx - 2 * dx - 4 * dy;
++                    aPt[1].y = cy - 2 * dy - 4 * dx;
++                    aPt[2].x = cx + 2 * dx;
++                    aPt[2].y = cy + 2 * dy;
++                    ScopedHPEN hPen(CreatePen(PS_SOLID, 1, RGB(aArrow.GetRed(), aArrow.GetGreen(), aArrow.GetBlue())));
++                    ScopedHBRUSH hBrush(CreateSolidBrush(RGB(aArrow.GetRed(), aArrow.GetGreen(), aArrow.GetBlue())));
++                    HGDIOBJ hOldPen = SelectObject(hDC, hPen.get());
++                    HGDIOBJ hOldBrush = SelectObject(hDC, hBrush.get());
++                    Polygon(hDC, aPt, 3);
++                    SelectObject(hDC, hOldBrush);
++                    SelectObject(hDC, hOldPen);
++                    return true;
++                }
++                default:
++                    return false;
++            }
++        }
++        case ControlType::MenuPopup:
++        {
++            if (nPart != ControlPart::MenuItem)
++                return false;
++            if (bSelected)
++                drawRoundRect(hDC, inset(rc, 4, 1, 4, 1), 5.0, true,
++                              bEnabled ? p.aMenuSelected : p.aMenuSelectedDisabled, 0.0, Color());
++            return true;
++        }
++        case ControlType::Menubar:
++        {
++            if (nPart != ControlPart::MenuItem)
++                return false;
++            if (bEnabled && (bSelected || bHot))
++                drawRoundRect(hDC, inset(rc, 1, 2, 1, 2), 5.0, true,
++                              bSelected ? p.aSoftSelected : p.aSoftHot, 0.0, Color());
++            return true;
++        }
++        default:
++            break;
++    }
++    return false;
++}
++} // namespace jaz
++
+ static bool ImplDrawNativeControl( HDC hDC, HTHEME hTheme, RECT rc,
+                             ControlType nType,
+                             ControlPart nPart,
+@@ -678,6 +1517,23 @@
+             nType = ControlType::Editbox;
+ 
+     bool bCanUseThemeColors = ThemeColors::VclPluginCanUseThemeColors();
++
++    // Jaz Office: soft, rounded controls in the light and the dark theme (see namespace jaz above).
++    // Light or dark follows the colours really in use (dialog / menu background), not the wish:
++    // after switching the theme the windows keep their colours until the restart
++    const StyleSettings& rJazStyle = Application::GetSettings().GetStyleSettings();
++    const bool bJazDark = (nType == ControlType::MenuPopup ? rJazStyle.GetMenuColor()
++                                                           : rJazStyle.GetFaceColor()).IsDark();
++    if (!bCanUseThemeColors && !rJazStyle.GetHighContrastMode()
++        && jaz::drawControl(hDC, rc, nType, nPart, nState, aValue,
++                            jaz::makePalette(bJazDark, rJazStyle.GetFieldColor())))
++    {
++        jaz::log("jaz-drawn", nType, nPart, nState, bJazDark ? 1 : 0);
++        return true;
++    }
++    jaz::log("jaz-skip", nType, nPart, nState,
++             (bUseDarkMode ? 1 : 0) | (bCanUseThemeColors ? 2 : 0)
++                 | (Application::GetSettings().GetStyleSettings().GetHighContrastMode() ? 4 : 0));
+     int iPart(0), iState(0);
+     if( nType == ControlType::Scrollbar )
+     {
+@@ -1492,6 +2348,10 @@
+     bool bOk = false;
+     HTHEME hTheme = nullptr;
+ 
++    // Jaz Office: tree lines are switched off (see isNativeControlSupported), nothing to draw
++    if (nType == ControlType::ListNet)
++        return true;
++
+     tools::Rectangle buttonRect = rControlRegion;
+     tools::Rectangle cacheRect = rControlRegion;
+     Size keySize = cacheRect.GetSize();
+@@ -1514,11 +2374,18 @@
+     }
+ 
+ 
+-    ControlCacheKey aControlCacheKey(nType, nPart, nState, keySize);
++    // Jaz Office: a checked toolbar button is drawn differently, keep it apart in the cache
++    ControlState nKeyState = nState;
++    if (nType == ControlType::Toolbar && nPart == ControlPart::Button
++        && aValue.getTristateVal() == ButtonValue::On)
++        nKeyState |= ControlState::SELECTED;
++    ControlCacheKey aControlCacheKey(nType, nPart, nKeyState, keySize);
+     if (pImpl != nullptr && pImpl->TryRenderCachedNativeControl(aControlCacheKey, buttonRect.Left(), buttonRect.Top()))
+     {
++        jaz::log("cached", nType, nPart, nState, 0);
+         return true;
+     }
++    jaz::log("draw", nType, nPart, nState, pImpl ? 1 : 0);
+ 
+     const bool bUseDarkMode = UseDarkMode();
+     if (bUseDarkMode)

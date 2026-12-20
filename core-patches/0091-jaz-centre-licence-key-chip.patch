@@ -1,0 +1,50 @@
+Jaz Office 0091: Centre - "Enter key" / "Licence" chip at the bottom right
+
+Asylbek, 06.12.2026 (22:02): "a new distribution with the ability to enter the key at any time: before the trial,
+at installation, during the trial and after the trial". During the trial the key could only be entered through
+Help > "Jaz Office License..." (the yellow bar appears only in the last 10 days) - the Centre had no visible button.
+- Home page of the Centre (JazBento::PaintCornerChips, 0088): a third chip with a key icon at the very right of the
+  status line, before "Jaz Rest" and "Feedback" (in a narrow window it is the last to step aside). The label and tip
+  come from jaz-settings 0.28.0 (CentreBento text lines license_chip / license_tip): "Enter key" without a licence
+  (trial, trial over), "Licence" with one; kk / ru / en. Without the text line (an older jaz-settings) the chip is
+  not shown.
+- The action is "tools:license" - the route of 0085/0088: vnd.jaz.tools:license of jaz-settings 0.28.0 opens the
+  window "Jaz Office License" (jaz_license.show_dialog): paste the key or load the .jazkey file.
+- Mouse, keyboard (Tab / arrows / Enter) and the accessible name work as for the other chips (Hot).
+
+File: sfx2/source/dialog/backingwindow.cxx (after 0088)
+
+diff -ruN a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -2919,6 +2919,9 @@
+     // couple of light games". Two chips at the right end of the status line; the windows are jaz-settings
+     // (vnd.jaz.tools:feedback - a letter to office@jazhub.kz, vnd.jaz.tools:rest - Jaz Rest). Returns the left
+     // edge of the chips.
++    // 0091 (Asylbek, 06.12.2026: "a key can be entered at any time - before the trial, at installation, during the
++    // trial and after it"): the first chip, at the very right, is the licence key (vnd.jaz.tools:license - the window
++    // "Jaz Office licence" of jaz-settings).
+     tools::Long PaintCornerChips(OutputDevice& rDev, const tools::Rectangle& r)
+     {
+         const tools::Long nH = std::min<tools::Long>(P(28), std::max<tools::Long>(P(20), r.GetHeight()));
+@@ -2930,6 +2933,11 @@
+             std::u16string_view aIcon;
+         };
+         const Chip aChips[] = {
++            // 0091: a key - "Enter key" without a licence, "Licence" with one (label from jaz-settings 0.28.0; without
++            // the text line license_chip - an older jaz-settings - the chip is not shown)
++            { u"tools:license"_ustr, mrModel.T(u"license_chip"_ustr, OUString()),
++              mrModel.T(u"license_tip"_ustr, OUString()),
++              u"M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM10.8 12.2L20 3.5M17 6.3l2.2 2.2M14.5 8.7l1.8 1.8" },
+             // a cup with steam
+             { u"tools:rest"_ustr, mrModel.T(u"rest"_ustr, u"Jaz Rest"_ustr),
+               mrModel.T(u"rest_tip"_ustr, u"A short break: word cards and light games"_ustr),
+@@ -2941,6 +2949,8 @@
+         };
+         for (const Chip& rChip : aChips)
+         {
++            if (rChip.aLabel.isEmpty())
++                continue; // 0091: no text for this chip (an older jaz-settings)
+             const tools::Long nW = TextWidth(rDev, rChip.aLabel, 12, WEIGHT_SEMIBOLD) + P(42);
+             if (x - nW < r.Left() + r.GetWidth() / 3)
+                 break; // a narrow window: the status text first

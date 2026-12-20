@@ -1,0 +1,56 @@
+Jaz Office 0093: Centre - "Jaz features" at the top right
+
+Asylbek, 07.12.2026 (photo of the Centre): "move Jaz features to the right, maybe bottom right, see where it is
+handier - the top left is the working area". The filled button with the light bulb (0085) moves from the top left
+(after "Open") to the top right, left of the language switch: it stays where it is seen, the left side keeps the
+logo, Home and Open only. The top left part asks for 300 px again, the top right part for its 376 px plus the
+button (GuidePillWidth).
+
+File: sfx2/source/dialog/backingwindow.cxx (after 0091)
+
+diff -ruN a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-07 11:37:22.843183814 +0500
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-07 11:37:22.863419975 +0500
+@@ -2094,8 +2094,8 @@
+         mfS = Scale();
+         if (mePart != Part::Body)
+         {
+-            // 0085: the top left part also holds the button "Jaz features"
+-            set_size_request(mePart == Part::TopLeft ? P(mnPage ? 400 : 300) + GuidePillWidth() : P(376), P(58));
++            // 0093: the button "Jaz features" (0085) is in the top right part now
++            set_size_request(mePart == Part::TopLeft ? P(mnPage ? 400 : 300) : P(376) + GuidePillWidth() + P(4), P(58));
+             return;
+         }
+         const Size aSize(GetOutputSizePixel());
+@@ -2317,12 +2317,9 @@
+         if (mnPage != 0)
+             x += Pill(rDev, Point(x, (nH - nPill) / 2), nPill, mrModel.T(u"home"_ustr, u"Home"_ustr), u"home"_ustr,
+                       false) + P(8);
+-        x += Pill(rDev, Point(x, (nH - nPill) / 2), nPill, mrModel.T(u"open"_ustr, u"Open"_ustr), u"uno:Open"_ustr, false,
+-                  u"M3 7h6l2 2h10v10H3z", mrModel.T(u"open_tip"_ustr, u"Open a file"_ustr)) + P(8);
+-        // 0085 (Asylbek, 05.12.2026: "in the Centre - Jaz features and Learning, on the left, where it is seen"):
+-        // a filled button with a light bulb - the page with what only Jaz can do and how to use it
+-        Pill(rDev, Point(x, (nH - nPill) / 2), nPill, GuideLabel(), u"guide"_ustr, true, aGuideBulb,
+-             mrModel.T(u"guide_tip"_ustr, u"What only Jaz Office can do, and how to use it"_ustr));
++        Pill(rDev, Point(x, (nH - nPill) / 2), nPill, mrModel.T(u"open"_ustr, u"Open"_ustr), u"uno:Open"_ustr, false,
++             u"M3 7h6l2 2h10v10H3z", mrModel.T(u"open_tip"_ustr, u"Open a file"_ustr));
++        // 0093: the button "Jaz features" (0085) is at the top right now - PaintTopRight
+     }
+ 
+     void DrawLogo(OutputDevice& rDev, const Point& rAt, tools::Long nSize, const Color& rBack)
+@@ -2432,6 +2429,15 @@
+             }
+             x -= P(12);
+         }
++        // 0093 (Asylbek, 07.12.2026: "move Jaz features to the right - the top left is the working area"): the filled
++        // button with a light bulb of 0085 - left of the language, the page with what only Jaz can do and how to use it
++        {
++            const tools::Long nPill = P(34);
++            x -= GuidePillWidth() - P(8);
++            Pill(rDev, Point(x, (nH - nPill) / 2), nPill, GuideLabel(), u"guide"_ustr, true, aGuideBulb,
++                 mrModel.T(u"guide_tip"_ustr, u"What only Jaz Office can do, and how to use it"_ustr));
++            x -= P(12);
++        }
+         // Jaz Server: a pill with a dot (0086: not in the editions without Jaz Server)
+         if (!mrModel.bNoServer)
+         {

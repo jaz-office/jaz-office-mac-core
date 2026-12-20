@@ -1,0 +1,76 @@
+Jaz Office 0064: the style gallery on the Home tab fits the names into their tiles, like Word
+
+Feedback 01.12.2026 (screenshot of Matin, Home > Styles): each style is drawn with its own font at its real size,
+so a 28 pt title showed "Загла", "Подзаголовок" showed "Подзагол" and "Текст в задании" was cut. Word shows the
+same gallery with small even previews.
+Now (StyleItemController::DrawEntry / DrawText): the font of a preview is at most 3/5 of the tile height; a name
+that is still wider than the tile gets a smaller font (down to 9 px); only if even that does not fit does it end
+with "…". Font, weight, colour, italics and the rest stay as in the style.
+
+File: svx/source/tbxctrls/StylesPreviewWindow.cxx
+
+--- a/svx/source/tbxctrls/StylesPreviewWindow.cxx
++++ b/svx/source/tbxctrls/StylesPreviewWindow.cxx
+@@ -23,6 +23,7 @@
+ #include <comphelper/lok.hxx>
+ #include <comphelper/propertyvalue.hxx>
+ #include <comphelper/sequenceashashmap.hxx>
++#include <algorithm>
+ #include <utility>
+ #include <vcl/svapp.hxx>
+ #include <sfx2/objsh.hxx>
+@@ -347,7 +348,25 @@
+         Size aPixelSize(rRenderContext.LogicToPixel(aFontSize, MapMode(pShell->GetMapUnit())));
+ 
+         SvxFont aFont = GetFontFromItems(pFontItem, aPixelSize, pItemSet);
++        // Jaz Office: the name fits its tile, like the style gallery of Word - at most 3/5 of the tile
++        // height (a 28 pt title no longer shows "Загла"), and a long name ("Текст в задании") gets a
++        // smaller font, down to 9 px; only if that is still too wide does DrawText end it with "…"
++        const tools::Long nJazMaxHeight = std::max<tools::Long>(10, aSize.Height() * 3 / 5);
++        if (aFont.GetFontSize().Height() > nJazMaxHeight)
++            aFont.SetFontSize(Size(0, nJazMaxHeight));
+         rRenderContext.SetFont(aFont);
++        const tools::Long nJazAvail = aSize.Width() - static_cast<tools::Long>(LEFT_MARGIN) - 4;
++        const tools::Long nJazWidth = rRenderContext.GetTextWidth(m_aStyleName.translatedName);
++        if (nJazWidth > nJazAvail && nJazAvail > 0)
++        {
++            const tools::Long nJazHeight
++                = std::max<tools::Long>(9, aFont.GetFontSize().Height() * nJazAvail / nJazWidth);
++            if (nJazHeight < aFont.GetFontSize().Height())
++            {
++                aFont.SetFontSize(Size(0, nJazHeight));
++                rRenderContext.SetFont(aFont);
++            }
++        }
+ 
+         Color aFontCol = GetTextColorFromItemSet(pItemSet);
+         if (aFontCol != COL_AUTO)
+@@ -413,18 +432,22 @@
+ 
+ void StyleItemController::DrawText(vcl::RenderContext& rRenderContext)
+ {
+-    const SalLayoutGlyphs* layoutGlyphs = SalLayoutGlyphsCache::self()->GetLayoutGlyphs(
+-        &rRenderContext, m_aStyleName.translatedName);
++    // Jaz Office: a name that is still wider than the tile ends with "…" instead of being cut
++    OUString aJazText(m_aStyleName.translatedName);
++    const tools::Long nJazAvail
++        = rRenderContext.GetOutputSizePixel().Width() - static_cast<tools::Long>(LEFT_MARGIN) - 4;
++    if (nJazAvail > 0 && rRenderContext.GetTextWidth(aJazText) > nJazAvail)
++        aJazText = rRenderContext.GetEllipsisString(aJazText, nJazAvail);
++    const SalLayoutGlyphs* layoutGlyphs
++        = SalLayoutGlyphsCache::self()->GetLayoutGlyphs(&rRenderContext, aJazText);
+     tools::Rectangle aTextRect;
+-    rRenderContext.GetTextBoundRect(aTextRect, m_aStyleName.translatedName, 0, 0, -1, 0, {}, {},
+-                                    layoutGlyphs);
++    rRenderContext.GetTextBoundRect(aTextRect, aJazText, 0, 0, -1, 0, {}, {}, layoutGlyphs);
+ 
+     Point aPos(0, 0);
+     aPos.AdjustX(LEFT_MARGIN);
+     aPos.AdjustY((rRenderContext.GetOutputHeightPixel() - aTextRect.Bottom()) / 2);
+ 
+-    rRenderContext.DrawText(aPos, m_aStyleName.translatedName, 0, -1, nullptr, nullptr,
+-                            layoutGlyphs);
++    rRenderContext.DrawText(aPos, aJazText, 0, -1, nullptr, nullptr, layoutGlyphs);
+ }
+ 
+ StylesPreviewWindow_Base::StylesPreviewWindow_Base(

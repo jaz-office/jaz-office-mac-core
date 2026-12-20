@@ -1,0 +1,50 @@
+Jaz Office 0104: Centre - no season words in the picture
+
+Asylbek, 08.12.2026 (15:00): "in the picture of Jaz Office remove the words Қыс - Зима, Көктем - Весна and the other
+two". The glass chip with the season ("Қыс · Зима", "Көктем · Көктем / Весна", ...) before the greeting on the band of
+the new home page (0096) and above the greeting in a narrow window (0075) is not drawn any more: the picture itself
+and the four dots in its corner (their tips name the seasons) tell the season. On the band the greeting starts at the
+left edge; in a narrow window it moves up into the place of the chip.
+
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-08 10:01:33.389530710 +0000
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-08 10:01:33.405530711 +0000
+@@ -3278,16 +3278,9 @@
+         const tools::Rectangle aBand(PaintReminders(rDev, aRight, bFresh, aWhite, true));
+         const tools::Long nLeft = r.Left() + P(24);
+         const tools::Long nTextRight = std::max(nLeft + P(160), (aBand.IsEmpty() ? nDotsLeft : std::min(nDotsLeft, aBand.Left())) - P(16));
++        // 0104 (Asylbek 08.12.2026: "in the picture of Jaz Office remove the words Қыс - Зима, Көктем - Весна and the
++        // other two"): no season chip before the greeting - the picture and the four dots tell the season
+         tools::Long x = nLeft, y = r.Top() + P(14);
+-        const OUString aLabel(mrModel.aSeasonLabel);
+-        if (!aLabel.isEmpty())
+-        {
+-            const tools::Long w = TextWidth(rDev, aLabel, 11.5, WEIGHT_SEMIBOLD) + P(18);
+-            const tools::Rectangle c(Point(x, y + P(7)), Size(w, P(22)));
+-            Glass(rDev, c);
+-            Text(rDev, c, aLabel, 11.5, WEIGHT_SEMIBOLD, aWhite, DrawTextFlags::Center | DrawTextFlags::VCenter);
+-            x = c.Right() + P(12);
+-        }
+         const OUString aGreeting(mrModel.aGreeting.isEmpty() ? mrModel.T(u"hello"_ustr, u"Hello!"_ustr) : mrModel.aGreeting);
+         Text(rDev, tools::Rectangle(Point(x, y), Point(nTextRight, y + P(36))), aGreeting, 24, WEIGHT_SEMIBOLD, aWhite);
+         y += P(44);
+@@ -3364,15 +3357,9 @@
+         const tools::Rectangle aBand(PaintReminders(rDev, r, bFreshDay, aWhite));
+         const tools::Long nTextRight = r.Right() - P(22);
+         const tools::Long nChipsBottom = aBand.IsEmpty() ? r.Bottom() - P(8) : aBand.Top() - P(6);
+-        const OUString aLabel(mrModel.aSeasonLabel);
+-        if (!aLabel.isEmpty())
+-        {
+-            const tools::Long w = std::min<tools::Long>(TextWidth(rDev, aLabel, 11.5, WEIGHT_SEMIBOLD) + P(18), nDotsLeft - P(8) - x);
+-            const tools::Rectangle c(Point(x, y), Size(std::max<tools::Long>(w, P(40)), P(22)));
+-            Glass(rDev, c);
+-            Text(rDev, c, aLabel, 11.5, WEIGHT_SEMIBOLD, aWhite, DrawTextFlags::Center | DrawTextFlags::VCenter);
+-        }
+-        y += P(30);
++        // 0104: no season chip above the greeting (the narrow window too) - the greeting moves up in its place
++        (void)nDotsLeft;
++        y += P(8);
+         const OUString aGreeting(mrModel.aGreeting.isEmpty() ? mrModel.T(u"hello"_ustr, u"Hello!"_ustr) : mrModel.aGreeting);
+         Text(rDev, tools::Rectangle(Point(x, y), Point(nTextRight, y + P(36))), aGreeting, 26, WEIGHT_SEMIBOLD, aWhite);
+         y += P(38);

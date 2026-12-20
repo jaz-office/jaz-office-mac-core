@@ -1,0 +1,65 @@
+Jaz Office: настройки по умолчанию для Казахстана.
+- язык документов — русский (проверка орфографии, переносы)
+- форматы чисел и дат — «Русский (Казахстан)» (запятая, ДД.ММ.ГГГГ, тенге); сами данные этой локали
+  добавляет правка 0009 (раньше их в LibreOffice не было, и бралось английское (США))
+- валюта по умолчанию — тенге (₸)
+
+--- a/officecfg/Configuration_officecfg.mk
++++ b/officecfg/Configuration_officecfg.mk
+@@ -39,6 +39,7 @@
+ 	org/openoffice/Office/ExtensionManager.xcu \
+ 	org/openoffice/Office/Impress.xcu \
+ 	org/openoffice/Office/Jobs.xcu \
++	org/openoffice/Office/Linguistic.xcu \
+ 	org/openoffice/Office/Logging.xcu \
+ 	org/openoffice/Office/Math.xcu \
+ 	org/openoffice/Office/ProtocolHandler.xcu \
+--- a/officecfg/registry/data/org/openoffice/Office/Linguistic.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/Linguistic.xcu
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!--
++ * This file is part of Jaz Office, based on the LibreOffice project.
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ -->
++<!DOCTYPE oor:component-data SYSTEM "../../../../component-update.dtd">
++<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" oor:name="Linguistic" oor:package="org.openoffice.Office">
++  <!-- Jaz Office: Russian is the default document language (spelling, hyphenation) -->
++  <node oor:name="General">
++    <prop oor:name="DefaultLocale">
++      <value>ru-RU</value>
++    </prop>
++  </node>
++</oor:component-data>
+--- a/officecfg/registry/data/org/openoffice/Setup.xcu
++++ b/officecfg/registry/data/org/openoffice/Setup.xcu
+@@ -48,6 +48,16 @@
+       <value>4102444800</value>
+     </prop>
+   </node>
++  <!-- Jaz Office: Kazakhstan defaults - "Russian (Kazakhstan)" number and date formats
++       (locale data added by patch 0009) and the tenge as the default currency. -->
++  <node oor:name="L10N">
++    <prop oor:name="ooSetupSystemLocale">
++      <value>ru-KZ</value>
++    </prop>
++    <prop oor:name="ooSetupCurrency">
++      <value>KZT-kk-KZ</value>
++    </prop>
++  </node>
+   <node oor:name="Office">
+     <node oor:name="Factories">
+       <node oor:name="com.sun.star.sheet.SpreadsheetDocument" oor:op="replace" install:module="calc">
+--- a/postprocess/CustomTarget_registry.mk
++++ b/postprocess/CustomTarget_registry.mk
+@@ -225,6 +225,7 @@
+ 	$(postprocess_XCU)/Office/Histories.xcu \
+ 	$(postprocess_XCU)/Office/Impress.xcu \
+ 	$(postprocess_XCU)/Office/Jobs.xcu \
++	$(postprocess_XCU)/Office/Linguistic.xcu \
+ 	$(postprocess_XCU)/Office/Logging.xcu \
+ 	$(postprocess_XCU)/Office/Math.xcu \
+ 	$(postprocess_XCU)/Office/Paths.xcu \

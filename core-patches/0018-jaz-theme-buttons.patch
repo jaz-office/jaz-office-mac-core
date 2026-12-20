@@ -1,0 +1,94 @@
+Jaz Office 0018: "Theme" button on the ribbon (document color themes)
+
+- Matin (Writer): big button "Theme..." (.uno:ThemeDialog) first on the Layout tab
+- Keste (Calc): "Theme..." next to the cell style designs on the Layout tab
+- Korme (Impress) already has the theme colors gallery on its Design tab
+- Sukapura and Colibre: ThemeDialog uses the "design" icon (links.txt)
+- UI sanitizer: the new tool buttons take their label from the command, like the other ribbon buttons (suppr)
+
+
+--- a/icon-themes/colibre/links.txt
++++ b/icon-themes/colibre/links.txt
+@@ -2741,3 +2741,8 @@ cmd/sc_objecttitledescription-oleobjects.png cmd/sc_objecttitledescription.png
+ cmd/lc_objecttitledescription-oleobjects.png cmd/lc_objecttitledescription.png
+ cmd/sc_objecttitledescription-drawingobjects.png cmd/sc_objecttitledescription.png
+ cmd/lc_objecttitledescription-drawingobjects.png cmd/lc_objecttitledescription.png
++
++# Jaz Office: document theme dialog (Format - Theme)
++cmd/32/themedialog.png cmd/32/choosedesign.png
++cmd/lc_themedialog.png cmd/lc_choosedesign.png
++cmd/sc_themedialog.png cmd/sc_choosedesign.png
+
+--- a/icon-themes/sukapura/links.txt
++++ b/icon-themes/sukapura/links.txt
+@@ -2761,3 +2761,8 @@ cmd/sc_objecttitledescription-oleobjects.png cmd/sc_objecttitledescription.png
+ cmd/lc_objecttitledescription-oleobjects.png cmd/lc_objecttitledescription.png
+ cmd/sc_objecttitledescription-drawingobjects.png cmd/sc_objecttitledescription.png
+ cmd/lc_objecttitledescription-drawingobjects.png cmd/lc_objecttitledescription.png
++
++# Jaz Office: document theme dialog (Format - Theme)
++cmd/32/themedialog.png cmd/32/choosedesign.png
++cmd/lc_themedialog.png cmd/lc_choosedesign.png
++cmd/sc_themedialog.png cmd/sc_choosedesign.png
+
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -5522,6 +5522,17 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="LayoutThemeDialog">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:ThemeDialog</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">2</property>
+
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -5230,6 +5230,17 @@
+                             <property name="toolbar-style">both</property>
+                             <property name="show-arrow">False</property>
+                             <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnLayoutTheme">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:ThemeDialog</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                             <child>
+                               <object class="GtkMenuToolButton" id="btnLayoutMargin">
+                                 <property name="visible">True</property>
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -251,6 +251,7 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertCalloutShapes'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertFlowChartShapes'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkMenuToolButton[@id='btnLayoutMargin'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutTheme'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkMenuToolButton[@id='btnLayoutOrientation'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkMenuToolButton[@id='btnLayoutAttributePageSize'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkMenuToolButton[@id='btnLayoutPageColumnType'] button-no-label
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -492,6 +492,7 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutRenameTable'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutAutoFormat'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutChooseDesign'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='LayoutThemeDialog'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutSelectObject'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutFormatGroup'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutToggleObjectRotateMode'] button-no-label

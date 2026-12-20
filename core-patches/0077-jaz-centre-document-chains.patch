@@ -1,0 +1,52 @@
+Jaz Office 0077: Centre - "Document chains" in the Templates tile
+
+Asylbek, 03.12.2026 (item 9 of his list: "templates as a chain: terms of reference -> specification -> contract"):
+the Templates tile of the Centre gets the first row "Document chains" (Құжаттар тізбегі) with a new icon "chain".
+A click dispatches vnd.jaz.tools:chains: jaz-settings 0.15.0 (jaz_chains.py) shows the window of chains - purchase
+of services (request -> terms of reference -> specification -> competitive sheet -> minutes -> contract -> invoice
+-> act R-1 -> reconciliation), supply, design documentation, construction, investment project, hiring, leave,
+business trip, dismissal. The card of the case (parties, BIN, subject, amount, contract number and date) goes into
+every document made from the templates of jaz-templates 0.7.0, and the documents are kept in one case folder.
+The same window is in the File menu ("Document chain…", jaz-settings Addons.xcu). The label comes from the
+CentreText record "chains" (jaz_centre.py), English as the fallback.
+
+Files: sfx2/source/dialog/backingwindow.cxx
+
+diff --git a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+index a2f1353..46838d0 100644
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1360,6 +1360,8 @@ JazIconDef jazIconDef(std::u16string_view aName)
+         { u"chart", { Color(0xF0, 0x7A, 0x6A), Color(0xC9, 0x40, 0x2F), u"M5 19V10M10 19V6M15 19v-5M20 19v-8" } },
+         { u"help", { Color(0x35, 0xBD, 0xB8), Color(0x11, 0x80, 0x7D), u"M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H4zM17 14h3v5h-3z" } },
+         { u"folder", { Color(0xED, 0xBE, 0x4A), Color(0xC2, 0x8C, 0x10), u"M3 6h6l2 2h10v11H3z" } },
++        // 0077: document chains - three linked sheets (request -> contract -> act)
++        { u"chain", { Color(0x3C, 0xC1, 0x73), Color(0x16, 0x82, 0x43), u"M3 5h6v6H3zM15 5h6v6h-6zM9 15h6v6H9zM9 8h6M18 11v4h-3M6 11v4h3" } },
+         { u"other", { Color(0x9C, 0x8A, 0xDE), Color(0x6E, 0x4F, 0xC9), u"M7 3h7l4 4v14H7zM14 3v4h4" } },
+     };
+     auto it = aIcons.find(aName);
+@@ -3323,6 +3325,11 @@ private:
+     void PaintTemplates(OutputDevice& rDev, const tools::Rectangle& r)
+     {
+         tools::Long y = Head(rDev, r, u"templates", mrModel.T(u"templates"_ustr, u"Templates"_ustr)) + P(6);
++        // 0077: "Document chains" first - a case made of templates (request -> terms of reference -> specification
++        // -> contract -> act...) with one card of data for all of them; jaz-settings 0.15.0 opens the window
++        if (y + P(30) <= r.Bottom() + P(4))
++            y = Row(rDev, r.Left(), r.Right(), y, P(30), u"chain", mrModel.T(u"chains"_ustr, u"Document chains"_ustr),
++                    u"chains"_ustr);
+         for (const auto& rTemplate : mrModel.aTemplates)
+         {
+             if (y + 2 * P(30) > r.Bottom() + P(4))
+@@ -5319,6 +5326,12 @@ IMPL_LINK(BackingWindow, JazBentoActionHdl, const OUString&, rAction, void)
+         jazStart(jazPdfProgram());
+     else if (rAction == "joba:new")
+         jazStart(jazJobaProgram());
++    else if (rAction == "chains")
++    {
++        // 0077: "Document chains" of the Templates tile - jaz-settings (jaz_chains.py) shows the window
++        Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
++        dispatchURL(u"vnd.jaz.tools:chains"_ustr, OUString(), xFrame);
++    }
+     else if (rAction == "esep")
+     {
+         // 0066: Jaz Esep (reports) lives on Jaz Server - jaz-settings opens it there, or tells how to connect one

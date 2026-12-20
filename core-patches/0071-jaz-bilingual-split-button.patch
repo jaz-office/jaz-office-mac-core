@@ -1,0 +1,95 @@
+Jaz Office 0071: Matin - "Split kk | ru" on the Review tab (jaz-settings 0.13.3, Plan No. 46)
+
+A third button in the Track Changes group of the Review tab, after "Check kk | ru" in the row of Merge (the command is
+in jaz-settings, jaz_bilingual.py, run_split):
+- "Split kk | ru" (vnd.jaz.tools:bilingualsplit): the reverse of "Bilingual Document" - a document in two columns
+  (built in Jaz, a bilingual template or a contract from a partner) becomes two new untitled documents,
+  "<name> - қазақша" and "<name> - русский". Each column becomes ordinary paragraphs in order, with formatting, item
+  numbers, template placeholders and nested tables (bank details); text outside the table goes to the document of its
+  language when it is long and to both when it is short (a heading, "Astana"); other tables go to both. Page size and
+  margins are taken from the original, which is not changed.
+Label and tooltip come from jaz-settings Commands.xcu (ru/kk/en); the command is also in the File menu.
+Icon: links.txt of Colibre, Sukapura and the dark variants map cmd/*bilingualsplit.png to the Split Table icon
+(splittable). The UI sanitizer suppressions get the new button id (button-no-label, the label comes from the command).
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt,
+solenv/sanitizers/ui/modules/swriter.suppr
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt	2026-12-02 12:53:46.229235151 +0500
++++ b/icon-themes/colibre/links.txt	2026-12-02 12:53:46.414457040 +0500
+@@ -2774,3 +2774,8 @@
+ cmd/32/bilingualcheck.png cmd/32/validation.png
+ cmd/lc_bilingualcheck.png cmd/lc_validation.png
+ cmd/sc_bilingualcheck.png cmd/sc_validation.png
++
++# Jaz Office: Split kk | ru into two documents (vnd.jaz.tools:bilingualsplit) - Review tab of Matin, File menu
++cmd/32/bilingualsplit.png cmd/32/splittable.png
++cmd/lc_bilingualsplit.png cmd/lc_splittable.png
++cmd/sc_bilingualsplit.png cmd/sc_splittable.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt	2026-12-02 12:53:46.377108244 +0500
++++ b/icon-themes/colibre_dark/links.txt	2026-12-02 12:53:46.414920107 +0500
+@@ -2759,3 +2759,8 @@
+ cmd/32/bilingualcheck.png cmd/32/validation.png
+ cmd/lc_bilingualcheck.png cmd/lc_validation.png
+ cmd/sc_bilingualcheck.png cmd/sc_validation.png
++
++# Jaz Office: Split kk | ru into two documents (vnd.jaz.tools:bilingualsplit) - Review tab of Matin, File menu
++cmd/32/bilingualsplit.png cmd/32/splittable.png
++cmd/lc_bilingualsplit.png cmd/lc_splittable.png
++cmd/sc_bilingualsplit.png cmd/sc_splittable.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt	2026-12-02 12:53:46.381108244 +0500
++++ b/icon-themes/sukapura/links.txt	2026-12-02 12:53:46.415305271 +0500
+@@ -2794,3 +2794,8 @@
+ cmd/32/bilingualcheck.png cmd/32/validation.png
+ cmd/lc_bilingualcheck.png cmd/lc_validation.png
+ cmd/sc_bilingualcheck.png cmd/sc_validation.png
++
++# Jaz Office: Split kk | ru into two documents (vnd.jaz.tools:bilingualsplit) - Review tab of Matin, File menu
++cmd/32/bilingualsplit.png cmd/32/splittable.png
++cmd/lc_bilingualsplit.png cmd/lc_splittable.png
++cmd/sc_bilingualsplit.png cmd/sc_splittable.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt	2026-12-02 12:53:46.381575062 +0500
++++ b/icon-themes/sukapura_dark/links.txt	2026-12-02 12:53:46.415716070 +0500
+@@ -2784,3 +2784,8 @@
+ cmd/32/bilingualcheck.png cmd/32/validation.png
+ cmd/lc_bilingualcheck.png cmd/lc_validation.png
+ cmd/sc_bilingualcheck.png cmd/sc_validation.png
++
++# Jaz Office: Split kk | ru into two documents (vnd.jaz.tools:bilingualsplit) - Review tab of Matin, File menu
++cmd/32/bilingualsplit.png cmd/32/splittable.png
++cmd/lc_bilingualsplit.png cmd/lc_splittable.png
++cmd/sc_bilingualsplit.png cmd/sc_splittable.png
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-02 12:53:46.382560311 +0500
++++ b/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-02 12:53:46.414122935 +0500
+@@ -568,3 +568,4 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingual'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualCheck'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualSplit'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-02 12:53:46.227918607 +0500
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-02 12:53:46.413108246 +0500
+@@ -7531,6 +7531,18 @@
+                                 <property name="homogeneous">False</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazReviewBilingualSplit">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:bilingualsplit</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">1</property>

@@ -1,0 +1,11 @@
+<!--
+ * Jaz Office 0082: projects of Jaz Joba (.joba) open in Jaz Joba (program/jazjoba.exe), see
+ * framework/source/dispatch/jazjoba_handler.cxx.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+-->
+    <node oor:name="org.jazoffice.comp.framework.JazJobaHandler" oor:op="replace"  >
+        <prop oor:name="Types"><value>jaz_Joba_Project</value></prop>
+    </node>

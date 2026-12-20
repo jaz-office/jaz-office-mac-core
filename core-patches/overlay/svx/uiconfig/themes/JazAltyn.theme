@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Altyn">
+    <theme-colors name="Jaz Altyn">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#1B2A41" />
+        <color name="light2" color="#F5F0E6" />
+        <color name="accent1" color="#C9A227" />
+        <color name="accent2" color="#1B4F72" />
+        <color name="accent3" color="#8E6C1F" />
+        <color name="accent4" color="#2E86AB" />
+        <color name="accent5" color="#A23B2A" />
+        <color name="accent6" color="#5D6D7E" />
+        <color name="hyperlink" color="#1B4F72" />
+        <color name="followed-hyperlink" color="#8E6C1F" />
+    </theme-colors>
+</theme>

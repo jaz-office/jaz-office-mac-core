@@ -1,0 +1,11 @@
+<!--
+ * Jaz Office: PDF files open in Jaz PDF (program/jazpdf.exe), see
+ * framework/source/dispatch/jazpdf_handler.cxx (core patch 0013).
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+-->
+    <node oor:name="org.jazoffice.comp.framework.JazPdfHandler" oor:op="replace"  >
+        <prop oor:name="Types"><value>pdf_Portable_Document_Format</value></prop>
+    </node>

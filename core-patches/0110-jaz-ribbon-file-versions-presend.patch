@@ -1,0 +1,303 @@
+Jaz Office 0110: ribbon, File tab - Version History and Check Before Sending buttons (jaz-settings 0.33.2)
+
+Asylbek, 12.12.2026 23:08 (sandbox test of 2026.12.12.1): "File - Version History I found in that hidden main File
+menu. Hardly found it"; the check before sending is "also hidden in the hidden File menu". Both commands were only in
+the menu bar (hidden behind the ribbon). Now they are buttons on the File tab, in the group with Save / Save As, as a
+new column on the right (like Close in 0109): Matin and Keste - Version History (vnd.jaz.tools:versions) and Check
+Before Sending (vnd.jaz.tools:presend); Korme - Version History. Labels come from jaz-settings Commands.xcu (kk / ru /
+en); icons - links to the theme icons of Versions (versiondialog) and Spelling (spelling). Made by
+tools/ribbon/p110.py on a copy of the sources (with 0001-0109 applied), then diff -ruN.
+
+Files: {sw/uiconfig/swriter,sc/uiconfig/scalc,sd/uiconfig/simpress}/ui/notebookbar.ui,
+solenv/sanitizers/ui/modules/{swriter,scalc,simpress}.suppr, icon-themes/{colibre,colibre_dark,sukapura,sukapura_dark}/links.txt
+
+diff -ruN a/icon-themes/colibre/links.txt b/icon-themes/colibre/links.txt
+--- a/icon-themes/colibre/links.txt	2026-12-12 18:11:11.194690655 +0000
++++ b/icon-themes/colibre/links.txt	2026-12-12 18:11:11.579690647 +0000
+@@ -2887,3 +2887,11 @@
+ cmd/32/commandpopup.png cmd/32/recsearch.png
+ cmd/lc_commandpopup.png cmd/lc_recsearch.png
+ cmd/sc_commandpopup.png cmd/sc_recsearch.png
++
++# Jaz Office 0110: File tab buttons of jaz-settings 0.33.2 (version history, check before sending)
++cmd/32/versions.png cmd/32/versiondialog.png
++cmd/lc_versions.png cmd/lc_versiondialog.png
++cmd/sc_versions.png cmd/sc_versiondialog.png
++cmd/32/presend.png cmd/32/spelling.png
++cmd/lc_presend.png cmd/lc_spelling.png
++cmd/sc_presend.png cmd/sc_spelling.png
+diff -ruN a/icon-themes/colibre_dark/links.txt b/icon-themes/colibre_dark/links.txt
+--- a/icon-themes/colibre_dark/links.txt	2026-12-12 18:11:11.205690655 +0000
++++ b/icon-themes/colibre_dark/links.txt	2026-12-12 18:11:11.579690647 +0000
+@@ -2872,3 +2872,11 @@
+ cmd/32/commandpopup.png cmd/32/recsearch.png
+ cmd/lc_commandpopup.png cmd/lc_recsearch.png
+ cmd/sc_commandpopup.png cmd/sc_recsearch.png
++
++# Jaz Office 0110: File tab buttons of jaz-settings 0.33.2 (version history, check before sending)
++cmd/32/versions.png cmd/32/versiondialog.png
++cmd/lc_versions.png cmd/lc_versiondialog.png
++cmd/sc_versions.png cmd/sc_versiondialog.png
++cmd/32/presend.png cmd/32/spelling.png
++cmd/lc_presend.png cmd/lc_spelling.png
++cmd/sc_presend.png cmd/sc_spelling.png
+diff -ruN a/icon-themes/sukapura/links.txt b/icon-themes/sukapura/links.txt
+--- a/icon-themes/sukapura/links.txt	2026-12-12 18:11:11.215690655 +0000
++++ b/icon-themes/sukapura/links.txt	2026-12-12 18:11:11.580690647 +0000
+@@ -2907,3 +2907,11 @@
+ cmd/32/commandpopup.png cmd/32/recsearch.png
+ cmd/lc_commandpopup.png cmd/lc_recsearch.png
+ cmd/sc_commandpopup.png cmd/sc_recsearch.png
++
++# Jaz Office 0110: File tab buttons of jaz-settings 0.33.2 (version history, check before sending)
++cmd/32/versions.png cmd/32/versiondialog.png
++cmd/lc_versions.png cmd/lc_versiondialog.png
++cmd/sc_versions.png cmd/sc_versiondialog.png
++cmd/32/presend.png cmd/32/spelling.png
++cmd/lc_presend.png cmd/lc_spelling.png
++cmd/sc_presend.png cmd/sc_spelling.png
+diff -ruN a/icon-themes/sukapura_dark/links.txt b/icon-themes/sukapura_dark/links.txt
+--- a/icon-themes/sukapura_dark/links.txt	2026-12-12 18:11:11.225690654 +0000
++++ b/icon-themes/sukapura_dark/links.txt	2026-12-12 18:11:11.581690647 +0000
+@@ -2897,3 +2897,11 @@
+ cmd/32/commandpopup.png cmd/32/recsearch.png
+ cmd/lc_commandpopup.png cmd/lc_recsearch.png
+ cmd/sc_commandpopup.png cmd/sc_recsearch.png
++
++# Jaz Office 0110: File tab buttons of jaz-settings 0.33.2 (version history, check before sending)
++cmd/32/versions.png cmd/32/versiondialog.png
++cmd/lc_versions.png cmd/lc_versiondialog.png
++cmd/sc_versions.png cmd/sc_versiondialog.png
++cmd/32/presend.png cmd/32/spelling.png
++cmd/lc_presend.png cmd/lc_spelling.png
++cmd/sc_presend.png cmd/sc_spelling.png
+diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui	2026-12-12 18:11:11.121690656 +0000
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui	2026-12-12 18:11:11.537690648 +0000
+@@ -2332,7 +2332,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">6</property>
++                            <property name="width">7</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -2490,7 +2490,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">6</property>
++                            <property name="left-attach">7</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -2542,6 +2542,54 @@
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz110Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFileVersions">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:versions</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">6</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz110Box2">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFilePresend">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:presend</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">6</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbFileFile"/>
+                         </accessibility>
+diff -ruN a/sd/uiconfig/simpress/ui/notebookbar.ui b/sd/uiconfig/simpress/ui/notebookbar.ui
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui	2026-12-12 18:11:11.142690656 +0000
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui	2026-12-12 18:11:11.570690647 +0000
+@@ -2493,7 +2493,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -2612,7 +2612,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -2640,6 +2640,30 @@
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz110Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFileVersions">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:versions</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbFileFile"/>
+                         </accessibility>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr	2026-12-12 18:11:11.172690655 +0000
++++ b/solenv/sanitizers/ui/modules/scalc.suppr	2026-12-12 18:11:11.538690648 +0000
+@@ -820,3 +820,5 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewNoteNext'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewNotePrev'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazViewNewWindow'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFileVersions'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFilePresend'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/simpress.suppr b/solenv/sanitizers/ui/modules/simpress.suppr
+--- a/solenv/sanitizers/ui/modules/simpress.suppr	2026-12-12 18:11:11.182690655 +0000
++++ b/solenv/sanitizers/ui/modules/simpress.suppr	2026-12-12 18:11:11.575690647 +0000
+@@ -672,3 +672,4 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSign'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomeJazSendMail'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewSign'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazFileVersions'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-12 18:11:11.161690656 +0000
++++ b/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-12 18:11:11.495690649 +0000
+@@ -594,3 +594,5 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazViewNewWindow'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazImageChangePicture'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazImageTitleDescription'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazFileVersions'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazFilePresend'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-12 18:11:11.102690657 +0000
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-12 18:11:11.493690649 +0000
+@@ -2563,7 +2563,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">6</property>
++                            <property name="width">7</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -2757,7 +2757,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">6</property>
++                            <property name="left-attach">7</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -2786,6 +2786,54 @@
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz110Box1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFileVersions">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:versions</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">6</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="jaz110Box2">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFilePresend">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:presend</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">6</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
+                         <accessibility>
+                           <relation type="labelled-by" target="lbFileFile"/>
+                         </accessibility>

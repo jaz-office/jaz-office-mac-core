@@ -1,0 +1,39 @@
+Jaz Office 0055: Help - License Information says where the source code of the Jaz Office changes is
+
+Mozilla Public License 2.0, section 3.2(a): who distributes LibreOffice with changes in executable form must make
+the source code of the changed files available and tell the recipients how to get it. Before Jaz Office is given to
+customers (01.12.2026: the Ulytau Group edition), LICENSE.html (Help - License Information) gets a section
+"Jaz Office" at the top: the changed LibreOffice files keep their licenses; the source code of all Jaz Office
+changes is supplied with the installer as "Jaz Office_<version>_source.zip" (made by build\core\build.ps1 next to
+the .msi in the release folder) and on request, free of charge, from LLP "BIGVIA" (TooBigvia@gmail.com) for at
+least three years; the unchanged LibreOffice source - git.libreoffice.org/core (tag libreoffice-26.8.3.1) and
+dev-www.libreoffice.org/src; the own programs and extensions of Jaz Office are separate works, their open source
+components are listed in THIRD-PARTY-NOTICES.txt. English only, like the rest of the document ("Only English
+version is legally binding"). Applies after 0023 (same file). File: readlicense_oo/license/license.xml
+
+--- a/readlicense_oo/license/license.xml
++++ b/readlicense_oo/license/license.xml
+@@ -19,6 +19,23 @@
+     <p>This product has been created by The Document Foundation, incorporating many modifications from different
+     contributors, see <a href="http://www.libreoffice.org/">http://www.libreoffice.org/</a> for more details.</p>
+     <p><strong>Note:</strong> Do not translate or localize this document. Only English version is legally binding.</p>
++    <h2><a id="a__Jaz_Office" name="a__Jaz_Office">Jaz Office</a></h2>
++    <p>Jaz Office is LibreOffice 26.8.3.1 with changes made by the Jaz Office project. The changed LibreOffice files
++    keep their licenses: the Mozilla Public License, v. 2.0 (see <a href="#a__MPL_version_2">MPL Version 2</a>) and
++    the other licenses named in those files and in this document.</p>
++    <p><strong>Source Code Form.</strong> The source code of all Jaz Office changes to LibreOffice (the patch files
++    with a description of each change, the files added on top of the LibreOffice source, the branding pictures, the
++    build settings and scripts, and instructions to build Jaz Office from them) is supplied together with the
++    installer as the file &#8220;Jaz Office_&lt;version&gt;_source.zip&#8221;. It is also available on request, free
++    of charge, from LLP &#8220;BIGVIA&#8221; (the distributor of Jaz Office, Kazakhstan): TooBigvia@gmail.com, for at
++    least three years after this version was last distributed.</p>
++    <p>The unchanged source code of LibreOffice 26.8.3.1 and of the third-party libraries listed in this document:
++    <a href="https://git.libreoffice.org/core">https://git.libreoffice.org/core</a> (tag libreoffice-26.8.3.1) and
++    <a href="https://dev-www.libreoffice.org/src/">https://dev-www.libreoffice.org/src/</a>.</p>
++    <p>The programs and extensions of Jaz Office that are not part of LibreOffice (Jaz Qujat, Jaz Joba, the Jaz Office
++    settings, functions, templates and slide designs) are separate works; the open source components they include and
++    their licenses are listed in the files THIRD-PARTY-NOTICES.txt in their folders (program\jazpdf\web,
++    program\jazjoba\web).</p>
+     <h2>Contents</h2>
+     <p><a href="#a__Libraries">Libraries</a></p>
+     <p><a href="#a__Extensions">Extensions</a></p>

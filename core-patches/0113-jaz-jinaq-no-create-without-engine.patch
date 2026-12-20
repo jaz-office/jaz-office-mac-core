@@ -1,0 +1,39 @@
+Jaz Office 0113: Jaz Jinaq - the database wizard does not offer "Create a new database" without an embedded engine
+
+Kanat, 11.12.2026 (photo, Plan #188): the database wizard cuts the text on the right ("eats the letters"), and a new
+database cannot be created - "neither HSQLDB, nor Firebird is available in this setup". The Jaz build has no embedded
+database engine: HSQLDB needs Java, Firebird is experimental in LibreOffice and not built. Asylbek, 14.12.2026 17:45:
+"remove Create a database, keep connecting". Now, when there is no embedded engine, the wizard hides the option the
+same way as the CreateLocalDatabase policy does: the first page offers "Open an existing database file" and
+"Connect to an existing database" (selected), and the long line about HSQLDB and Firebird is not shown.
+
+Files: dbaccess/source/ui/dlg/generalpage.cxx
+
+diff -ruN a/dbaccess/source/ui/dlg/generalpage.cxx b/dbaccess/source/ui/dlg/generalpage.cxx
+--- a/dbaccess/source/ui/dlg/generalpage.cxx	2026-12-14 12:21:20.043059989 +0000
++++ b/dbaccess/source/ui/dlg/generalpage.cxx	2026-12-14 12:21:20.061059989 +0000
+@@ -473,6 +473,13 @@
+         if ( !bAllowCreateLocalDatabase )
+             bHideCreateNew = true;
+ 
++        // Jaz (Plan #188, Kanat 11.12.2026): the build has no embedded database engine (HSQLDB needs Java, Firebird is
++        // experimental and not built) - do not offer "Create a new database" at all, as with the CreateLocalDatabase
++        // policy; Jinaq opens existing database files and connects to existing databases
++        initializeEmbeddedDBList();
++        if ( m_bIsDisplayedTypesEmpty )
++            bHideCreateNew = true;
++
+         if ( bHideCreateNew )
+         {
+             m_xRB_CreateDatabase->hide();
+@@ -513,7 +520,9 @@
+         initializeEmbeddedDBList();
+         m_xEmbeddedDBType->set_active_text(getEmbeddedDBName(_rSet));
+ 
+-        if(m_bIsDisplayedTypesEmpty)
++        // Jaz (Plan #188): "Create a new database" is hidden (no embedded engine) - no long line about HSQLDB and
++        // Firebird either (it was cut off on the right), and the choice made in the constructor stays
++        if(m_bIsDisplayedTypesEmpty && m_xRB_CreateDatabase->get_visible())
+         {
+             m_xRB_CreateDatabase->set_sensitive(false);
+             m_xFT_EmbeddedDBLabel->hide();

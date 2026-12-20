@@ -1,0 +1,53 @@
+Jaz Office 0023: license information for the Russian hyphenation patterns and the Kazakh dictionary
+
+LICENSE.html (Help - License Information): the Russian hyphenation patterns now come with a known
+license - Alexander I. Lebedev's hyph-ru.tex (hyph-utf8), LaTeX Project Public License 1.2+, converted
+to the Hyphen format by Jaz Office (files: core-patches/overlay/dictionaries/ru_RU). The old file of
+unknown origin and license is replaced. New section: Kazakh spelling dictionary and hyphenation
+patterns of Jaz Office with their licenses.
+
+--- a/readlicense_oo/license/license.xml
++++ b/readlicense_oo/license/license.xml
+@@ -3711,6 +3711,25 @@
+         Copyright (C) 2006,2007,2008 Davide Prina<br />
+         Copyright (C) 2010  Andrea Pescetti</p>
+         <p><a href="#a__GPL_version_3">Jump to GPL Version 3</a></p>
++        <h2>Kazakh</h2>
++        <h3>Spelling dictionary</h3>
++        <p>The following software may be included in this product: Kazakh spelling dictionary (Jaz Office edition).
++        Use of any of this software is governed by the terms of the license below:</p>
++        <p>Based on the open Kazakh Hunspell dictionary of 2009: word list aspell-kk_KZ by Alexey Lipchansky; affix
++        work by Akmaral Mussayeva, Laszlo Nemeth, Rail Aliev; the appendixes to the dictionary of Kaldybai Bektaiuly.
++        Rewritten and extended by the Jaz Office project (2026).</p>
++        <p>GPL 2.0 or later / LGPL 2.1 or later / MPL 1.1 or later tri-license (the Jaz Office changes are under the
++        same terms).</p>
++        <p><a href="#a__GPL_version_2">Jump to GPL Version 2</a></p>
++        <p><a href="#a__LGPL_version_2_1">Jump to LGPL Version 2.1</a></p>
++        <p><a href="#a__MPL_version_1_1">Jump to MPL Version 1.1</a></p>
++        <h3>Hyphenation patterns</h3>
++        <p>The following software may be included in this product: Kazakh hyphenation patterns. Use of any of this
++        software is governed by the terms of the license below:</p>
++        <p>Written for Jaz Office (2026) from the rules of Kazakh orthography.</p>
++        <p>LGPL 2.1 or later / MPL 2.0 or later.</p>
++        <p><a href="#a__LGPL_version_2_1">Jump to LGPL Version 2.1</a></p>
++        <p><a href="#a__MPL_version_2">Jump to MPL Version 2</a></p>
+         <h2>Kurdish</h2>
+         <h3>Spelling dictionary</h3>
+         <p>The following software may be included in this product: Kurdish spelling dictionary. Use of any of this
+@@ -3991,7 +4010,15 @@
+         <h3>Hyphenation patterns</h3>
+         <p>The following software may be included in this product: Russian hyphenation patterns. Use of any of this
+         software is governed by the terms of the license below:</p>
+-        <p>unknown</p>
++        <p>Copyright (C) 1999-2003 Alexander I. Lebedev</p>
++        <p>License: LaTeX Project Public License (LPPL), version 1.2 or any later version.</p>
++        <p>Jaz Office uses a modified version of hyph-ru.tex from the hyph-utf8 package (version 2003/03/10): the TeX
++        patterns and the list of exceptions were converted to the Hyphen format (hyph_ru_RU.dic). The changes are
++        described at the beginning of hyph_ru_RU.dic and in README_ru_RU.txt. The unmodified original is available at
++        <a href="https://ctan.org/pkg/hyph-utf8">https://ctan.org/pkg/hyph-utf8</a> and
++        <a href="https://github.com/hyphenation/tex-hyphen">https://github.com/hyphenation/tex-hyphen</a>. The authors of
++        the original do not provide support for this version.</p>
++        <p><a href="#a__LPPL">Jump to LPPL</a></p>
+         <h3>Thesaurus</h3>
+         <p>The following software may be included in this product: Russian thesaurus. Use of any of this software is
+         governed by the terms of the license below:</p>

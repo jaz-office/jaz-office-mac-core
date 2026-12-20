@@ -1,0 +1,1050 @@
+Jaz Office 0096: Centre v8 - the greeting as a band on top, "Create" across the page, three columns
+
+Asylbek, 08.12.2026 (with a drawing): "Let us redo the Jaz Centre so that the UX/UI is right. Not on the left side but
+up: a thinner band with 'Hello, Asylbek', the reminders, the holidays and the rest, across the whole window. After it a
+band 'Create' across the whole window, the icons of Matin, Keste and the others a bit bigger. Under it three vertical
+parts: the recent documents, the templates, everything else - What's new, Work together...". And: "what is the
+difference between 'Continue' and 'Recent documents'? Keep only 'Recent documents'"; "the person can move the parts
+and set their sizes"; "other views of the recent documents - a list, a table"; "move the shortcuts of the programs I
+use often (1C, the browser...) into the Centre, 4 or 6 of them".
+
+The home page in a wide window (JazBento::Layout, Part::Body):
+- the season picture is a band 118 px high across the page (PaintSeasonBanner): the season chip and the greeting,
+  under them the date and the chips (holiday, working days); the season dots and the reminders on the right
+  (PaintReminders draws in a band, not only on the tall picture);
+- "Create" across the page: all the programs in one row when each gets 150 px (CreateCols / CreateStrip), buttons
+  up to 64 px high, icons 40 px (were 32);
+- three columns below: the recent documents (38 %), the templates (30 %; the company links on top of them when there
+  are any), and the rest - What's new or the announcements on top, the shortcuts, the knowledge base or "Work
+  together" at the bottom. No "Continue" any more (the narrow page too - the recent documents take its place);
+- the two gaps between the columns are handles (0089): drag - wider or narrower, double click - back; the head of a
+  column can be dragged onto another column - they change places (the pointer is a move cross over a head, the target
+  is outlined). Kept in VCLSettings/Jaz/CentreLayout: c1, c2, order, view;
+- the recent documents: three buttons before "All documents" - tiles (2 or 3 in a row, as many rows as fit), a list
+  (icon, name, program - folder - when), a table (name, program, folder, changed);
+- the shortcuts (new VCLSettings/Jaz/CentreShortcuts, written by jaz-settings 0.31.0): up to eight with the icons of
+  the programs, "+" adds one (vnd.jaz.tools:shortcut-add - choose a program, a file, a folder or a site), the cross on
+  a shortcut under the mouse removes it (vnd.jaz.tools:shortcut-remove-N); a click opens it as Windows does
+  (SystemShellExecute; a site - as a link).
+The narrow page (under 1000 px inside) keeps its five rows, without "Continue".
+
+Files: sfx2/source/dialog/backingwindow.cxx, officecfg/registry/schema/org/openoffice/VCL.xcs
+
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-08 11:04:56.133370686 +0500
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-08 11:11:47.709879388 +0500
+@@ -1373,6 +1373,8 @@
+         { u"compare", { Color(0xF8, 0x93, 0x5A), Color(0xD8, 0x5A, 0x1E), u"M4 5h7v14H4zM13 5h7v14h-7zM6 9h3M15 9h3M6 13h3M15 13h3" } },
+         { u"learn", { Color(0x3C, 0xC1, 0x73), Color(0x16, 0x82, 0x43), u"M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5" } },
+         { u"other", { Color(0x9C, 0x8A, 0xDE), Color(0x6E, 0x4F, 0xC9), u"M7 3h7l4 4v14H7zM14 3v4h4" } },
++        // 0096: the shortcuts of the person - three squares and a plus
++        { u"shortcuts", { Color(0x35, 0xBD, 0xB8), Color(0x11, 0x80, 0x7D), u"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6" } },
+     };
+     auto it = aIcons.find(aName);
+     if (it != aIcons.end())
+@@ -1618,6 +1620,35 @@
+             aProjects.push_back({ aPath, aName });
+         }
+     }
++
++    // 0096 (Asylbek, 08.12.2026: "a place for the shortcuts of the programs I use often - 1C, the browser..."): the
++    // shortcuts of the person on the home page (VCLSettings/Jaz/CentreShortcuts, written by jaz-settings 0.31.0: one
++    // per line - name, path, the icon as PNG in base64, separated by tabs; at most eight)
++    struct Shortcut
++    {
++        OUString aName, aPath, aIconBase64;
++    };
++    std::vector<Shortcut> aShortcuts;
++    void SetShortcuts(const OUString& rList)
++    {
++        aShortcuts.clear();
++        for (sal_Int32 nIndex = 0; nIndex >= 0 && aShortcuts.size() < 8;)
++        {
++            const OUString aLine(rList.getToken(0, '\n', nIndex));
++            if (aLine.trim().isEmpty())
++                continue;
++            sal_Int32 nField = 0;
++            Shortcut aItem;
++            aItem.aName = aLine.getToken(0, '\t', nField).trim();
++            aItem.aPath = nField >= 0 ? aLine.getToken(0, '\t', nField).trim() : OUString();
++            aItem.aIconBase64 = nField >= 0 ? aLine.getToken(0, '\t', nField).trim() : OUString();
++            if (aItem.aPath.isEmpty())
++                continue;
++            if (aItem.aName.isEmpty())
++                aItem.aName = aItem.aPath.copy(std::max(aItem.aPath.lastIndexOf('\\'), aItem.aPath.lastIndexOf('/')) + 1);
++            aShortcuts.push_back(aItem);
++        }
++    }
+ };
+ 
+ namespace
+@@ -1702,6 +1733,11 @@
+     void LoadLayout(const OUString& rText)
+     {
+         mfSide = mfSplit = mfTop = -1;
++        mfCol1 = mfCol2 = -1; // 0096
++        maOrder[0] = 0;
++        maOrder[1] = 1;
++        maOrder[2] = 2;
++        mnDocView = 0;
+         sal_Int32 nIdx = 0;
+         while (nIdx >= 0 && !rText.isEmpty())
+         {
+@@ -1717,6 +1753,19 @@
+                 mfSplit = f;
+             else if (aKey == u"top" && f >= 0.1 && f <= 0.8)
+                 mfTop = f;
++            else if (aKey == u"c1" && f >= 0.15 && f <= 0.65) // 0096: the new home page
++                mfCol1 = f;
++            else if (aKey == u"c2" && f >= 0.15 && f <= 0.65)
++                mfCol2 = f;
++            else if (aKey == u"view" && f >= 0 && f <= 2)
++                mnDocView = int(f);
++            else if (aKey == u"order")
++            {
++                const OUString aOrder(aTok.copy(nEq + 1).trim());
++                if (aOrder.getLength() == 3 && aOrder.indexOf('0') >= 0 && aOrder.indexOf('1') >= 0 && aOrder.indexOf('2') >= 0)
++                    for (int i = 0; i < 3; ++i)
++                        maOrder[i] = aOrder[i] - '0';
++            }
+         }
+         maSavedLayout = LayoutText();
+         if (GetDrawingArea())
+@@ -1822,6 +1871,12 @@
+             DragTo(rEvent.GetPosPixel());
+             return true;
+         }
++        if (mnColDrag >= 0) // 0096: a column head is being dragged
++        {
++            maColDragPos = rEvent.GetPosPixel();
++            Invalidate();
++            return true;
++        }
+         const bool bIn = !rEvent.IsLeaveWindow();
+         const Point aPos(rEvent.GetPosPixel());
+         const int nOld = HitAt(maMouse, mbMouse);
+@@ -1829,12 +1884,15 @@
+         maMouse = aPos;
+         const int nNew = HitAt(maMouse, mbMouse);
+         const int nGutter = bIn ? GutterAt(aPos) : 0; // 0089: over a gap between panels - it can be dragged
+-        if (nOld != nNew || nGutter != mnGutter)
++        const bool bHead = bIn && nNew < 0 && !nGutter && ColumnHeadAt(aPos) >= 0; // 0096: a column head - movable
++        if (nOld != nNew || nGutter != mnGutter || bHead != mbOverHead)
+         {
+             mnGutter = nGutter;
++            mbOverHead = bHead;
+             SetPointer(nGutter == 3   ? PointerStyle::SSize
+                        : nGutter      ? PointerStyle::ESize
+                        : nNew >= 0    ? PointerStyle::RefHand
++                       : bHead        ? PointerStyle::Move
+                                       : PointerStyle::Arrow);
+             Invalidate();
+         }
+@@ -1848,10 +1906,23 @@
+             return false;
+         const int nGutter = GutterAt(rEvent.GetPosPixel());
+         if (!nGutter)
+-            return false;
++        {
++            // 0096: the head of a column - drag it onto another column and they change places
++            const int nHead = rEvent.GetClicks() == 1 ? ColumnHeadAt(rEvent.GetPosPixel()) : -1;
++            if (nHead < 0)
++                return false;
++            mnColDrag = nHead;
++            maColDragPos = rEvent.GetPosPixel();
++            CaptureMouse();
++            Invalidate();
++            return true;
++        }
+         if (rEvent.GetClicks() >= 2)
+         {
+-            (nGutter == 1 ? mfSide : nGutter == 2 ? mfSplit : mfTop) = -1;
++            if (BodyLayout().bV8) // 0096: the gap between columns - back to 38 % / 30 %
++                (nGutter == 1 ? mfCol1 : mfCol2) = -1;
++            else
++                (nGutter == 1 ? mfSide : nGutter == 2 ? mfSplit : mfTop) = -1;
+             mnDrag = 0;
+             SaveLayout();
+             Invalidate();
+@@ -1866,6 +1937,19 @@
+ 
+     virtual bool MouseButtonUp(const MouseEvent& rEvent) override
+     {
++        if (mnColDrag >= 0)
++        {
++            const int nTo = ColumnAt(rEvent.GetPosPixel());
++            if (nTo >= 0 && nTo != mnColDrag)
++            {
++                std::swap(maOrder[mnColDrag], maOrder[nTo]);
++                SaveLayout();
++            }
++            mnColDrag = -1;
++            ReleaseMouse();
++            Invalidate();
++            return true;
++        }
+         if (mnDrag)
+         {
+             DragTo(rEvent.GetPosPixel());
+@@ -2050,6 +2134,13 @@
+         maActionRect = maHits[n].aRect;
+         if (aAction.startsWith("filter:"))
+             mnDocFilter = o3tl::toInt32(aAction.subView(7));
++        else if (aAction.startsWith("docview:"))
++        {
++            // 0096: tiles, list or table - remembered with the sizes of the panels
++            mnDocView = std::clamp<int>(o3tl::toInt32(aAction.subView(8)), 0, 2);
++            maRefocus = aAction;
++            SaveLayout();
++        }
+         else if (aAction == "esep:hide")
+         {
+             mbEsepHidden = true;
+@@ -2525,6 +2616,10 @@
+         tools::Rectangle aGutSide, aGutSplit, aGutTop;
+         bool bWide = false;
+         tools::Long nX0 = 0, nY0 = 0, nInner = 0, nMainW = 0, nGridH = 0, nGap = 0;
++        // 0096: the new home page (a wide window) - the three columns by their place and the shortcuts tile
++        bool bV8 = false;
++        tools::Rectangle aCol[3];
++        tools::Rectangle aShortcuts;
+     };
+ 
+     Tiles Layout(tools::Long nWidth, tools::Long nHeight) const
+@@ -2549,65 +2644,63 @@
+         // Esep?"): no separate "Projects" tile any more - Jaz Joba and Jaz Esep are in "Create" with the
+         // other programs, and "Create" takes the place of both tiles
+         tools::Rectangle aColumn;
++        tools::Long nGridEnd = nTop + nStrip + nRows * nRowH + (nRows - 1) * nGap;
+         if (bWide)
+         {
+-            // 0089 (Asylbek, 06.12.2026: "the panels of the Centre - resizable"): the wide page is the picture and
+-            // "Create" on top, "Continue" and the documents below, the column on the right. Without a share
+-            // chosen by the person the sizes are those of the five columns, as before; dragging a gap gives a
+-            // share (mfSide, mfSplit, mfTop - kept in VCLSettings/Jaz/CentreLayout), within limits so that every
+-            // tile stays usable and "Create" keeps all its buttons
++            // 0096 (Asylbek, 08.12.2026, with a drawing: "UX/UI done right - not on the left side but up: a thin band
++            // with 'Hello, Asylbek', the reminders and holidays across the whole window; under it 'Create' across the
++            // whole window with bigger icons; below - three columns: the recent documents, the templates, and in the
++            // third everything else: What's new, Work together..."; "only the recent documents - no 'Continue'"; "the
++            // person can move the parts and set their sizes"). The two gaps between the columns are handles (0089);
++            // the head of a column can be dragged onto another column - they change places (VCLSettings/Jaz/CentreLayout:
++            // c1, c2 - the shares of the first two columns, order - which column where)
+             const tools::Long nX0 = nPadX, nY0 = nTop + nStrip;
+-            const tools::Long nGridH = nRows * nRowH + (nRows - 1) * nGap;
+-            tools::Long nSideW = nColW;
+-            if (mfSide > 0)
+-                nSideW = std::clamp<tools::Long>(tools::Long(mfSide * nInner + 0.5), P(220), nInner * 34 / 100);
+-            const tools::Long nMainW = nInner - nSideW - nGap;
+-            tools::Long nLeftW = (nMainW - nGap) / 2;
+-            if (mfSplit > 0)
+-                nLeftW = std::clamp<tools::Long>(tools::Long(mfSplit * (nMainW - nGap) + 0.5), P(260),
+-                                                 nMainW - nGap - P(260));
+-            const tools::Long nRightW = nMainW - nGap - nLeftW;
+-            const tools::Long nNeedCreate = CreateNeed(nRightW - P(32)) + P(32);
+-            tools::Long nTopH = nRowH;
+-            if (mfTop > 0)
+-            {
+-                const tools::Long nHi = nGridH - nGap - P(200);
+-                const tools::Long nLo = std::min(std::max<tools::Long>(P(150), nNeedCreate), nHi);
+-                nTopH = std::clamp<tools::Long>(tools::Long(mfTop * nGridH + 0.5), nLo, nHi);
++            const tools::Long nBannerH = P(118);
++            const tools::Long nCreateH = CreateNeed(nInner - P(32)) + P(32);
++            t.aSeason = tools::Rectangle(Point(nX0, nY0), Size(nInner, nBannerH));
++            t.aCreate = tools::Rectangle(Point(nX0, nY0 + nBannerH + nGap), Size(nInner, nCreateH));
++            const tools::Long nColY = t.aCreate.Bottom() + 1 + nGap;
++            const tools::Long nColH = std::max<tools::Long>(P(330), nHeight - nColY - nStatus - nBottom);
++            const tools::Long nAvail = nInner - 2 * nGap;
++            tools::Long w[3];
++            w[0] = mfCol1 > 0 ? tools::Long(mfCol1 * nAvail + 0.5) : nAvail * 38 / 100;
++            w[0] = std::clamp<tools::Long>(w[0], P(240), std::max<tools::Long>(P(240), nAvail - 2 * P(220)));
++            w[1] = mfCol2 > 0 ? tools::Long(mfCol2 * nAvail + 0.5) : nAvail * 30 / 100;
++            w[1] = std::clamp<tools::Long>(w[1], P(220), std::max<tools::Long>(P(220), nAvail - w[0] - P(220)));
++            w[2] = nAvail - w[0] - w[1];
++            tools::Long x = nX0;
++            for (int i = 0; i < 3; ++i)
++            {
++                t.aCol[i] = tools::Rectangle(Point(x, nColY), Size(w[i], nColH));
++                x += w[i] + nGap;
+             }
+-            else
++            t.aGutSide = tools::Rectangle(Point(t.aCol[0].Right() + 1, nColY), Size(nGap, nColH));
++            t.aGutSplit = tools::Rectangle(Point(t.aCol[1].Right() + 1, nColY), Size(nGap, nColH));
++            for (int i = 0; i < 3; ++i)
+             {
+-                // 0083: a laptop (1000-1500 px inside) gives "Create" two columns: with Jaz Kids its 7 buttons are 4
+-                // rows, and the last row (Jaz Kids) did not fit. Now the top row (the picture and "Create") grows
+-                // by what is missing, and the two tiles under it get lower by the same - the recent documents
+-                // have room to spare; never more than a third of their height
+-                const tools::Long nMore = std::min<tools::Long>(nNeedCreate - nRowH, (2 * nRowH + nGap) / 3);
+-                if (nMore > 0)
+-                    nTopH += nMore;
+-            }
+-            const tools::Long nLowY = nY0 + nTopH + nGap, nLowH = nGridH - nTopH - nGap;
+-            t.aSeason = tools::Rectangle(Point(nX0, nY0), Size(nLeftW, nTopH));
+-            t.aCreate = tools::Rectangle(Point(nX0 + nLeftW + nGap, nY0), Size(nRightW, nTopH));
+-            t.aContinue = tools::Rectangle(Point(nX0, nLowY), Size(nLeftW, nLowH));
+-            t.aFeed = tools::Rectangle(Point(nX0 + nLeftW + nGap, nLowY), Size(nRightW, nLowH));
+-            aColumn = tools::Rectangle(Point(nX0 + nMainW + nGap, nY0), Size(nSideW, nGridH));
+-            t.aGutSide = tools::Rectangle(Point(nX0 + nMainW, nY0), Size(nGap, nGridH));
+-            t.aGutSplit = tools::Rectangle(Point(nX0 + nLeftW, nY0), Size(nGap, nGridH));
+-            t.aGutTop = tools::Rectangle(Point(nX0, nY0 + nTopH), Size(nMainW, nGap));
++                if (maOrder[i] == 0)
++                    t.aFeed = t.aCol[i];
++                else if (maOrder[i] == 1)
++                    t.aLinks = t.aCol[i];
++                else
++                    aColumn = t.aCol[i];
++            }
+             t.bWide = true;
++            t.bV8 = true;
+             t.nX0 = nX0;
+-            t.nY0 = nY0;
++            t.nY0 = nColY;
+             t.nInner = nInner;
+-            t.nMainW = nMainW;
+-            t.nGridH = nGridH;
++            t.nMainW = nAvail;
++            t.nGridH = nColH;
+             t.nGap = nGap;
++            nGridEnd = nColY + nColH;
+         }
+         else
+         {
++            // 0096: no "Continue" any more - the recent documents take its place too
+             t.aSeason = cell(0, 0, 2, 1);
+             t.aCreate = cell(2, 0, 1, 2);
+-            t.aContinue = cell(0, 1, 2, 2);
+-            t.aFeed = cell(0, 3, 2, 2);
++            t.aFeed = cell(0, 1, 2, 4);
+             aColumn = cell(2, 2, 1, 3);
+         }
+         // 0067: the right column - the top tile (announcements or "What's new"), the middle one (company
+@@ -2616,17 +2709,36 @@
+         // not jump when "What's new" is folded or unfolded
+         const tools::Rectangle aCol(aColumn);
+         const bool bTopNew = mrModel.aNews.empty();
+-        t.eKb = KbKind();
+-        t.bNewFolded = !mbNewsOpen && (bTopNew || t.eKb == KbTile::WhatsNew);
+-        const tools::Long nFold = P(56);
+-        const tools::Long nTopH = bTopNew && t.bNewFolded ? nFold : nRowH;
+-        const tools::Long nKbH = t.eKb == KbTile::None ? 0 : t.eKb == KbTile::WhatsNew && t.bNewFolded ? nFold : nRowH;
+-        t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nTopH));
+-        if (nKbH > 0)
+-            t.aKb = tools::Rectangle(Point(aCol.Left(), aCol.Bottom() + 1 - nKbH), Size(aCol.GetWidth(), nKbH));
+-        t.aLinks = tools::Rectangle(Point(aCol.Left(), t.aNews.Bottom() + 1 + nGap),
+-                                    Point(aCol.Right(), nKbH > 0 ? t.aKb.Top() - nGap - 1 : aCol.Bottom()));
+-        const tools::Long nGrid = nTop + nStrip + nRows * nRowH + (nRows - 1) * nGap;
++        if (t.bV8)
++        {
++            // 0096: the third column - "What's new" (or the announcements) on top, the shortcuts in the middle, the
++            // knowledge base or "Work together" at the bottom; the templates have their own column now
++            t.eKb = !mrModel.aKb.empty() ? KbTile::Kb : (!mrModel.bServer && !mrModel.bNoServer) ? KbTile::Promo : KbTile::None;
++            t.bNewFolded = !mbNewsOpen && bTopNew;
++            const tools::Long nTopH = t.bNewFolded ? P(56) : std::min<tools::Long>(P(236), aCol.GetHeight() / 2);
++            const tools::Long nKbH = t.eKb == KbTile::None ? 0 : std::min<tools::Long>(P(176), aCol.GetHeight() / 3);
++            t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nTopH));
++            if (nKbH > 0)
++                t.aKb = tools::Rectangle(Point(aCol.Left(), aCol.Bottom() + 1 - nKbH), Size(aCol.GetWidth(), nKbH));
++            const tools::Long nMidTop = t.aNews.Bottom() + 1 + nGap;
++            const tools::Long nMidBottom = nKbH > 0 ? t.aKb.Top() - nGap - 1 : aCol.Bottom();
++            if (nMidBottom - nMidTop >= P(110))
++                t.aShortcuts = tools::Rectangle(Point(aCol.Left(), nMidTop), Point(aCol.Right(), nMidBottom));
++        }
++        else
++        {
++            t.eKb = KbKind();
++            t.bNewFolded = !mbNewsOpen && (bTopNew || t.eKb == KbTile::WhatsNew);
++            const tools::Long nFold = P(56);
++            const tools::Long nTopH = bTopNew && t.bNewFolded ? nFold : nRowH;
++            const tools::Long nKbH = t.eKb == KbTile::None ? 0 : t.eKb == KbTile::WhatsNew && t.bNewFolded ? nFold : nRowH;
++            t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nTopH));
++            if (nKbH > 0)
++                t.aKb = tools::Rectangle(Point(aCol.Left(), aCol.Bottom() + 1 - nKbH), Size(aCol.GetWidth(), nKbH));
++            t.aLinks = tools::Rectangle(Point(aCol.Left(), t.aNews.Bottom() + 1 + nGap),
++                                        Point(aCol.Right(), nKbH > 0 ? t.aKb.Top() - nGap - 1 : aCol.Bottom()));
++        }
++        const tools::Long nGrid = nGridEnd;
+         t.aStatus = tools::Rectangle(Point(nPadX, nGrid + P(8)), Size(nInner, nStatus - P(8)));
+         t.nNeed = nGrid + nStatus + nBottom;
+         return t;
+@@ -2653,7 +2765,40 @@
+             a.expand(P(2));
+             return a.Contains(rPos);
+         };
+-        return in(t.aGutSide) ? 1 : in(t.aGutSplit) ? 2 : in(t.aGutTop) ? 3 : 0;
++        return in(t.aGutSide) ? 1 : in(t.aGutSplit) ? 2 : (!t.aGutTop.IsEmpty() && in(t.aGutTop)) ? 3 : 0;
++    }
++
++    /// 0096: the head of a column under the point (its place 0..2, where nothing else is clickable) or -1
++    int ColumnHeadAt(const Point& rPos) const
++    {
++        if (mePart != Part::Body || mnPage != 0 || !GetDrawingArea())
++            return -1;
++        const Tiles t(BodyLayout());
++        if (!t.bV8 || HitAt(rPos, true) >= 0)
++            return -1;
++        for (int i = 0; i < 3; ++i)
++        {
++            const tools::Rectangle aHead(t.aCol[i].TopLeft(), Size(t.aCol[i].GetWidth(), P(46)));
++            if (aHead.Contains(rPos))
++                return i;
++        }
++        return -1;
++    }
++
++    /// 0096: the place of the column under the point while a head is dragged (-1 - none)
++    int ColumnAt(const Point& rPos) const
++    {
++        const Tiles t(BodyLayout());
++        if (!t.bV8)
++            return -1;
++        for (int i = 0; i < 3; ++i)
++        {
++            tools::Rectangle a(t.aCol[i]);
++            a.expand(t.nGap / 2 + 1);
++            if (rPos.X() >= a.Left() && rPos.X() <= a.Right())
++                return i;
++        }
++        return -1;
+     }
+ 
+     void DragTo(const Point& rPos)
+@@ -2661,6 +2806,17 @@
+         const Tiles t(BodyLayout());
+         if (!t.bWide || !t.nInner || !t.nGridH)
+             return;
++        if (t.bV8)
++        {
++            // 0096: the gap after the first column (1) or after the second (2)
++            const double fAvail = std::max<tools::Long>(1, t.nMainW);
++            if (mnDrag == 1)
++                mfCol1 = std::clamp(double(rPos.X() - t.nX0 - t.nGap / 2) / fAvail, 0.18, 0.6);
++            else if (mnDrag == 2)
++                mfCol2 = std::clamp(double(rPos.X() - t.aCol[1].Left() - t.nGap / 2) / fAvail, 0.16, 0.6);
++            Invalidate();
++            return;
++        }
+         if (mnDrag == 1)
+             mfSide = std::clamp(double(t.nX0 + t.nInner - rPos.X() - t.nGap / 2) / t.nInner, 0.12, 0.36);
+         else if (mnDrag == 2)
+@@ -2684,6 +2840,20 @@
+         add(u"side", mfSide);
+         add(u"split", mfSplit);
+         add(u"top", mfTop);
++        add(u"c1", mfCol1); // 0096
++        add(u"c2", mfCol2);
++        if (maOrder[0] != 0 || maOrder[1] != 1)
++        {
++            if (!aText.isEmpty())
++                aText.append(';');
++            aText.append("order=" + OUString::number(maOrder[0]) + OUString::number(maOrder[1]) + OUString::number(maOrder[2]));
++        }
++        if (mnDocView > 0)
++        {
++            if (!aText.isEmpty())
++                aText.append(';');
++            aText.append("view=" + OUString::number(mnDocView));
++        }
+         return aText.makeStringAndClear();
+     }
+ 
+@@ -2877,13 +3047,16 @@
+         }
+         const Tiles t(Layout(rSize.Width(), rSize.Height()));
+         const double fR = 18 * mfS;
+-        for (const tools::Rectangle* p : { &t.aSeason, &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
++        for (const tools::Rectangle* p : { &t.aSeason, &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb, &t.aShortcuts })
+             if (!p->IsEmpty())
+                 Shadow(rDev, *p, fR);
+         if (t.bEsep)
+             PaintEsep(rDev, t.aEsep);
+-        PaintSeason(rDev, t.aSeason, fR);
+-        for (const tools::Rectangle* p : { &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb })
++        if (t.bV8)
++            PaintSeasonBanner(rDev, t.aSeason, fR); // 0096: a thin band across the page
++        else
++            PaintSeason(rDev, t.aSeason, fR);
++        for (const tools::Rectangle* p : { &t.aCreate, &t.aNews, &t.aContinue, &t.aFeed, &t.aLinks, &t.aKb, &t.aShortcuts })
+             if (!p->IsEmpty())
+                 Card(rDev, *p, fR, mp.aCard);
+         // 0089: the gap under the mouse (or being dragged) shows a small handle (gaps never hold a card)
+@@ -2907,16 +3080,27 @@
+             PaintWhatsNewFolded(rDev, t.aNews, fR);
+         else
+             PaintWhatsNew(rDev, inner(t.aNews));
+-        PaintContinue(rDev, inner(t.aContinue, 20, 18));
++        if (!t.aContinue.IsEmpty()) // 0096: "Continue" is gone - only the recent documents
++            PaintContinue(rDev, inner(t.aContinue, 20, 18));
+         if (mrModel.bServer && !mrModel.aFeed.empty())
+             PaintFeed(rDev, inner(t.aFeed, 18, 16));
+         else
+             PaintDocs(rDev, inner(t.aFeed, 18, 16));
+         const bool bLinks = !mrModel.aLinks.empty();
+-        if (bLinks)
++        if (t.bV8 && bLinks)
++        {
++            // 0096: the column of the templates - the company links on top, the templates under them
++            const tools::Rectangle aIn(inner(t.aLinks));
++            const tools::Long nLinksH = std::min<tools::Long>(aIn.GetHeight() / 2, P(40) + tools::Long(mrModel.aLinks.size()) * P(30));
++            PaintLinks(rDev, tools::Rectangle(aIn.TopLeft(), Size(aIn.GetWidth(), nLinksH)));
++            PaintTemplates(rDev, tools::Rectangle(Point(aIn.Left(), aIn.Top() + nLinksH + P(14)), aIn.BottomRight()));
++        }
++        else if (bLinks)
+             PaintLinks(rDev, inner(t.aLinks));
+         else
+             PaintTemplates(rDev, inner(t.aLinks));
++        if (!t.aShortcuts.IsEmpty())
++            PaintShortcuts(rDev, inner(t.aShortcuts));
+         switch (t.eKb)
+         {
+             case KbTile::Kb:
+@@ -2937,6 +3121,19 @@
+             case KbTile::None:
+                 break;
+         }
++        // 0096: a column head is dragged - the column it would change places with is outlined
++        if (t.bV8 && mnColDrag >= 0)
++        {
++            const int nTo = ColumnAt(maColDragPos);
++            const tools::Rectangle& rFrom = t.aCol[mnColDrag];
++            jazFill(rDev, jazRoundRect(jazRange(rFrom), fR), mp.aShadow, 0.85);
++            if (nTo >= 0 && nTo != mnColDrag)
++            {
++                tools::Rectangle aTo(t.aCol[nTo]);
++                aTo.expand(P(3));
++                jazOutline(rDev, jazRoundRect(jazRange(aTo), fR + P(3)), mp.bPlain ? mp.aText : mp.aLink, std::max(2.0, 2.5 * mfS));
++            }
++        }
+         // 0088: "Feedback" and "Jaz Rest" at the right end of the status line; the status text keeps the rest
+         tools::Rectangle aStatusText(t.aStatus);
+         if (!t.aStatus.IsEmpty())
+@@ -3061,6 +3258,67 @@
+     // the season: the picture of the steppe in the colours of the season, the greeting and the holiday
+     void PaintSeason(OutputDevice& rDev, const tools::Rectangle& r, double fRadius)
+     {
++        PaintSeasonPicture(rDev, r, fRadius);
++        PaintSeasonText(rDev, r);
++    }
++
++    // 0096 (Asylbek, 08.12.2026: "a thinner band with 'Hello, Asylbek', the reminders, the holidays and the rest, across
++    // the whole window"): the picture as a band - the greeting and the date with the chips on the left, the season
++    // dots and the reminders on the right
++    void PaintSeasonBanner(OutputDevice& rDev, const tools::Rectangle& r, double fRadius)
++    {
++        PaintSeasonPicture(rDev, r, fRadius);
++        const Color aWhite(mp.bPlain ? mp.aText : COL_WHITE);
++        const bool bFresh = mrModel.aStamp.isEmpty() || mrModel.aStamp == OUString::number(Date(Date::SYSTEM).GetDate());
++        const tools::Long nDotsLeft = PaintSeasonDots(rDev, r);
++        const tools::Rectangle aRight(Point(r.Left() + r.GetWidth() * 46 / 100, r.Top()), r.BottomRight());
++        const tools::Rectangle aBand(PaintReminders(rDev, aRight, bFresh, aWhite, true));
++        const tools::Long nLeft = r.Left() + P(24);
++        const tools::Long nTextRight = std::max(nLeft + P(160), (aBand.IsEmpty() ? nDotsLeft : std::min(nDotsLeft, aBand.Left())) - P(16));
++        tools::Long x = nLeft, y = r.Top() + P(14);
++        const OUString aLabel(mrModel.aSeasonLabel);
++        if (!aLabel.isEmpty())
++        {
++            const tools::Long w = TextWidth(rDev, aLabel, 11.5, WEIGHT_SEMIBOLD) + P(18);
++            const tools::Rectangle c(Point(x, y + P(7)), Size(w, P(22)));
++            Glass(rDev, c);
++            Text(rDev, c, aLabel, 11.5, WEIGHT_SEMIBOLD, aWhite, DrawTextFlags::Center | DrawTextFlags::VCenter);
++            x = c.Right() + P(12);
++        }
++        const OUString aGreeting(mrModel.aGreeting.isEmpty() ? mrModel.T(u"hello"_ustr, u"Hello!"_ustr) : mrModel.aGreeting);
++        Text(rDev, tools::Rectangle(Point(x, y), Point(nTextRight, y + P(36))), aGreeting, 24, WEIGHT_SEMIBOLD, aWhite);
++        y += P(44);
++        x = nLeft;
++        const OUString aDate(mrModel.aDate.isEmpty() || !bFresh
++                                 ? Application::GetSettings().GetUILocaleDataWrapper().getDate(Date(Date::SYSTEM))
++                                 : mrModel.aDate);
++        {
++            const tools::Long w = std::min<tools::Long>(TextWidth(rDev, aDate, 13.5) + P(4), nTextRight - x);
++            Text(rDev, tools::Rectangle(Point(x, y), Size(w, P(30))), aDate, 13.5, WEIGHT_NORMAL, aWhite);
++            x += w + P(14);
++        }
++        for (const OUString* pChip : { &mrModel.aHoliday, &mrModel.aChip })
++        {
++            if (!bFresh || pChip->isEmpty())
++                continue;
++            const bool bHoliday = pChip == &mrModel.aHoliday;
++            const tools::Long nIconW = bHoliday ? P(14) + P(7) : 0;
++            const tools::Long w = P(24) + nIconW + TextWidth(rDev, *pChip, 12.5, bHoliday ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL);
++            if (x + std::min<tools::Long>(w, P(140)) > nTextRight)
++                break;
++            const tools::Rectangle c(Point(x, y), Size(std::min(w, nTextRight - x), P(30)));
++            Glass(rDev, c);
++            if (bHoliday)
++                jazStrokeSvg(rDev, u"M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
++                             basegfx::B2DRange(c.Left() + P(12), c.Top() + P(8), c.Left() + P(26), c.Top() + P(22)), aWhite, 2.0);
++            Text(rDev, tools::Rectangle(Point(c.Left() + P(12) + nIconW, c.Top()), Point(c.Right() - P(10), c.Bottom())), *pChip,
++                 12.5, bHoliday ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL, aWhite);
++            x = c.Right() + P(8);
++        }
++    }
++
++    void PaintSeasonPicture(OutputDevice& rDev, const tools::Rectangle& r, double fRadius)
++    {
+         if (mp.bPlain)
+             Card(rDev, r, fRadius, mp.aCard);
+         else
+@@ -3089,6 +3347,10 @@
+             }
+             rDev.DrawBitmap(r.TopLeft(), it->second);
+         }
++    }
++
++    void PaintSeasonText(OutputDevice& rDev, const tools::Rectangle& r)
++    {
+         const Color aWhite(mp.bPlain ? mp.aText : COL_WHITE);
+         tools::Long x = r.Left() + P(22), y = r.Top() + P(18);
+         const bool bFreshDay = mrModel.aStamp.isEmpty() || mrModel.aStamp == OUString::number(Date(Date::SYSTEM).GetDate());
+@@ -3186,7 +3448,8 @@
+     /// 0075: the reminders on the picture: a glass band at the bottom with one reminder (a coloured dot,
+     /// the task or form and "when - what"), arrows and "2/5" when there are more, "Tax deadlines" (shows
+     /// them, like "What's new" - only when asked) and a pin to keep them shown. Returns the band.
+-    tools::Rectangle PaintReminders(OutputDevice& rDev, const tools::Rectangle& r, bool bFresh, const Color& rWhite)
++    tools::Rectangle PaintReminders(OutputDevice& rDev, const tools::Rectangle& r, bool bFresh, const Color& rWhite,
++                                    bool bBanner = false)
+     {
+         if (!bFresh)
+             return tools::Rectangle();
+@@ -3203,7 +3466,7 @@
+         const tools::Long nH = aItems.empty() ? P(30) : P(46);
+         const tools::Long nBottom = r.Bottom() - P(16);
+         const tools::Long nLeft = r.Left() + P(16), nRight = r.Right() - P(16);
+-        if (nRight - nLeft < P(260) || r.GetHeight() < P(200))
++        if (nRight - nLeft < P(260) || (!bBanner && r.GetHeight() < P(200)))
+             return tools::Rectangle();
+         // the right part: "Tax deadlines" and the pin
+         tools::Long xr = nRight - P(8);
+@@ -3408,7 +3671,21 @@
+     }
+ 
+     // 0083: columns of "Create" for the width of its inside
+-    int CreateCols(tools::Long nWidth) const { return nWidth >= P(560) ? 3 : nWidth >= P(300) ? 2 : 1; }
++    int CreateCols(tools::Long nWidth) const
++    {
++        // 0096: "Create" across the whole page - all the programs in one row when each gets at least 150 px
++        const int nCount = int(CreateItems().size());
++        if (nCount > 3 && nWidth >= nCount * P(150) + (nCount - 1) * P(8))
++            return nCount;
++        return nWidth >= P(560) ? 3 : nWidth >= P(300) ? 2 : 1;
++    }
++
++    /// 0096: one row of all the programs - bigger buttons and icons
++    bool CreateStrip(tools::Long nWidth) const
++    {
++        const int nCount = int(CreateItems().size());
++        return nCount > 3 && CreateCols(nWidth) == nCount;
++    }
+ 
+     // 0083 (photo of a laptop 05.12.2026: Jaz Kids was not on the home page, only in a wider window): how high
+     // the inside of "Create" must be for all its buttons - the head, then rows of buttons not lower than 42 px
+@@ -3416,6 +3693,8 @@
+     {
+         const int nCount = int(CreateItems().size());
+         const int nRows = (nCount + CreateCols(nWidth) - 1) / CreateCols(nWidth);
++        if (CreateStrip(nWidth))
++            return P(28) + P(10) + P(58); // 0096
+         return P(28) + P(10) + nRows * P(42) + (nRows - 1) * P(8);
+     }
+ 
+@@ -3430,8 +3709,9 @@
+         const std::vector<Item> aItems(CreateItems());
+         const int nCols = CreateCols(r.GetWidth());
+         const int nRows = (int(aItems.size()) + nCols - 1) / nCols;
+-        const tools::Long nGap = P(8), w = (r.GetWidth() - (nCols - 1) * nGap) / nCols;
+-        const tools::Long h = std::clamp<tools::Long>((r.Bottom() - y - (nRows - 1) * nGap) / nRows, P(34), P(52));
++        const bool bStrip = CreateStrip(r.GetWidth()); // 0096: one row across the page - bigger buttons and icons
++        const tools::Long nGap = P(bStrip ? 10 : 8), w = (r.GetWidth() - (nCols - 1) * nGap) / nCols;
++        const tools::Long h = std::clamp<tools::Long>((r.Bottom() - y - (nRows - 1) * nGap) / nRows, P(34), P(bStrip ? 64 : 52));
+         for (size_t i = 0; i < aItems.size(); ++i)
+         {
+             const Item& rItem = aItems[i];
+@@ -3445,8 +3725,8 @@
+             jazFill(rDev, jazRoundRect(jazRange(b), P(12)), aBack);
+             if (mp.bPlain)
+                 jazOutline(rDev, jazRoundRect(jazRange(b), P(12)), mp.aText);
+-            const tools::Long nIcon = std::min<tools::Long>(P(32), h - P(10));
+-            const Point aIconAt(b.Left() + P(9), b.Top() + (h - nIcon) / 2);
++            const tools::Long nIcon = std::min<tools::Long>(P(bStrip ? 40 : 32), h - P(10));
++            const Point aIconAt(b.Left() + P(bStrip ? 12 : 9), b.Top() + (h - nIcon) / 2);
+             DrawIcon(rDev, rItem.aKind, aIconAt, nIcon, aBack);
+             if (rItem.bDim)
+             {
+@@ -3456,7 +3736,7 @@
+                 rDev.SetFillColor(aBack);
+                 rDev.DrawTransparent(tools::PolyPolygon(tools::Polygon(tools::Rectangle(aIconAt, Size(nIcon, nIcon)))), 35);
+             }
+-            const tools::Long tx = b.Left() + P(9) + nIcon + P(9);
++            const tools::Long tx = aIconAt.X() + nIcon + P(bStrip ? 12 : 9);
+             tools::Long nSubRight = b.Right() - P(4);
+             if (rItem.aKind == u"kids")
+             {
+@@ -3472,7 +3752,7 @@
+                 }
+             }
+             Text(rDev, tools::Rectangle(Point(tx, b.Top() + P(4)), Point(b.Right() - P(4), b.Center().Y() + P(1))),
+-                 rItem.aName, 13, WEIGHT_SEMIBOLD, rItem.bDim ? mp.aText2 : mp.aText,
++                 rItem.aName, bStrip ? 14 : 13, WEIGHT_SEMIBOLD, rItem.bDim ? mp.aText2 : mp.aText,
+                  DrawTextFlags::Left | DrawTextFlags::Bottom | DrawTextFlags::EndEllipsis);
+             Text(rDev, tools::Rectangle(Point(tx, b.Center().Y() + P(2)), Point(nSubRight, b.Bottom() - P(3))),
+                  aSub, 11, WEIGHT_NORMAL, mp.aText2, DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
+@@ -3830,6 +4110,34 @@
+             const tools::Rectangle aLink(Point(r.Right() - w - P(4), y), Size(w + P(4), P(30)));
+             const bool bHot = Hot(aLink, u"docs"_ustr, aAll);
+             Text(rDev, aLink, aAll, 12.5, bHot ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL, mp.aLink, DrawTextFlags::Right | DrawTextFlags::VCenter);
++            // 0096 (Asylbek, 08.12.2026: "different views of the recent documents - now tiles; a list and a table too"):
++            // three small buttons before "All documents"
++            tools::Long nViewLeft = aLink.Left() - P(10);
++            {
++                static const std::u16string_view aViewIcons[] = {
++                    u"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
++                    u"M9 6h11M9 12h11M9 18h11M4.5 6h1M4.5 12h1M4.5 18h1",
++                    u"M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v14" };
++                const OUString aViewTips[] = { mrModel.T(u"view_tiles"_ustr, u"Tiles"_ustr),
++                                               mrModel.T(u"view_list"_ustr, u"List"_ustr),
++                                               mrModel.T(u"view_table"_ustr, u"Table"_ustr) };
++                const tools::Long b = P(28);
++                nViewLeft -= 3 * b + 2 * P(2);
++                for (int i = 0; i < 3; ++i)
++                {
++                    const tools::Rectangle aBtn(Point(nViewLeft + i * (b + P(2)), y + P(1)), Size(b, b));
++                    const bool bOn = i == mnDocView;
++                    const bool bBtnHot = Hot(aBtn, "docview:" + OUString::number(i), aViewTips[i]);
++                    if (bOn || bBtnHot)
++                        jazFill(rDev, jazRoundRect(jazRange(aBtn), P(8)), mp.bPlain ? mp.aCard : bOn ? mp.aChipOn : mp.aHover);
++                    if (mp.bPlain && bOn)
++                        jazOutline(rDev, jazRoundRect(jazRange(aBtn), P(8)), mp.aText, 2.0);
++                    jazStrokeSvg(rDev, aViewIcons[i],
++                                 basegfx::B2DRange(aBtn.Left() + P(7), aBtn.Top() + P(7), aBtn.Right() - P(7), aBtn.Bottom() - P(7)),
++                                 bOn && !mp.bPlain ? mp.aOnChipOn : mp.aText2, 1.8);
++                }
++                nViewLeft -= P(6);
++            }
+             const OUString aTitle(mrModel.T(u"recent_docs"_ustr, u"Recent documents"_ustr));
+             const tools::Long nTitle = TextWidth(rDev, aTitle, 14, WEIGHT_SEMIBOLD);
+             Text(rDev, tools::Rectangle(Point(r.Left(), y), Size(nTitle + P(4), P(30))), aTitle, 14, WEIGHT_SEMIBOLD, mp.aText);
+@@ -3849,7 +4157,7 @@
+                 nAll += nChipW[i] + (i ? P(6) : 0);
+             }
+             tools::Long x = r.Left() + nTitle + P(14);
+-            tools::Long nRight = aLink.Left() - P(8);
++            tools::Long nRight = nViewLeft;
+             tools::Long yChip = y;
+             if (x + nAll > nRight)
+             {
+@@ -3882,7 +4190,7 @@
+         y += P(42);
+         static const std::u16string_view aFilters[] = { u"", u"matin", u"keste", u"korme", u"qujat", u"joba" };
+         std::vector<size_t> aShown;
+-        for (size_t i = 0; i < mrModel.aDocs.size() && aShown.size() < 6; ++i)
++        for (size_t i = 0; i < mrModel.aDocs.size() && aShown.size() < 40; ++i)
+             if (mnDocFilter <= 0 || mnDocFilter > 5 || mrModel.aDocs[i].aKind == aFilters[mnDocFilter])
+                 aShown.push_back(i);
+         if (aShown.empty())
+@@ -3891,12 +4199,86 @@
+                  mrModel.T(u"no_docs"_ustr, u"No documents yet."_ustr), 13, WEIGHT_NORMAL, mp.aText2);
+             return;
+         }
+-        const tools::Long nGap = P(12), w = (r.GetWidth() - 2 * nGap) / 3;
+-        const tools::Long nRowH = std::min<tools::Long>((r.Bottom() - y - nGap) / 2, P(190));
+-        for (size_t k = 0; k < aShown.size(); ++k)
++        if (mnDocView == 1)
++        {
++            // 0096: a list - icon, name, program · folder · when
++            const tools::Long nRowH = P(48);
++            for (size_t k = 0; k < aShown.size(); ++k)
++            {
++                const JazBentoModel::Doc& d = mrModel.aDocs[aShown[k]];
++                const tools::Rectangle aRow(Point(r.Left() - P(6), y), Point(r.Right() + P(6), y + nRowH - 1));
++                if (aRow.Bottom() > r.Bottom() + P(6))
++                    break;
++                const bool bHot = Hot(aRow, "open:" + OUString::number(aShown[k]), d.aTitle);
++                if (bHot)
++                    jazFill(rDev, jazRoundRect(jazRange(aRow), P(9)), mp.aHover);
++                const tools::Long n = P(30);
++                DrawIcon(rDev, d.aKind, Point(r.Left(), y + (nRowH - n) / 2), n, bHot ? mp.aHover : mp.aCard, 0.27);
++                OUString aMeta(AppName(d.aKind));
++                for (const OUString* pMeta : { &d.aWhere, &d.aWhen })
++                    if (!pMeta->isEmpty())
++                        aMeta += (aMeta.isEmpty() ? u"" : u" · ") + *pMeta;
++                const tools::Long tx = r.Left() + n + P(12);
++                Text(rDev, tools::Rectangle(Point(tx, y + P(5)), Point(r.Right(), y + nRowH / 2 + P(1))), d.aTitle, 13.5,
++                     WEIGHT_SEMIBOLD, mp.aText);
++                Text(rDev, tools::Rectangle(Point(tx, y + nRowH / 2 + P(1)), Point(r.Right(), y + nRowH - P(5))), aMeta, 11.5,
++                     WEIGHT_NORMAL, mp.aText2);
++                y += nRowH;
++            }
++            return;
++        }
++        if (mnDocView == 2)
++        {
++            // 0096: a table - name, program, folder, changed
++            const tools::Long nRowH = P(36), nWhen = P(128), nApp = P(78);
++            const bool bWhere = r.GetWidth() >= P(520);
++            const tools::Long nWhere = bWhere ? std::min<tools::Long>(P(200), r.GetWidth() / 4) : 0;
++            const tools::Long xWhen = r.Right() - nWhen, xWhere = xWhen - nWhere - (bWhere ? P(10) : 0),
++                              xApp = xWhere - nApp - P(10);
++            Text(rDev, tools::Rectangle(Point(r.Left() + P(30), y), Point(xApp - P(8), y + P(24))),
++                 mrModel.T(u"col_name"_ustr, u"Name"_ustr), 11.5, WEIGHT_SEMIBOLD, mp.aText2);
++            Text(rDev, tools::Rectangle(Point(xApp, y), Size(nApp, P(24))), mrModel.T(u"col_app"_ustr, u"Program"_ustr), 11.5,
++                 WEIGHT_SEMIBOLD, mp.aText2);
++            if (bWhere)
++                Text(rDev, tools::Rectangle(Point(xWhere, y), Size(nWhere, P(24))), mrModel.T(u"col_where"_ustr, u"Folder"_ustr),
++                     11.5, WEIGHT_SEMIBOLD, mp.aText2);
++            Text(rDev, tools::Rectangle(Point(xWhen, y), Size(nWhen, P(24))), mrModel.T(u"col_when"_ustr, u"Changed"_ustr), 11.5,
++                 WEIGHT_SEMIBOLD, mp.aText2, DrawTextFlags::Right | DrawTextFlags::VCenter);
++            y += P(26);
++            for (size_t k = 0; k < aShown.size(); ++k)
++            {
++                const JazBentoModel::Doc& d = mrModel.aDocs[aShown[k]];
++                const tools::Rectangle aRow(Point(r.Left() - P(6), y), Point(r.Right() + P(6), y + nRowH - 1));
++                if (aRow.Bottom() > r.Bottom() + P(6))
++                    break;
++                rDev.SetLineColor(mp.aLine);
++                rDev.DrawLine(Point(r.Left(), y), Point(r.Right(), y));
++                const bool bHot = Hot(aRow, "open:" + OUString::number(aShown[k]), d.aTitle);
++                if (bHot)
++                    jazFill(rDev, jazRoundRect(jazRange(aRow), P(8)), mp.aHover);
++                const tools::Long n = P(22);
++                DrawIcon(rDev, d.aKind, Point(r.Left(), y + (nRowH - n) / 2), n, bHot ? mp.aHover : mp.aCard, 0.27);
++                Text(rDev, tools::Rectangle(Point(r.Left() + P(30), y), Point(xApp - P(8), y + nRowH)), d.aTitle, 13, WEIGHT_NORMAL,
++                     mp.aText);
++                Text(rDev, tools::Rectangle(Point(xApp, y), Size(nApp, nRowH)), AppName(d.aKind), 12, WEIGHT_NORMAL, mp.aText2);
++                if (bWhere)
++                    Text(rDev, tools::Rectangle(Point(xWhere, y), Size(nWhere, nRowH)), d.aWhere, 12, WEIGHT_NORMAL, mp.aText2);
++                Text(rDev, tools::Rectangle(Point(xWhen, y), Size(nWhen, nRowH)), d.aWhen, 12, WEIGHT_NORMAL, mp.aText2,
++                     DrawTextFlags::Right | DrawTextFlags::VCenter | DrawTextFlags::EndEllipsis);
++                y += nRowH;
++            }
++            return;
++        }
++        // tiles (0096: two or three in a row, as many rows as fit)
++        const int nCols = r.GetWidth() >= P(520) ? 3 : 2;
++        const tools::Long nGap = P(12), w = (r.GetWidth() - (nCols - 1) * nGap) / nCols;
++        const tools::Long nAvail = r.Bottom() - y;
++        const int nRows = std::clamp<int>(int((nAvail + nGap) / (P(170) + nGap)), 1, 4);
++        const tools::Long nRowH = std::min<tools::Long>((nAvail - (nRows - 1) * nGap) / nRows, P(210));
++        for (size_t k = 0; k < aShown.size() && k < size_t(nCols * nRows); ++k)
+         {
+             const JazBentoModel::Doc& d = mrModel.aDocs[aShown[k]];
+-            const tools::Rectangle c(Point(r.Left() + tools::Long(k % 3) * (w + nGap), y + tools::Long(k / 3) * (nRowH + nGap)),
++            const tools::Rectangle c(Point(r.Left() + tools::Long(k % nCols) * (w + nGap), y + tools::Long(k / nCols) * (nRowH + nGap)),
+                                      Size(w, nRowH));
+             if (c.Bottom() > r.Bottom() + P(2))
+                 break;
+@@ -3914,6 +4296,114 @@
+         }
+     }
+ 
++    /// 0096: the icon of a shortcut - the PNG from jaz-settings (the icon of the program), scaled; null - none
++    const Bitmap* ShortcutIcon(const JazBentoModel::Shortcut& rItem, tools::Long nSize)
++    {
++        if (rItem.aIconBase64.isEmpty() || nSize < 8)
++            return nullptr;
++        const OUString aKey(rItem.aPath + "|" + OUString::number(rItem.aIconBase64.getLength()) + "|" + OUString::number(nSize));
++        auto it = maShortcutIcons.find(aKey);
++        if (it == maShortcutIcons.end())
++        {
++            Bitmap aBitmap;
++            try
++            {
++                css::uno::Sequence<sal_Int8> aDecoded;
++                comphelper::Base64::decode(aDecoded, rItem.aIconBase64);
++                SvMemoryStream aStream(aDecoded.getArray(), aDecoded.getLength(), StreamMode::READ);
++                vcl::PngImageReader aReader(aStream);
++                aBitmap = aReader.read();
++            }
++            catch (const css::uno::Exception&)
++            {
++            }
++            if (!aBitmap.IsEmpty() && aBitmap.GetSizePixel() != Size(nSize, nSize))
++                aBitmap.Scale(Size(nSize, nSize), BmpScaleFlag::BestQuality);
++            if (maShortcutIcons.size() > 40)
++                maShortcutIcons.clear();
++            it = maShortcutIcons.emplace(aKey, std::move(aBitmap)).first;
++        }
++        return it->second.IsEmpty() ? nullptr : &it->second;
++    }
++
++    // 0096 (Asylbek, 08.12.2026: "move the shortcuts of the programs I use often to the Centre - 1C, the browser and the
++    // rest, 4 or 6 of them, to have them at hand"): the shortcuts of the person in the third column - their icons
++    // (jaz-settings reads them from the program), "+" adds one (a program, a file, a folder or a site), the cross on a
++    // shortcut under the mouse removes it from the home page
++    void PaintShortcuts(OutputDevice& rDev, const tools::Rectangle& r)
++    {
++        tools::Long y = Head(rDev, r, u"shortcuts", mrModel.T(u"shortcuts"_ustr, u"Shortcuts"_ustr)) + P(10);
++        const tools::Long nCellW = P(84), nCellH = P(86), nGap = P(6);
++        const int nPerRow = std::clamp<int>(int((r.GetWidth() + nGap) / (nCellW + nGap)), 2, 6);
++        const tools::Long w = (r.GetWidth() - (nPerRow - 1) * nGap) / nPerRow;
++        const size_t nItems = mrModel.aShortcuts.size();
++        const size_t nCells = nItems + (nItems < 8 ? 1 : 0);
++        tools::Long yEnd = y;
++        for (size_t i = 0; i < nCells; ++i)
++        {
++            const tools::Rectangle c(Point(r.Left() + tools::Long(i % nPerRow) * (w + nGap), y + tools::Long(i / nPerRow) * (nCellH + nGap)),
++                                     Size(w, nCellH));
++            if (c.Bottom() > r.Bottom() + P(4))
++                break;
++            yEnd = c.Bottom();
++            const tools::Long nIcon = P(44);
++            const Point aIconAt(c.Center().X() - nIcon / 2, c.Top() + P(8));
++            const tools::Rectangle aLabel(Point(c.Left() + P(2), aIconAt.Y() + nIcon + P(4)), Point(c.Right() - P(2), c.Bottom() - P(2)));
++            if (i == nItems)
++            {
++                // "+": add a shortcut (jaz-settings: the window to choose a program, a file, a folder or a site)
++                const OUString aAdd(mrModel.T(u"shortcut_add"_ustr, u"Add a program, a file, a folder or a site"_ustr));
++                const bool bHot = Hot(c, u"tools:shortcut-add"_ustr, aAdd);
++                if (bHot)
++                    jazFill(rDev, jazRoundRect(jazRange(c), P(12)), mp.aHover);
++                const tools::Rectangle aBox(aIconAt, Size(nIcon, nIcon));
++                jazOutline(rDev, jazRoundRect(jazRange(aBox), P(12)), mp.aText2, 1.5);
++                jazStrokeSvg(rDev, u"M12 6v12M6 12h12",
++                             basegfx::B2DRange(aBox.Left() + P(12), aBox.Top() + P(12), aBox.Right() - P(12), aBox.Bottom() - P(12)),
++                             mp.aText2, 2.0);
++                Text(rDev, aLabel, mrModel.T(u"shortcut_add_short"_ustr, u"Add"_ustr), 11.5, WEIGHT_NORMAL, mp.aText2,
++                     DrawTextFlags::Center | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
++                continue;
++            }
++            const JazBentoModel::Shortcut& rItem = mrModel.aShortcuts[i];
++            // the cross first: it is on top of the shortcut and wins the click
++            const bool bOver = Hot2(c);
++            if (bOver)
++            {
++                const tools::Rectangle aX(Point(c.Right() - P(22), c.Top() + P(2)), Size(P(20), P(20)));
++                const bool bXHot = Hot(aX, "tools:shortcut-remove-" + OUString::number(i),
++                                       mrModel.T(u"shortcut_remove"_ustr, u"Remove from the home page"_ustr) + ": " + rItem.aName);
++                jazFill(rDev, basegfx::utils::createPolygonFromCircle(basegfx::B2DPoint(aX.Center().X(), aX.Center().Y()), P(9)),
++                        bXHot ? Color(0xD9, 0x4A, 0x3D) : mp.aText2, bXHot ? 0.0 : 0.25);
++                jazStrokeSvg(rDev, u"M8 8l8 8M16 8l-8 8",
++                             basegfx::B2DRange(aX.Left() + P(5), aX.Top() + P(5), aX.Right() - P(5), aX.Bottom() - P(5)), COL_WHITE, 2.0);
++            }
++            const bool bHot = Hot(c, "shortcut:run:" + OUString::number(i), rItem.aName);
++            if (bHot)
++                jazFill(rDev, jazRoundRect(jazRange(c), P(12)), mp.aHover);
++            if (const Bitmap* pIcon = ShortcutIcon(rItem, nIcon))
++                rDev.DrawBitmap(aIconAt, *pIcon);
++            else
++            {
++                // no icon - a coloured square with the first letter
++                static const Color aColours[] = { Color(0x2D, 0x5A, 0x9C), Color(0x16, 0x82, 0x43), Color(0xD8, 0x5A, 0x1E),
++                                                  Color(0x6B, 0x43, 0xAD), Color(0x11, 0x80, 0x7D), Color(0xC2, 0x8C, 0x10) };
++                const Color aBack(aColours[size_t(rItem.aName.hashCode()) % std::size(aColours)]);
++                const tools::Rectangle aBox(aIconAt, Size(nIcon, nIcon));
++                jazFill(rDev, jazRoundRect(jazRange(aBox), P(12)), aBack);
++                const OUString aLetter(rItem.aName.isEmpty() ? u"?"_ustr : rItem.aName.copy(0, 1).toAsciiUpperCase());
++                Text(rDev, aBox, aLetter, 20, WEIGHT_BOLD, COL_WHITE, DrawTextFlags::Center | DrawTextFlags::VCenter);
++            }
++            Text(rDev, aLabel, rItem.aName, 11.5, WEIGHT_NORMAL, mp.aText,
++                 DrawTextFlags::Center | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
++        }
++        if (nItems == 0 && yEnd + P(46) <= r.Bottom())
++            Text(rDev, tools::Rectangle(Point(r.Left(), yEnd + P(8)), Point(r.Right(), r.Bottom())),
++                 mrModel.T(u"shortcuts_hint"_ustr, u"Keep here what you open often: 1C, the browser, a folder, a site."_ustr), 12,
++                 WEIGHT_NORMAL, mp.aText2,
++                 DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak | DrawTextFlags::EndEllipsis);
++    }
++
+     void PaintLinks(OutputDevice& rDev, const tools::Rectangle& r)
+     {
+         tools::Long y = Head(rDev, r, u"link", mrModel.T(u"links"_ustr, u"Company links"_ustr)) + P(6);
+@@ -4026,6 +4516,16 @@
+     // 0089: the shares of the resizable panels (-1 - as the five columns), the gap being dragged and the one under the
+     // mouse (1 - right column, 2 - left / right half, 3 - top row), the shares last saved
+     double mfSide = -1, mfSplit = -1, mfTop = -1;
++    // 0096: the new home page - the shares of the first two columns (-1: 38 % and 30 %), which column is where (0 the
++    // recent documents, 1 the templates, 2 the rest), how the recent documents are shown (0 tiles, 1 list, 2 table),
++    // the column whose head is dragged onto another one (-1 none) and where the mouse is then
++    double mfCol1 = -1, mfCol2 = -1;
++    int maOrder[3] = { 0, 1, 2 };
++    int mnDocView = 0;
++    int mnColDrag = -1;
++    bool mbOverHead = false;
++    Point maColDragPos;
++    std::map<OUString, Bitmap> maShortcutIcons;
+     int mnDrag = 0;
+     int mnGutter = 0;
+     OUString maSavedLayout;
+@@ -4809,12 +5309,13 @@
+     const bool bNewProjects = importJazJobaRecent();
+     if (bNewPdf || bNewProjects)
+         refreshJazRecent();
+-    OUString aSeasonChosen;
++    OUString aSeasonChosen, aShortcuts;
+     bool bTaxPinned = false;
+     try
+     {
+         aSeasonChosen = officecfg::VCL::VCLSettings::Jaz::CentreSeason::get();
+         bTaxPinned = officecfg::VCL::VCLSettings::Jaz::CentreTaxPinned::get();
++        aShortcuts = officecfg::VCL::VCLSettings::Jaz::CentreShortcuts::get(); // 0096
+     }
+     catch (const Exception&)
+     {
+@@ -4826,7 +5327,7 @@
+     const OUString aStamp(OUString::number(aDate.GetDate())); // YYYYMMDD
+     const OUString aKey(aStamp + "\x01" + aToday + "\x01" + aTemplates + "\x01" + aTip + "\x01" + aStatus
+                         + "\x01" + aBento + "\x01" + aJoba + "\x01" + OUString::boolean(!aJobaProgram.isEmpty())
+-                        + "\x01" + aSeasonChosen + "\x01" + OUString::boolean(bTaxPinned));
++                        + "\x01" + aSeasonChosen + "\x01" + OUString::boolean(bTaxPinned) + "\x01" + aShortcuts);
+     if (!bForce && aKey == maJazSideKey)
+         return;
+     maJazSideKey = aKey;
+@@ -4836,6 +5337,7 @@
+     {
+         mpJazModel->Parse(aBento, aTemplates, aStatus);
+         mpJazModel->SetProjects(aJoba, !aJobaProgram.isEmpty());
++        mpJazModel->SetShortcuts(aShortcuts); // 0096
+         // 0075: the season chosen with the dots of the picture wins over the calendar
+         mpJazModel->bTaxPinned = bTaxPinned;
+         if (aSeasonChosen == "winter" || aSeasonChosen == "spring" || aSeasonChosen == "summer" || aSeasonChosen == "autumn")
+@@ -6030,6 +6532,27 @@
+         Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
+         dispatchURL(OUString("vnd.jaz.tools:" + rAction.copy(6)), OUString(), xFrame);
+     }
++    else if (rAction.startsWith("shortcut:run:"))
++    {
++        // 0096: a shortcut of the person - a program, a file, a folder or a site, opened as Windows opens it
++        const sal_Int32 n = o3tl::toInt32(rAction.subView(13));
++        if (mpJazModel && n >= 0 && o3tl::make_unsigned(n) < mpJazModel->aShortcuts.size())
++        {
++            const OUString aPath(mpJazModel->aShortcuts[n].aPath);
++            try
++            {
++                Reference<css::system::XSystemShellExecute> const xShell(
++                    css::system::SystemShellExecute::create(::comphelper::getProcessComponentContext()));
++                const bool bURI = aPath.startsWithIgnoreAsciiCase("http://") || aPath.startsWithIgnoreAsciiCase("https://");
++                xShell->execute(aPath, OUString(),
++                                bURI ? css::system::SystemShellExecuteFlags::URIS_ONLY : css::system::SystemShellExecuteFlags::DEFAULTS);
++            }
++            catch (const Exception&)
++            {
++                TOOLS_WARN_EXCEPTION("sfx.dialog", "Jaz Office Centre: the shortcut could not be opened: " << aPath);
++            }
++        }
++    }
+     else if (rAction == "docs")
+         setJazPage(1);
+     else if (rAction == "templates")
+--- a/officecfg/registry/schema/org/openoffice/VCL.xcs	2026-12-08 11:04:56.135082605 +0500
++++ b/officecfg/registry/schema/org/openoffice/VCL.xcs	2026-12-08 11:12:00.233126990 +0500
+@@ -194,11 +194,19 @@
+                 <prop oor:name="CentreLayout" oor:type="xs:string" oor:nillable="false">
+                     <!-- Jaz Office 0089: sfx2/source/dialog/backingwindow.cxx -->
+                     <info>
+-                        <desc>Jaz Office Centre, the sizes of the panels of the home page in a wide window, as the person dragged the gaps between them: side - the width of the right column, split - the share of the left half (the picture and "Continue"), top - the height of the top row (the picture and "Create"), each a share of the page, separated by semicolons (side=0.22;split=0.5;top=0.4). Empty or missing - the usual five columns. A double click on a gap puts that size back.</desc>
++                        <desc>Jaz Office Centre, the home page in a wide window as the person set it, separated by semicolons. Since 0096 (the band with the greeting, "Create" across the page, three columns): c1, c2 - the shares of the first two columns (the gaps between the columns dragged), order - which column is where (three digits: 0 the recent documents, 1 the templates, 2 the rest; a column head dragged onto another column), view - how the recent documents are shown (0 tiles, 1 list, 2 table). Before 0096: side, split, top (still read, not used on the new page). Example: c1=0.4;c2=0.28;order=102;view=1. Empty or missing - 38 % and 30 %, the usual order, tiles. A double click on a gap puts that size back.</desc>
+                         <label>Centre: sizes of the panels</label>
+                     </info>
+                     <value/>
+                 </prop>
++                <prop oor:name="CentreShortcuts" oor:type="xs:string" oor:nillable="false">
++                    <!-- Jaz Office 0096: sfx2/source/dialog/backingwindow.cxx; written by the extension jaz-settings (jaz_shortcuts.py) -->
++                    <info>
++                        <desc>Jaz Office Centre, the shortcuts of the person on the home page (1C, a browser, a folder, a site...): one per line, at most eight - the name, the path or address, and the icon as PNG in base64, separated by tabs. Added with "+" on the home page, removed with the cross on a shortcut.</desc>
++                        <label>Centre: shortcuts</label>
++                    </info>
++                    <value/>
++                </prop>
+                 <prop oor:name="CentreQujatSeen" oor:type="xs:string" oor:nillable="false">
+                     <!-- Jaz Office 0075: sfx2/source/dialog/backingwindow.cxx -->
+                     <info>

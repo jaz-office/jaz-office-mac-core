@@ -1,0 +1,141 @@
+Jaz Office: имена Jaz в установщике Windows (шаг Я.6).
+- ярлыки в меню «Пуск»: Jaz Мәтін, Jaz Кесте, Jaz Көрме, Jaz Сызба, Jaz Есеп, Jaz Жинақ
+  (было «Jaz Office Writer» и т. п. — эти имена LibreOffice не переводит)
+- подсказка ярлыка Jaz Office и имя программы в «Приложениях по умолчанию» Windows — Jaz Office, без
+  «The Document Foundation». Переводы этих строк на русский и казахский — build\core\jaz-names.ps1
+
+--- a/scp2/source/base/folderitem_base.scp
++++ b/scp2/source/base/folderitem_base.scp
+@@ -20,7 +20,7 @@
+ 
+ #ifndef ENABLE_SILENT_MSI
+ FolderItem gid_Folderitem_Sbase
+-    Name = "%PRODUCTNAME Base";
++    ALL_LANG(Name, STR_FI_NAME_JAZ_BASE);    // Jaz Office: module name in the Start menu
+     ModuleID = gid_Module_Prg_Base_Bin;
+     FolderID = gid_Folder_Staroffice51;
+     FileID = auto_base_brand_exe_sbase;
+--- a/scp2/source/base/folderitem_base.ulf
++++ b/scp2/source/base/folderitem_base.ulf
+@@ -19,3 +19,5 @@
+ [STR_FI_TOOLTIP_BASE]
+ en-US = "Manage databases, create queries and reports to track and manage your information by using Base."
+ 
++[STR_FI_NAME_JAZ_BASE]
++en-US = "Jaz Jinaq"
+--- a/scp2/source/calc/folderitem_calc.scp
++++ b/scp2/source/calc/folderitem_calc.scp
+@@ -20,7 +20,7 @@
+ 
+ #ifndef ENABLE_SILENT_MSI
+ FolderItem gid_Folderitem_Scalc
+-    Name = "%PRODUCTNAME Calc";
++    ALL_LANG(Name, STR_FI_NAME_JAZ_CALC);    // Jaz Office: module name in the Start menu
+     ModuleID = gid_Module_Prg_Calc_Bin;
+     FolderID = gid_Folder_Staroffice51;
+     FileID = auto_calc_brand_exe_scalc;
+--- a/scp2/source/calc/folderitem_calc.ulf
++++ b/scp2/source/calc/folderitem_calc.ulf
+@@ -21,3 +21,6 @@
+ 
+ [STR_FI_TOOLTIP_CALC]
+ en-US = "Perform calculations, analyze information and manage lists in spreadsheets by using Calc."
++
++[STR_FI_NAME_JAZ_CALC]
++en-US = "Jaz Keste"
+--- a/scp2/source/draw/folderitem_draw.scp
++++ b/scp2/source/draw/folderitem_draw.scp
+@@ -20,7 +20,7 @@
+ 
+ #ifndef ENABLE_SILENT_MSI
+ FolderItem gid_Folderitem_Sdraw
+-    Name = "%PRODUCTNAME Draw";
++    ALL_LANG(Name, STR_FI_NAME_JAZ_DRAW);    // Jaz Office: module name in the Start menu
+     ModuleID = gid_Module_Prg_Draw_Bin;
+     FolderID = gid_Folder_Staroffice51;
+     FileID = auto_draw_brand_exe_sdraw;
+--- a/scp2/source/draw/folderitem_draw.ulf
++++ b/scp2/source/draw/folderitem_draw.ulf
+@@ -22,4 +22,5 @@
+ [STR_FI_TOOLTIP_DRAW]
+ en-US = "Create and edit drawings, flow charts, and logos by using Draw."
+ 
+-
++[STR_FI_NAME_JAZ_DRAW]
++en-US = "Jaz Syzba"
+--- a/scp2/source/impress/folderitem_impress.scp
++++ b/scp2/source/impress/folderitem_impress.scp
+@@ -20,7 +20,7 @@
+ 
+ #ifndef ENABLE_SILENT_MSI
+ FolderItem gid_Folderitem_Simpress
+-    Name = "%PRODUCTNAME Impress";
++    ALL_LANG(Name, STR_FI_NAME_JAZ_IMPRESS);    // Jaz Office: module name in the Start menu
+     ModuleID = gid_Module_Prg_Impress_Bin;
+     FolderID = gid_Folder_Staroffice51;
+     FileID = auto_impress_brand_exe_simpress;
+--- a/scp2/source/impress/folderitem_impress.ulf
++++ b/scp2/source/impress/folderitem_impress.ulf
+@@ -22,4 +22,5 @@
+ [STR_FI_TOOLTIP_IMPRESS]
+ en-US = "Create and edit presentations for slideshows, meeting and Web pages by using Impress."
+ 
+-
++[STR_FI_NAME_JAZ_IMPRESS]
++en-US = "Jaz Korme"
+--- a/scp2/source/math/folderitem_math.scp
++++ b/scp2/source/math/folderitem_math.scp
+@@ -20,7 +20,7 @@
+ 
+ #ifndef ENABLE_SILENT_MSI
+ FolderItem gid_Folderitem_Smath
+-    Name = "%PRODUCTNAME Math";
++    ALL_LANG(Name, STR_FI_NAME_JAZ_MATH);    // Jaz Office: module name in the Start menu
+     ModuleID = gid_Module_Prg_Math_Bin;
+     FolderID = gid_Folder_Staroffice51;
+     FileID = auto_math_brand_exe_smath;
+--- a/scp2/source/math/folderitem_math.ulf
++++ b/scp2/source/math/folderitem_math.ulf
+@@ -19,4 +19,5 @@
+ [STR_FI_TOOLTIP_MATH]
+ en-US = "Create and edit scientific formulas and equations by using Math."
+ 
+-
++[STR_FI_NAME_JAZ_MATH]
++en-US = "Jaz Esep"
+--- a/scp2/source/writer/folderitem_writer.scp
++++ b/scp2/source/writer/folderitem_writer.scp
+@@ -20,7 +20,7 @@
+ 
+ #ifndef ENABLE_SILENT_MSI
+ FolderItem gid_Folderitem_Swriter
+-    Name = "%PRODUCTNAME Writer";
++    ALL_LANG(Name, STR_FI_NAME_JAZ_WRITER);    // Jaz Office: module name in the Start menu
+     ModuleID = gid_Module_Prg_Wrt_Bin;
+     FolderID = gid_Folder_Staroffice51;
+     FileID = auto_writer_brand_exe_swriter;
+--- a/scp2/source/writer/folderitem_writer.ulf
++++ b/scp2/source/writer/folderitem_writer.ulf
+@@ -24,3 +24,6 @@
+ 
+ [STR_FI_TOOLTIP_WRITER]
+ en-US = "Create and edit text and images in letters, reports, documents and Web pages by using Writer."
++
++[STR_FI_NAME_JAZ_WRITER]
++en-US = "Jaz Matin"
+--- a/scp2/source/ooo/folderitem_ooo.ulf
++++ b/scp2/source/ooo/folderitem_ooo.ulf
+@@ -26,4 +26,4 @@
+ en-US = "%PRODUCTNAME (Troubleshoot Mode)"
+ 
+ [STR_FI_TOOLTIP_SOFFICE]
+-en-US = "LibreOffice, the office productivity suite provided by The Document Foundation. See https://www.documentfoundation.org"
++en-US = "Jaz Office, the Kazakhstan office suite for documents, spreadsheets, presentations and PDF. Based on LibreOffice."
+--- a/scp2/source/ooo/registryitem_ooo.ulf
++++ b/scp2/source/ooo/registryitem_ooo.ulf
+@@ -26,4 +26,4 @@
+ en-US = "%PRODUCTNAME Extension"
+ 
+ [STR_REG_VAL_APPCAPABILITY_DESCRIPTION_OOO]
+-en-US = "LibreOffice"
++en-US = "Jaz Office"

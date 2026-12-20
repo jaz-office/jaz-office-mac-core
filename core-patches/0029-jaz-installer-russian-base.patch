@@ -1,0 +1,213 @@
+Jaz Office 0029: the installer speaks Russian (and Kazakh) instead of English; Jaz module names in it
+
+1. instsetoo_native: Russian is the first installer language, so the MSI's own (base) language is
+   Russian; Kazakh and English are embedded transforms. Windows Installer applies an embedded
+   transform only when the user's language is listed in the package. Windows with the region
+   "Russian (Kazakhstan)" reports no language code of its own, so with English as the base the
+   whole installer came up in English. Now: ru-RU and ru-KZ - Russian, kk-KZ - Kazakh, English
+   Windows - English. Upgrades are not affected (same UpgradeCode, any language).
+2. scp2: in the list of components (custom setup) the programs are called Jaz Matin, Jaz Keste,
+   Jaz Korme, Jaz Syzba, Jaz Esep, Jaz Jinaq instead of "Jaz Office Writer" etc. (en-US; the Russian
+   and Kazakh texts already get the Jaz names from build\core\jaz-names.ps1, installer strings are
+   translated by key).
+
+--- a/instsetoo_native/CustomTarget_install.mk
++++ b/instsetoo_native/CustomTarget_install.mk
+@@ -51,7 +51,11 @@
+ export LOCAL_COMMON_OUT := $(instsetoo_OUT)
+ 
+ ifeq (WNT,$(OS))
+-instsetoo_installer_langs := $(subst $(WHITESPACE),$(COMMA),$(strip en-US $(filter-out en-US,$(gb_WITH_LANG))))
++# Jaz Office: the first language is the installer's own language (MSI base); Windows Installer
++# switches to an embedded transform only when the user's language is in the list. Region "Russian
++# (Kazakhstan)" has no language code of its own, so with English first the installer came up in English.
++# Russian first: ru-RU and ru-KZ get Russian, kk-KZ the Kazakh transform, English Windows the English one.
++instsetoo_installer_langs := $(subst $(WHITESPACE),$(COMMA),$(strip $(filter ru,$(gb_WITH_LANG)) $(filter kk,$(gb_WITH_LANG)) en-US $(filter-out en-US ru kk,$(gb_WITH_LANG))))
+ else
+ instsetoo_installer_langs := en-US
+ endif
+--- a/scp2/source/writer/module_writer.ulf
++++ b/scp2/source/writer/module_writer.ulf
+@@ -17,22 +17,22 @@
+  */
+ 
+ [STR_NAME_MODULE_PRG_WRT]
+-en-US = "%PRODUCTNAME Writer"
++en-US = "Jaz Matin"
+ 
+ [STR_DESC_MODULE_PRG_WRT]
+-en-US = "Create and edit text and images in letters, reports, documents and Web pages by using %PRODUCTNAME Writer."
++en-US = "Create and edit text and images in letters, reports, documents and Web pages by using Jaz Matin."
+ 
+ [STR_NAME_MODULE_PRG_WRT_BIN]
+ en-US = "Program Module"
+ 
+ [STR_DESC_MODULE_PRG_WRT_BIN]
+-en-US = "The application %PRODUCTNAME Writer"
++en-US = "The application Jaz Matin"
+ 
+ [STR_NAME_MODULE_PRG_WRT_HELP]
+-en-US = "%PRODUCTNAME Writer Help"
++en-US = "Jaz Matin Help"
+ 
+ [STR_DESC_MODULE_PRG_WRT_HELP]
+-en-US = "Help about %PRODUCTNAME Writer"
++en-US = "Help about Jaz Matin"
+ 
+ [STR_NAME_MODULE_PRG_WRT_WRITER2LATEX]
+ en-US = "LaTeX Export"
+--- a/scp2/source/calc/module_calc.ulf
++++ b/scp2/source/calc/module_calc.ulf
+@@ -16,26 +16,26 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+ [STR_NAME_MODULE_PRG_CALC]
+-en-US = "%PRODUCTNAME Calc"
++en-US = "Jaz Keste"
+ 
+ [STR_DESC_MODULE_PRG_CALC]
+-en-US = "Perform calculations, analyze information and manage lists in spreadsheets by using %PRODUCTNAME Calc."
++en-US = "Perform calculations, analyze information and manage lists in spreadsheets by using Jaz Keste."
+ 
+ [STR_NAME_MODULE_PRG_CALC_BIN]
+ en-US = "Program Module"
+ 
+ [STR_DESC_MODULE_PRG_CALC_BIN]
+-en-US = "The application %PRODUCTNAME Calc"
++en-US = "The application Jaz Keste"
+ 
+ [STR_NAME_MODULE_PRG_CALC_HELP]
+-en-US = "%PRODUCTNAME Calc Help"
++en-US = "Jaz Keste Help"
+ 
+ [STR_DESC_MODULE_PRG_CALC_HELP]
+-en-US = "Help about %PRODUCTNAME Calc"
++en-US = "Help about Jaz Keste"
+ 
+ [STR_NAME_MODULE_OPTIONAL_ADDINS]
+ en-US = "Add-in"
+ 
+ [STR_DESC_MODULE_OPTIONAL_ADDINS]
+-en-US = "Add-ins are additional programs that make new functions available in %PRODUCTNAME Calc."
++en-US = "Add-ins are additional programs that make new functions available in Jaz Keste."
+ 
+--- a/scp2/source/draw/module_draw.ulf
++++ b/scp2/source/draw/module_draw.ulf
+@@ -17,22 +17,22 @@
+  */
+ 
+ [STR_NAME_MODULE_PRG_DRAW]
+-en-US = "%PRODUCTNAME Draw"
++en-US = "Jaz Syzba"
+ 
+ [STR_DESC_MODULE_PRG_DRAW]
+-en-US = "Create and edit drawings, flow charts, and logos by using %PRODUCTNAME Draw."
++en-US = "Create and edit drawings, flow charts, and logos by using Jaz Syzba."
+ 
+ [STR_NAME_MODULE_PRG_DRAW_BIN]
+ en-US = "Program Module"
+ 
+ [STR_DESC_MODULE_PRG_DRAW_BIN]
+-en-US = "The application %PRODUCTNAME Draw"
++en-US = "The application Jaz Syzba"
+ 
+ [STR_NAME_MODULE_PRG_DRAW_HELP]
+-en-US = "%PRODUCTNAME Draw Help"
++en-US = "Jaz Syzba Help"
+ 
+ [STR_DESC_MODULE_PRG_DRAW_HELP]
+-en-US = "Help about %PRODUCTNAME Draw"
++en-US = "Help about Jaz Syzba"
+ 
+ 
+ 
+--- a/scp2/source/impress/module_impress.ulf
++++ b/scp2/source/impress/module_impress.ulf
+@@ -18,22 +18,22 @@
+ 
+ 
+ [STR_NAME_MODULE_PRG_IMPRESS]
+-en-US = "%PRODUCTNAME Impress"
++en-US = "Jaz Korme"
+ 
+ [STR_DESC_MODULE_PRG_IMPRESS]
+-en-US = "Create and edit presentations for slideshows, meeting and Web pages by using %PRODUCTNAME Impress."
++en-US = "Create and edit presentations for slideshows, meeting and Web pages by using Jaz Korme."
+ 
+ [STR_NAME_MODULE_PRG_IMPRESS_BIN]
+ en-US = "Program Module"
+ 
+ [STR_DESC_MODULE_PRG_IMPRESS_BIN]
+-en-US = "The application %PRODUCTNAME Impress"
++en-US = "The application Jaz Korme"
+ 
+ [STR_NAME_MODULE_PRG_IMPRESS_HELP]
+-en-US = "%PRODUCTNAME Impress Help"
++en-US = "Jaz Korme Help"
+ 
+ [STR_DESC_MODULE_PRG_IMPRESS_HELP]
+-en-US = "Help about %PRODUCTNAME Impress"
++en-US = "Help about Jaz Korme"
+ 
+ 
+ 
+--- a/scp2/source/math/module_math.ulf
++++ b/scp2/source/math/module_math.ulf
+@@ -17,22 +17,22 @@
+  */
+ 
+ [STR_NAME_MODULE_PRG_MATH]
+-en-US = "%PRODUCTNAME Math"
++en-US = "Jaz Esep"
+ 
+ [STR_DESC_MODULE_PRG_MATH]
+-en-US = "Create and edit scientific formulas and equations by using %PRODUCTNAME Math."
++en-US = "Create and edit scientific formulas and equations by using Jaz Esep."
+ 
+ [STR_NAME_MODULE_PRG_MATH_BIN]
+ en-US = "Program Module"
+ 
+ [STR_DESC_MODULE_PRG_MATH_BIN]
+-en-US = "The application %PRODUCTNAME Math"
++en-US = "The application Jaz Esep"
+ 
+ [STR_NAME_MODULE_PRG_MATH_HELP]
+-en-US = "%PRODUCTNAME Math Help"
++en-US = "Jaz Esep Help"
+ 
+ [STR_DESC_MODULE_PRG_MATH_HELP]
+-en-US = "Help about %PRODUCTNAME Math"
++en-US = "Help about Jaz Esep"
+ 
+ 
+ 
+--- a/scp2/source/base/module_base.ulf
++++ b/scp2/source/base/module_base.ulf
+@@ -17,22 +17,22 @@
+  */
+ 
+ [STR_NAME_MODULE_PRG_BASE]
+-en-US = "%PRODUCTNAME Base"
++en-US = "Jaz Jinaq"
+ 
+ [STR_DESC_MODULE_PRG_BASE]
+-en-US = "Create and edit databases by using %PRODUCTNAME Base."
++en-US = "Create and edit databases by using Jaz Jinaq."
+ 
+ [STR_NAME_MODULE_PRG_BASE_BIN]
+ en-US = "Program Module"
+ 
+ [STR_DESC_MODULE_PRG_BASE_BIN]
+-en-US = "The application %PRODUCTNAME Base"
++en-US = "The application Jaz Jinaq"
+ 
+ [STR_NAME_MODULE_PRG_BASE_HELP]
+-en-US = "%PRODUCTNAME Base Help"
++en-US = "Jaz Jinaq Help"
+ 
+ [STR_DESC_MODULE_PRG_BASE_HELP]
+-en-US = "Help about %PRODUCTNAME Base"
++en-US = "Help about Jaz Jinaq"
+ 
+ 
+ 

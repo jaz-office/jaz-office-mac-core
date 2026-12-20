@@ -1,0 +1,78 @@
+Jaz Office 0088: Centre - "Feedback" and "Jaz Rest" at the bottom right
+
+Asylbek, 06.12.2026: "a feedback button in the Centre - the feedback comes to our corporate mail" and "Jaz Rest: a
+small button at the bottom right with a rest/fun icon - word cards English/Kazakh like Anki, a couple of light
+games".
+- Home page of the Centre (JazBento::PaintBody): two chips with an icon at the right end of the status line -
+  "Jaz Rest" (a cup) and "Feedback" (a speech bubble). The status text (licence, updates) keeps the rest of the line;
+  in a narrow window the chips step aside for it. Mouse, keyboard (Tab / arrows / Enter) and the accessible name
+  work as for the other parts of the Centre (Hot).
+- The actions are "tools:rest" and "tools:feedback" - the existing route of 0085: vnd.jaz.tools:rest and
+  vnd.jaz.tools:feedback of jaz-settings 0.25.0 (jaz_feedback.py - a letter to office@jazhub.kz through the mail
+  receiver of Jaz Office; jaz_rest.py - Jaz Rest). Labels and tips in kk / ru / en come from jaz-settings
+  (CentreBento text lines feedback, feedback_tip, rest, rest_tip); without them - English.
+
+File: sfx2/source/dialog/backingwindow.cxx (after 0086)
+
+diff -ruN a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -2716,7 +2716,57 @@
+             case KbTile::None:
+                 break;
+         }
+-        Text(rDev, t.aStatus, mrModel.aStatus, 12, WEIGHT_NORMAL, mp.aText2);
++        // 0088: "Feedback" and "Jaz Rest" at the right end of the status line; the status text keeps the rest
++        tools::Rectangle aStatusText(t.aStatus);
++        if (!t.aStatus.IsEmpty())
++            aStatusText.SetRight(std::max(t.aStatus.Left(), PaintCornerChips(rDev, t.aStatus) - P(12)));
++        Text(rDev, aStatusText, mrModel.aStatus, 12, WEIGHT_NORMAL, mp.aText2);
++    }
++
++    // 0088 (Asylbek, 06.12.2026): "a feedback button in the Centre - the feedback comes to our corporate mail" and
++    // "Jaz Rest: a small button at the bottom right with a rest/fun icon - word cards English/Kazakh like Anki, a
++    // couple of light games". Two chips at the right end of the status line; the windows are jaz-settings
++    // (vnd.jaz.tools:feedback - a letter to office@jazhub.kz, vnd.jaz.tools:rest - Jaz Rest). Returns the left
++    // edge of the chips.
++    tools::Long PaintCornerChips(OutputDevice& rDev, const tools::Rectangle& r)
++    {
++        const tools::Long nH = std::min<tools::Long>(P(28), std::max<tools::Long>(P(20), r.GetHeight()));
++        const tools::Long cy = r.Center().Y();
++        tools::Long x = r.Right();
++        struct Chip
++        {
++            OUString aAction, aLabel, aTip;
++            std::u16string_view aIcon;
++        };
++        const Chip aChips[] = {
++            // a cup with steam
++            { u"tools:rest"_ustr, mrModel.T(u"rest"_ustr, u"Jaz Rest"_ustr),
++              mrModel.T(u"rest_tip"_ustr, u"A short break: word cards and light games"_ustr),
++              u"M5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c0 1.5 1.5 1.5 1.5 3M12 3.5c0 1.5 1.5 1.5 1.5 3" },
++            // a speech bubble
++            { u"tools:feedback"_ustr, mrModel.T(u"feedback"_ustr, u"Feedback"_ustr),
++              mrModel.T(u"feedback_tip"_ustr, u"Write to the developers of Jaz Office"_ustr),
++              u"M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5" },
++        };
++        for (const Chip& rChip : aChips)
++        {
++            const tools::Long nW = TextWidth(rDev, rChip.aLabel, 12, WEIGHT_SEMIBOLD) + P(42);
++            if (x - nW < r.Left() + r.GetWidth() / 3)
++                break; // a narrow window: the status text first
++            const tools::Rectangle aChip(Point(x - nW, cy - nH / 2), Size(nW, nH));
++            const bool bHot = Hot(aChip, rChip.aAction, rChip.aTip);
++            const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(aChip), nH / 2.0));
++            jazFill(rDev, aShape, bHot ? mp.aHover : mp.aCard);
++            jazOutline(rDev, aShape, mp.aLine, 1.0);
++            const tools::Long s = P(16);
++            jazStrokeSvg(rDev, rChip.aIcon,
++                         basegfx::B2DRange(aChip.Left() + P(11), cy - s / 2, aChip.Left() + P(11) + s, cy + s / 2),
++                         mp.aText, 1.5);
++            Text(rDev, tools::Rectangle(Point(aChip.Left() + P(32), aChip.Top()), Point(aChip.Right() - P(8), aChip.Bottom())),
++                 rChip.aLabel, 12, WEIGHT_SEMIBOLD, mp.aText);
++            x = aChip.Left() - P(8);
++        }
++        return x;
+     }
+ 
+     // the strip of Jaz Esep: the reports the user has to fill in

@@ -1,0 +1,61 @@
+Jaz Office 0116: "Jaz features" page - bigger text, the page is not shrunk to fit
+
+Asylbek, 15.12.2026 10:09: "on the Jaz features page make the font a bit bigger, it is really small". Cause: since
+0094 the Centre makes the whole page smaller (down to 70 %) when it is taller than the window, so that the bottom row
+of the home page stays visible. The features page (54 cards) is always taller than the window, so it was always drawn
+at 70 % - the card text was about 11 px. Now the features page is never shrunk (it scrolls, as before), and the card
+text is 13.5 instead of 12.5, the card title 15.5 instead of 15, the note under the cards 13.5; the cards are a little
+taller (214 instead of 196) for the extra line. The home page keeps the fit to the window.
+
+Files: sfx2/source/dialog/backingwindow.cxx
+
+diff -ruN a/sfx2/source/dialog/backingwindow.cxx b/sfx2/source/dialog/backingwindow.cxx
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-15 05:10:04.303088055 +0000
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-15 05:10:04.317088055 +0000
+@@ -2238,7 +2238,9 @@
+         // than its area, the whole page gets smaller (tiles, texts, the status line), down to 70 %; only a window
+         // lower than that scrolls
+         mfFit = 1.0;
+-        for (int i = 0; i < 4 && mnViewportH > 0 && nNeed > mnViewportH && mfFit > 0.7; ++i)
++        // 0116 (Asylbek, 15.12.2026: "on the Jaz features page the font is really small"): the features page is a
++        // long list of cards that scrolls anyway - it is not made smaller to fit (it was always at 70 %)
++        for (int i = 0; i < 4 && mnPage != 3 && mnViewportH > 0 && nNeed > mnViewportH && mfFit > 0.7; ++i)
+         {
+             mfFit = std::max(0.7, mfFit * double(mnViewportH) / double(nNeed));
+             mfS = Scale() * mfFit;
+@@ -2951,7 +2953,7 @@
+         g.nInner = std::max<tools::Long>(nWidth - 2 * g.nPadX, P(560));
+         g.nCols = g.nInner >= P(1080) ? 3 : g.nInner >= P(700) ? 2 : 1;
+         g.nColW = (g.nInner - (g.nCols - 1) * g.nGap) / g.nCols;
+-        g.nCardH = P(196);
++        g.nCardH = P(214);   // 0116: one more line for the bigger text
+         g.nGridTop = g.nTop + g.nHeadH + g.nGap;
+         const tools::Long nCount = tools::Long(GuideCards().size());
+         const tools::Long nRows = (nCount + g.nCols - 1) / g.nCols;
+@@ -3021,7 +3023,7 @@
+             DrawIcon(rDev, rCard.aIcon, Point(r.Left() + nPad, r.Top() + nPad), nIcon, aBack);
+             Text(rDev, tools::Rectangle(Point(r.Left() + nPad + nIcon + P(12), r.Top() + nPad - P(4)),
+                                         Point(r.Right() - nPad, r.Top() + nPad + nIcon + P(4))),
+-                 rCard.aTitle, 15, WEIGHT_SEMIBOLD, mp.aText,
++                 rCard.aTitle, 15.5, WEIGHT_SEMIBOLD, mp.aText,
+                  DrawTextFlags::Left | DrawTextFlags::VCenter | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak
+                      | DrawTextFlags::EndEllipsis);
+             const tools::Long nButtonH = P(32);
+@@ -3029,7 +3031,7 @@
+             const bool bButton = bAction && !rCard.aButton.isEmpty();
+             Text(rDev, tools::Rectangle(Point(r.Left() + nPad, r.Top() + nPad + nIcon + P(10)),
+                                         Point(r.Right() - nPad, bButton ? yButton - P(8) : r.Bottom() - nPad)),
+-                 rCard.aText, 12.5, WEIGHT_NORMAL, mp.aText2, eLines);
++                 rCard.aText, 13.5, WEIGHT_NORMAL, mp.aText2, eLines);   // 0116: was 12.5
+             if (!bButton)
+                 continue;
+             const tools::Long nArrow = P(12);
+@@ -3071,7 +3073,7 @@
+                       u"M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H4zM17 14h3v5h-3z") + P(12);
+         Text(rDev, tools::Rectangle(Point(xFoot, yFoot), Point(g.nPadX + g.nInner, yFoot + P(34))),
+              mrModel.T(u"guide_more"_ustr, u"The full manual - F1 in any Jaz Office program, without the internet."_ustr),
+-             12.5, WEIGHT_NORMAL, mp.aText2);
++             13.5, WEIGHT_NORMAL, mp.aText2);
+     }
+ 
+     void PaintBody(OutputDevice& rDev, const Size& rSize)

@@ -1,0 +1,705 @@
+Jaz Office 0037: ribbon like in Word and Excel - Matin Insert tab and Keste Page Layout
+
+Matin, Insert tab ("Testing" No. 5 and 6), groups in Word order:
+  Page (Page Break, Title Page, Section) | Data (Table, Chart, Formula) | Graphic (Picture, Shapes) |
+  References | Comments (Comment) | Header and Footer (Header, Footer, Page Number) | Text (Text Box,
+  Special Character, Fontwork, AutoText) | Drawing Objects.
+  - Shapes: big .uno:BasicShapes button next to Picture (before, shapes were only in the last group, which
+    is hidden behind the ">>" button on a 1920 px screen at 125 %).
+  - Comment (.uno:InsertAnnotation) gets its own group, as in Word; it also stays on the Review tab.
+  - Header and Footer group: Header and Footer (.uno:InsertPageHeader / .uno:InsertPageFooter) and Page
+    Number (moved here from the Page group).
+  - To make room: Gallery and Media (Graphic), OLE Object (Data) and Vertical Text (Text, East Asian text only)
+    are no longer on the ribbon; all of them stay in the Insert menu (and Gallery in the sidebar).
+  - Group labels reuse strings that are already translated in sw: "Comments" (TabbedWriter|labelReviewComments)
+    and "Header and Footer" (STR_POOLCOLL_HEADERFOOTER, already translated into Russian and Kazakh).
+  sw/source/uibase/shells/textsh1.cxx: .uno:InsertPageHeader / .uno:InsertPageFooter without arguments did
+  nothing (only the menu, which passes the page style, worked). Now, without arguments, the command switches the
+  header (footer) on for the page style of the current page and puts the cursor into it; if it is already on,
+  it just puts the cursor into it - like Word's Header / Footer buttons. With arguments nothing changes.
+
+Keste, Page Layout tab, Page group ("Testing" No. 8), like Excel's Page Setup:
+  Margins | Orientation | Size | Fit (big buttons with drop-down lists) | Format Page..., Headers and Footers...
+  (small) | AutoFormat Styles. LibreOffice Calc has no such commands, so they are Jaz's own: vnd.jaz.page:Margins,
+  :Orientation, :Size, :Fit from the jaz-settings extension (0.2.2: python/pythonpath/jaz_page.py, list
+  controller kz.jazoffice.PageMenu, config/PageControllers.xcu, labels in config/Commands.xcu). Icons are set
+  with icon-name from the icon theme (cmd/lc_pagemargin.png, lc_orientation.png, lc_attributepagesize.png,
+  lc_zoompage.png). Without that extension the four buttons stay disabled.
+
+UI sanitizer: suppression lines for the new buttons added, lines for the removed ones deleted.
+
+--- a/sw/source/uibase/shells/textsh1.cxx
++++ b/sw/source/uibase/shells/textsh1.cxx
+@@ -64,6 +64,8 @@
+ #include <svx/xfillit0.hxx>
+ #include <fmtinfmt.hxx>
+ #include <wrtsh.hxx>
++#include <pagedesc.hxx>
++#include <fmthdft.hxx>
+ #include <wview.hxx>
+ #include <swmodule.hxx>
+ #include <viewopt.hxx>
+@@ -2155,6 +2157,29 @@
+         rWrtSh.ChangeHeaderOrFooter(UIName(sStyleName), FN_INSERT_PAGEHEADER == nSlot, bOn, !rReq.IsAPI());
+         rReq.Done();
+     }
++    else
++    {
++        // Jaz: "Insert > Header / Footer" buttons on the ribbon (like in Word) have no arguments.
++        // Switch the header (footer) on for the page style of the current page if it is off,
++        // and put the cursor into it; if it is already on, just go into it.
++        const bool bHeader = FN_INSERT_PAGEHEADER == nSlot;
++        const size_t nDesc = rWrtSh.GetCurPageDesc();
++        const SwPageDesc& rDesc = rWrtSh.GetPageDesc(nDesc);
++        const bool bActive = bHeader ? rDesc.GetMaster().GetHeader().IsActive()
++                                     : rDesc.GetMaster().GetFooter().IsActive();
++        if (!bActive)
++        {
++            const UIName aStyleName(rDesc.GetName());
++            rWrtSh.ChangeHeaderOrFooter(aStyleName, bHeader, true, false);
++        }
++        else
++        {
++            if (!rWrtSh.IsHeaderFooterEdit())
++                rWrtSh.ToggleHeaderFooterEdit();
++            rWrtSh.SetCursorInHdFt(nDesc, bHeader);
++        }
++        rReq.Done();
++    }
+     break;
+     case FN_READONLY_SELECTION_MODE :
+         if(GetView().GetDocShell()->IsReadOnly())
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -4120,30 +4120,6 @@
+                         <property name="row-spacing">3</property>
+                         <property name="column-spacing">3</property>
+                         <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertPageNumberWizard">
+-                            <property name="visible">True</property>
+-                            <property name="can-focus">False</property>
+-                            <property name="toolbar-style">both-horiz</property>
+-                            <property name="show-arrow">False</property>
+-                            <child>
+-                              <object class="GtkToolButton" id="btnInsertPageNumberWizard">
+-                                <property name="visible">True</property>
+-                                <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:PageNumberWizard</property>
+-                                <property name="use-underline">True</property>
+-                              </object>
+-                              <packing>
+-                                <property name="expand">False</property>
+-                                <property name="homogeneous">True</property>
+-                              </packing>
+-                            </child>
+-                          </object>
+-                          <packing>
+-                            <property name="left-attach">2</property>
+-                            <property name="top-attach">0</property>
+-                          </packing>
+-                        </child>
+-                        <child>
+                           <object class="GtkLabel" id="lbInsertPage">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+@@ -4161,7 +4137,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">3</property>
++                            <property name="width">2</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -4171,7 +4147,7 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">2</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+@@ -4334,8 +4310,11 @@
+                           <object class="sfxlo-NotebookbarToolBox" id="bxInsertInsertObjectChart">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="toolbar-style">both-horiz</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
+                             <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnInsertInsertObjectChart">
+                                 <property name="visible">True</property>
+@@ -4351,29 +4330,7 @@
+                           <packing>
+                             <property name="left-attach">1</property>
+                             <property name="top-attach">0</property>
+-                          </packing>
+-                        </child>
+-                        <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertInsertObject">
+-                            <property name="visible">True</property>
+-                            <property name="can-focus">False</property>
+-                            <property name="toolbar-style">both-horiz</property>
+-                            <property name="show-arrow">False</property>
+-                            <child>
+-                              <object class="GtkToolButton" id="btnInsertInsertObject">
+-                                <property name="visible">True</property>
+-                                <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:InsertObject</property>
+-                              </object>
+-                              <packing>
+-                                <property name="expand">False</property>
+-                                <property name="homogeneous">True</property>
+-                              </packing>
+-                            </child>
+-                          </object>
+-                          <packing>
+-                            <property name="left-attach">1</property>
+-                            <property name="top-attach">1</property>
++                            <property name="height">2</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -4485,16 +4442,19 @@
+                           </packing>
+                         </child>
+                         <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertGallery">
++                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertShapes">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="toolbar-style">both-horiz</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
+                             <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
+                             <child>
+-                              <object class="GtkToolButton" id="btnInsertGallery">
++                              <object class="GtkToolButton" id="btnInsertShapes">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:Gallery</property>
++                                <property name="action-name">.uno:BasicShapes</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -4505,29 +4465,7 @@
+                           <packing>
+                             <property name="left-attach">1</property>
+                             <property name="top-attach">0</property>
+-                          </packing>
+-                        </child>
+-                        <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertInsertAVMedia">
+-                            <property name="visible">True</property>
+-                            <property name="can-focus">False</property>
+-                            <property name="toolbar-style">both-horiz</property>
+-                            <property name="show-arrow">False</property>
+-                            <child>
+-                              <object class="GtkToolButton" id="btnInsertInsertAVMedia">
+-                                <property name="visible">True</property>
+-                                <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:InsertAVMedia</property>
+-                              </object>
+-                              <packing>
+-                                <property name="expand">False</property>
+-                                <property name="homogeneous">True</property>
+-                              </packing>
+-                            </child>
+-                          </object>
+-                          <packing>
+-                            <property name="left-attach">1</property>
+-                            <property name="top-attach">1</property>
++                            <property name="height">2</property>
+                           </packing>
+                         </child>
+                         <accessibility>
+@@ -4695,6 +4633,211 @@
+                       </packing>
+                     </child>
+                     <child>
++                      <!-- n-columns=2 n-rows=3 -->
++                      <object class="GtkGrid" id="gdInsertComments">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">3</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbInsertComments">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label" translatable="yes" context="TabbedWriter|labelReviewComments">Comments</property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdInsertComments"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                            <property name="width">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertInsertAnnotation">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnInsertInsertAnnotation">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:InsertAnnotation</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbInsertComments"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">4</property>
++                      </packing>
++                    </child>
++                    <child>
++                      <!-- n-columns=3 n-rows=3 -->
++                      <object class="GtkGrid" id="gdInsertHeaderFooter">
++                        <property name="visible">True</property>
++                        <property name="can-focus">False</property>
++                        <property name="margin-start">3</property>
++                        <property name="margin-end">3</property>
++                        <property name="margin-top">6</property>
++                        <property name="margin-bottom">6</property>
++                        <property name="row-spacing">3</property>
++                        <property name="column-spacing">3</property>
++                        <child>
++                          <object class="GtkLabel" id="lbInsertHeaderFooter">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="valign">end</property>
++                            <property name="vexpand">True</property>
++                            <property name="label" translatable="yes" context="STR_POOLCOLL_HEADERFOOTER">Header and Footer</property>
++                            <attributes>
++                              <attribute name="style" value="italic"/>
++                              <attribute name="scale" value="0.9"/>
++                            </attributes>
++                            <accessibility>
++                              <relation type="label-for" target="gdInsertHeaderFooter"/>
++                            </accessibility>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">2</property>
++                            <property name="width">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="GtkSeparator">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="orientation">vertical</property>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">3</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertPageHeader">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnInsertPageHeader">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:InsertPageHeader</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertPageFooter">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnInsertPageFooter">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:InsertPageFooter</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">0</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxInsertPageNumberWizard">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnInsertPageNumberWizard">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">.uno:PageNumberWizard</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">1</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <accessibility>
++                          <relation type="labelled-by" target="lbInsertHeaderFooter"/>
++                        </accessibility>
++                      </object>
++                      <packing>
++                        <property name="expand">False</property>
++                        <property name="fill">True</property>
++                        <property name="position">5</property>
++                      </packing>
++                    </child>
++                    <child>
+                       <!-- n-columns=4 n-rows=3 -->
+                       <object class="GtkGrid" id="gdInsertText">
+                         <property name="visible">True</property>
+@@ -4757,17 +4900,6 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
+-                            <child>
+-                              <object class="GtkToolButton" id="btnInsertVerticalText">
+-                                <property name="visible">True</property>
+-                                <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:VerticalText</property>
+-                              </object>
+-                              <packing>
+-                                <property name="expand">False</property>
+-                                <property name="homogeneous">True</property>
+-                              </packing>
+-                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">0</property>
+@@ -4855,7 +4987,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">4</property>
++                        <property name="position">6</property>
+                       </packing>
+                     </child>
+                     <child>
+@@ -5096,7 +5228,7 @@
+                       <packing>
+                         <property name="expand">False</property>
+                         <property name="fill">True</property>
+-                        <property name="position">5</property>
++                        <property name="position">7</property>
+                       </packing>
+                     </child>
+                   </object>
+--- a/solenv/sanitizers/ui/modules/swriter.suppr
++++ b/solenv/sanitizers/ui/modules/swriter.suppr
+@@ -222,17 +222,17 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertSection'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertTable'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertObjectChart'] button-no-label
+-sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertObject'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertObjectStarMath'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertGraphic'] button-no-label
+-sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertGallery'] button-no-label
+-sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertAVMedia'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertShapes'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertAnnotation'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertPageHeader'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertPageFooter'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertHyperlinkDialog'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertBookmark'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertInsertReferenceField'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkMenuToolButton[@id='btnInsertInsertFieldCtrl'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertDrawText'] button-no-label
+-sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertVerticalText'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertFontworkGalleryFloater'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertEditGlossary'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='btnInsertCharmapControl'] button-no-label
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -5211,7 +5211,7 @@
+                     <property name="can-focus">False</property>
+                     <property name="valign">center</property>
+                     <child>
+-                      <!-- n-columns=4 n-rows=3 -->
++                      <!-- n-columns=7 n-rows=3 -->
+                       <object class="GtkGrid" id="gdLayoutPage">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -5237,7 +5237,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">3</property>
++                            <property name="width">6</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -5247,13 +5247,13 @@
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">3</property>
++                            <property name="left-attach">6</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+                         </child>
+                         <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutPageFormatDialog">
++                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutPageMargins">
+                             <property name="visible">True</property>
+                             <property name="can-focus">True</property>
+                             <property name="valign">center</property>
+@@ -5262,10 +5262,11 @@
+                             <property name="show-arrow">False</property>
+                             <property name="icon_size">3</property>
+                             <child>
+-                              <object class="GtkToolButton" id="btnLayoutPageFormatDialog">
++                              <object class="GtkToolButton" id="btnLayoutPageMargins">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:PageFormatDialog</property>
++                                <property name="action-name">vnd.jaz.page:Margins</property>
++                                <property name="icon-name">cmd/lc_pagemargin.png</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -5280,7 +5281,7 @@
+                           </packing>
+                         </child>
+                         <child>
+-                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutEditHeaderAndFooter">
++                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutPageOrientation">
+                             <property name="visible">True</property>
+                             <property name="can-focus">True</property>
+                             <property name="valign">center</property>
+@@ -5289,10 +5290,11 @@
+                             <property name="show-arrow">False</property>
+                             <property name="icon_size">3</property>
+                             <child>
+-                              <object class="GtkToolButton" id="btnLayoutEditHeaderAndFooter">
++                              <object class="GtkToolButton" id="btnLayoutPageOrientation">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+-                                <property name="action-name">.uno:EditHeaderAndFooter</property>
++                                <property name="action-name">vnd.jaz.page:Orientation</property>
++                                <property name="icon-name">cmd/lc_orientation.png</property>
+                               </object>
+                               <packing>
+                                 <property name="expand">False</property>
+@@ -5307,6 +5309,116 @@
+                           </packing>
+                         </child>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutPageSize">
++                            <property name="visible">True</property>
++                            <property name="can-focus">True</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnLayoutPageSize">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.page:Size</property>
++                                <property name="icon-name">cmd/lc_attributepagesize.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">2</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutPageFit">
++                            <property name="visible">True</property>
++                            <property name="can-focus">True</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnLayoutPageFit">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.page:Fit</property>
++                                <property name="icon-name">cmd/lc_zoompage.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">3</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutPageFormatDialog">
++                            <property name="visible">True</property>
++                            <property name="can-focus">True</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnLayoutPageFormatDialog">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="valign">center</property>
++                                <property name="vexpand">True</property>
++                                <property name="action-name">.uno:PageFormatDialog</property>
++                              </object>
++                              <packing>
++                                <property name="expand">True</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutEditHeaderAndFooter">
++                            <property name="visible">True</property>
++                            <property name="can-focus">True</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnLayoutEditHeaderAndFooter">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="valign">center</property>
++                                <property name="vexpand">True</property>
++                                <property name="action-name">.uno:EditHeaderAndFooter</property>
++                              </object>
++                              <packing>
++                                <property name="expand">True</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="sfxlo-NotebookbarToolBox" id="bxLayoutAutoFormat">
+                             <property name="visible">True</property>
+                             <property name="can-focus">True</property>
+@@ -5328,7 +5440,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">2</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">2</property>
+                           </packing>
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -503,6 +503,10 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutObjectForwardOne'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutObjectBackOne'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutPageFormatDialog'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutPageMargins'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutPageOrientation'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutPageSize'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutPageFit'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnDataInsertExternalDataSource'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnDataDataStreams'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnDataManageXMLSource'] button-no-label

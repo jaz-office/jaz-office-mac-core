@@ -1,0 +1,559 @@
+Jaz Office 0058: Centre v7.3 - colour themes of the Centre (the shape stays, the colours change)
+
+Asylbek 01.12.2026: "the form of the Centre stays as it is, add the choice of the colours - all the colours you
+proposed at the top I liked" (canvas "Центр Jaz Office": variants 1 Аккуратно, 3 Өрнек, 5 Дала, 15 Тёмный Өрнек).
+A round button with a palette picture in the top bar (left of "More") opens a menu with the picture of each theme:
+- Өрнек (default): cream, deep blue and gold; with the dark mode of the system - the dark colours as before;
+- Аспан: light grey and blue (variants 1, 2, 4);
+- Дала: the night steppe - deep navy with bright gold, gold buttons with dark text (variant 5);
+- Түн: dark Өрнек - deep blue with soft gold (variant 15).
+The choice is saved in the new setting /org.openoffice.VCL/VCLSettings/Jaz/CentreTheme ("" or ornek, aspan, dala,
+tun; an administrator can preset it) and applied at once to the top bar and all tiles; the Centre also rereads it
+with its other settings every 3 seconds. In high contrast the system colours stay. The colours that were fixed in
+the code (main buttons, filter chips, fields, the language switch, "Jaz Office" in the top bar) come from the
+theme (JazPalette). Menu texts: jaz-settings 0.11.2 (theme, theme_ornek...; Kazakh names in the code).
+Applies after 0048 and 0057. Files: sfx2/source/dialog/backingwindow.cxx/.hxx, sfx2/uiconfig/ui/startcenter.ui
+(empty menu jazthememenu), officecfg/registry/schema/org/openoffice/VCL.xcs (CentreTheme)
+
+--- a/officecfg/registry/schema/org/openoffice/VCL.xcs
++++ b/officecfg/registry/schema/org/openoffice/VCL.xcs
+@@ -167,6 +167,14 @@
+                     </info>
+                     <value/>
+                 </prop>
++                <prop oor:name="CentreTheme" oor:type="xs:string" oor:nillable="false">
++                    <!-- Jaz Office Centre v7.3: sfx2/source/dialog/backingwindow.cxx -->
++                    <info>
++                        <desc>Jaz Office Centre, the colour theme: empty or ornek - Ornek (cream, deep blue and gold; dark with the dark mode of the system), aspan - light grey and blue, dala - the night steppe (deep navy and bright gold), tun - dark Ornek. Chosen with the palette button in the top bar of the Centre; an administrator can preset it.</desc>
++                        <label>Centre: colour theme</label>
++                    </info>
++                    <value/>
++                </prop>
+                 <prop oor:name="CentreToday" oor:type="xs:string" oor:nillable="false">
+                     <!-- Jaz Office Centre: sfx2/source/dialog/backingwindow.cxx; written by the extension jaz-settings -->
+                     <info>
+--- a/sfx2/source/dialog/backingwindow.hxx
++++ b/sfx2/source/dialog/backingwindow.hxx
+@@ -181,6 +181,7 @@
+     std::unique_ptr<weld::Widget> mxJazLeftColumn;
+     std::unique_ptr<weld::Widget> mxJazActions;
+     std::unique_ptr<weld::Menu> mxJazMoreMenu;
++    std::unique_ptr<weld::Menu> mxJazThemeMenu; // v7.3: the colours of the Centre
+     int mnJazPage = 0;
+ 
+     void dispatchURL(const OUString& i_rURL, const OUString& i_rTarget = u"_default"_ustr,
+@@ -218,6 +219,7 @@
+     void applyJazFilters();
+     void refreshJazRecent();
+     void refreshJazSide(bool bForce);
++    void setJazCentreTheme(const OUString& rTheme);
+     void paintJazTiles();
+     void initJazButtons();
+     void layoutJazButtons();
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1000,26 +1000,177 @@
+ // ==================================================================================================
+ namespace
+ {
++/// Jaz Office Centre v7.3: the colour theme of the Centre (VCLSettings/Jaz/CentreTheme, chosen with the
++/// palette button in the top bar): "" or "ornek" - Өрнек (cream, deep blue and gold; dark together with the
++/// dark mode of the system), "aspan" - light grey and blue, "dala" - the night steppe (deep navy, bright
++/// gold), "tun" - dark Өрнек. The colours come from the design variants Асылбек liked (canvas "Центр Jaz
++/// Office": 1 Аккуратно, 3 Өрнек, 5 Дала, 15 Тёмный Өрнек); the shape of the Centre is the same for all.
++OUString& jazCentreTheme()
++{
++    static OUString aTheme;
++    return aTheme;
++}
++
++const std::u16string_view aJazCentreThemes[] = { u"ornek", u"aspan", u"dala", u"tun" };
++
+ struct JazPalette
+ {
+     bool bPlain = false;
+     bool bDark = false;
+     Color aPage, aCard, aTop, aText, aText2, aLine, aLink, aGold, aSoft, aShadow, aHover;
++    // v7.3: the colours that were fixed in the code (the Өрнек values), now per theme
++    Color aPrimary, aPrimaryHot, aPrimaryShade, aOnPrimary; // the main pill buttons ("Open")
++    Color aBrand, aBrand2;                                  // "Jaz" and "Office" in the top bar, titles
++    Color aChip, aChipOn, aOnChipOn;                        // the filter chips (All / Matin / Keste...)
++    Color aField, aActiveHot, aBullet;                      // search fields, wide buttons under the mouse, dots
++    Color aSegment, aSegmentOn, aPillLine;                  // the language switch, the Jaz Server pill
++    Color aSwatch[3];                                       // the picture of the theme (button, menu)
+ };
+ 
+-JazPalette jazPalette(const StyleSettings& rStyle)
++JazPalette jazThemePalette(std::u16string_view aTheme, const StyleSettings& rStyle)
+ {
+     JazPalette p;
+     p.bPlain = jazPlainColours(rStyle);
+     p.bDark = jazDark(rStyle);
++    // the Өрнек values (light) - the base the other themes change
++    p.aPrimary = Color(0x1D, 0x4A, 0x85);
++    p.aPrimaryHot = Color(0x0F, 0x2E, 0x57);
++    p.aPrimaryShade = Color(0x13, 0x39, 0x6A);
++    p.aOnPrimary = COL_WHITE;
++    p.aBrand = Color(0x13, 0x39, 0x6A);
++    p.aBrand2 = Color(0xA5, 0x7D, 0x14);
++    p.aChip = Color(0xF1, 0xF0, 0xEC);
++    p.aChipOn = Color(0x13, 0x39, 0x6A);
++    p.aOnChipOn = COL_WHITE;
++    p.aField = Color(0xF4, 0xF3, 0xEF);
++    p.aActiveHot = Color(0xE2, 0xE9, 0xF5);
++    p.aBullet = Color(0x24, 0x59, 0xCC);
++    p.aSegment = Color(0xEC, 0xEA, 0xE5);
++    p.aSegmentOn = COL_WHITE;
++    p.aPillLine = Color(0xE4, 0xE3, 0xDF);
++    p.aSwatch[0] = Color(0xF1, 0xEE, 0xE8);
++    p.aSwatch[1] = Color(0x13, 0x39, 0x6A);
++    p.aSwatch[2] = Color(0xD4, 0xA7, 0x2C);
++    if (aTheme == u"aspan")
++    {
++        p.aSwatch[0] = Color(0xF3, 0xF5, 0xF8);
++        p.aSwatch[1] = Color(0x1E, 0x6F, 0xBF);
++        p.aSwatch[2] = Color(0xF2, 0xB7, 0x05);
++    }
++    else if (aTheme == u"dala")
++    {
++        p.aSwatch[0] = Color(0x0C, 0x1A, 0x2B);
++        p.aSwatch[1] = Color(0x2A, 0x42, 0x60);
++        p.aSwatch[2] = Color(0xF2, 0xC2, 0x3A);
++    }
++    else if (aTheme == u"tun")
++    {
++        p.aSwatch[0] = Color(0x0C, 0x16, 0x26);
++        p.aSwatch[1] = Color(0x1F, 0x34, 0x52);
++        p.aSwatch[2] = Color(0xE2, 0xB8, 0x4A);
++    }
+     if (p.bPlain)
+     {
+         p.aPage = p.aCard = p.aTop = p.aSoft = p.aShadow = rStyle.GetWindowColor();
+         p.aText = p.aText2 = p.aLink = p.aGold = p.aLine = rStyle.GetWindowTextColor();
+         p.aHover = rStyle.GetHighlightColor();
++        p.aPrimary = p.aPrimaryHot = p.aPrimaryShade = p.aChip = p.aField = p.aSegment = p.aSegmentOn = p.aCard;
++        p.aOnPrimary = p.aBrand = p.aBrand2 = p.aOnChipOn = p.aBullet = p.aPillLine = p.aText;
++        p.aChipOn = p.aCard;
++        p.aActiveHot = p.aHover;
++    }
++    else if (aTheme == u"aspan")
++    {
++        // light grey and blue (variants 1, 2 and 4 of the canvas)
++        p.bDark = false;
++        p.aPage = Color(0xF3, 0xF5, 0xF8);
++        p.aCard = COL_WHITE;
++        p.aTop = COL_WHITE;
++        p.aText = Color(0x1B, 0x24, 0x30);
++        p.aText2 = Color(0x5B, 0x66, 0x75);
++        p.aLine = Color(0xE2, 0xE6, 0xEC);
++        p.aLink = Color(0x1E, 0x6F, 0xBF);
++        p.aGold = Color(0x9A, 0x6B, 0x00);
++        p.aSoft = Color(0xF7, 0xF9, 0xFB);
++        p.aShadow = Color(0x1B, 0x24, 0x30);
++        p.aHover = Color(0xE6, 0xF0, 0xFA);
++        p.aPrimary = Color(0x1E, 0x6F, 0xBF);
++        p.aPrimaryHot = Color(0x15, 0x55, 0x8F);
++        p.aPrimaryShade = Color(0x15, 0x55, 0x8F);
++        p.aBrand = Color(0x1E, 0x6F, 0xBF);
++        p.aBrand2 = Color(0xC9, 0x94, 0x00);
++        p.aChip = Color(0xEE, 0xF1, 0xF4);
++        p.aChipOn = Color(0x1E, 0x6F, 0xBF);
++        p.aField = Color(0xF0, 0xF2, 0xF5);
++        p.aActiveHot = Color(0xD6, 0xE6, 0xF8);
++        p.aBullet = Color(0x1E, 0x6F, 0xBF);
++        p.aSegment = Color(0xE7, 0xEB, 0xF0);
++        p.aPillLine = Color(0xD3, 0xD9, 0xE1);
++    }
++    else if (aTheme == u"dala")
++    {
++        // the night steppe: deep navy with bright gold (variant 5)
++        p.bDark = true;
++        p.aPage = Color(0x0C, 0x1A, 0x2B);
++        p.aCard = Color(0x13, 0x27, 0x3F);
++        p.aTop = Color(0x0F, 0x20, 0x35);
++        p.aText = Color(0xE9, 0xEE, 0xF5);
++        p.aText2 = Color(0x9F, 0xB0, 0xC3);
++        p.aLine = Color(0x2A, 0x42, 0x60);
++        p.aLink = Color(0xF2, 0xC2, 0x3A);
++        p.aGold = Color(0xF2, 0xC2, 0x3A);
++        p.aSoft = Color(0x1A, 0x31, 0x4D);
++        p.aShadow = COL_BLACK;
++        p.aHover = Color(0x22, 0x3C, 0x5C);
++        p.aPrimary = Color(0xF2, 0xC2, 0x3A);
++        p.aPrimaryHot = Color(0xFF, 0xD8, 0x6B);
++        p.aPrimaryShade = Color(0xD9, 0xA2, 0x1B);
++        p.aOnPrimary = Color(0x0C, 0x1A, 0x2B);
++        p.aBrand = Color(0xE9, 0xEE, 0xF5);
++        p.aBrand2 = Color(0xF2, 0xC2, 0x3A);
++        p.aChip = Color(0x1A, 0x31, 0x4D);
++        p.aChipOn = Color(0xF2, 0xC2, 0x3A);
++        p.aOnChipOn = Color(0x0C, 0x1A, 0x2B);
++        p.aField = Color(0x1A, 0x31, 0x4D);
++        p.aActiveHot = Color(0x2A, 0x42, 0x60);
++        p.aBullet = Color(0xF2, 0xC2, 0x3A);
++        p.aSegment = Color(0x1A, 0x31, 0x4D);
++        p.aSegmentOn = Color(0x2A, 0x42, 0x60);
++        p.aPillLine = Color(0x2A, 0x42, 0x60);
++    }
++    else if (aTheme == u"tun")
++    {
++        // dark Өрнек: deep blue with soft gold (variant 15)
++        p.bDark = true;
++        p.aPage = Color(0x0C, 0x16, 0x26);
++        p.aCard = Color(0x13, 0x23, 0x3A);
++        p.aTop = Color(0x10, 0x1D, 0x31);
++        p.aText = Color(0xE8, 0xED, 0xF5);
++        p.aText2 = Color(0xA9, 0xB6, 0xC8);
++        p.aLine = Color(0x1F, 0x34, 0x52);
++        p.aLink = Color(0xF1, 0xD7, 0x8A);
++        p.aGold = Color(0xE2, 0xB8, 0x4A);
++        p.aSoft = Color(0x1A, 0x2B, 0x44);
++        p.aShadow = COL_BLACK;
++        p.aHover = Color(0x1F, 0x34, 0x52);
++        p.aPrimary = Color(0x2C, 0x5A, 0x97);
++        p.aPrimaryHot = Color(0x3A, 0x6B, 0xB0);
++        p.aPrimaryShade = Color(0x0F, 0x2E, 0x57);
++        p.aBrand = Color(0xE8, 0xED, 0xF5);
++        p.aBrand2 = Color(0xE2, 0xB8, 0x4A);
++        p.aChip = Color(0x1A, 0x2B, 0x44);
++        p.aChipOn = Color(0xE2, 0xB8, 0x4A);
++        p.aOnChipOn = Color(0x0C, 0x16, 0x26);
++        p.aField = Color(0x1A, 0x2B, 0x44);
++        p.aActiveHot = Color(0x1F, 0x34, 0x52);
++        p.aBullet = Color(0xE2, 0xB8, 0x4A);
++        p.aSegment = Color(0x1A, 0x2B, 0x44);
++        p.aSegmentOn = Color(0x1F, 0x34, 0x52);
++        p.aPillLine = Color(0x1F, 0x34, 0x52);
+     }
+     else if (p.bDark)
+     {
++        // Өрнек with the dark mode of the system
+         p.aPage = Color(0x15, 0x18, 0x1E);
+         p.aCard = Color(0x1F, 0x24, 0x2C);
+         p.aTop = Color(0x1A, 0x1E, 0x25);
+@@ -1031,6 +1182,14 @@
+         p.aSoft = Color(0x29, 0x2F, 0x38);
+         p.aShadow = COL_BLACK;
+         p.aHover = Color(0x2F, 0x36, 0x41);
++        p.aBrand = p.aText;
++        p.aBrand2 = p.aGold;
++        p.aChip = p.aSoft;
++        p.aField = p.aSoft;
++        p.aActiveHot = p.aSoft;
++        p.aSegment = p.aSoft;
++        p.aSegmentOn = p.aHover;
++        p.aPillLine = p.aLine;
+     }
+     else
+     {
+@@ -1049,6 +1208,8 @@
+     return p;
+ }
+ 
++JazPalette jazPalette(const StyleSettings& rStyle) { return jazThemePalette(jazCentreTheme(), rStyle); }
++
+ basegfx::B2DRange jazRange(const tools::Rectangle& r)
+ {
+     return basegfx::B2DRange(r.Left(), r.Top(), r.Right() + 1, r.Bottom() + 1);
+@@ -1086,6 +1247,22 @@
+ }
+ 
+ /// lines of an SVG path in a 24 x 24 box (the icons of the mockup), drawn into rBox
++/// v7.3: the picture of a colour theme of the Centre - a circle of its page colour with two dots of its
++/// main colours (the theme button in the top bar and the items of its menu)
++void jazDrawSwatch(OutputDevice& rDev, const basegfx::B2DPoint& rCenter, double fRadius, const JazPalette& rTheme,
++                   const Color& rRing)
++{
++    auto circle = [](const basegfx::B2DPoint& rAt, double fR) {
++        return basegfx::utils::adaptiveSubdivideByAngle(basegfx::utils::createPolygonFromCircle(rAt, fR));
++    };
++    jazFill(rDev, circle(rCenter, fRadius), rTheme.aSwatch[0]);
++    jazOutline(rDev, circle(rCenter, fRadius), rRing, std::max(1.0, fRadius / 9));
++    jazFill(rDev, circle(basegfx::B2DPoint(rCenter.getX() - fRadius * 0.36, rCenter.getY() + fRadius * 0.2), fRadius * 0.4),
++            rTheme.aSwatch[1]);
++    jazFill(rDev, circle(basegfx::B2DPoint(rCenter.getX() + fRadius * 0.36, rCenter.getY() - fRadius * 0.2), fRadius * 0.4),
++            rTheme.aSwatch[2]);
++}
++
+ void jazStrokeSvg(OutputDevice& rDev, std::u16string_view aPath, const basegfx::B2DRange& rBox,
+                   const Color& rColor, double fWidth)
+ {
+@@ -1687,7 +1864,7 @@
+         mfS = Scale();
+         if (mePart != Part::Body)
+         {
+-            set_size_request(mePart == Part::TopLeft ? P(mnPage ? 400 : 300) : P(330), P(58));
++            set_size_request(mePart == Part::TopLeft ? P(mnPage ? 400 : 300) : P(376), P(58));
+             return;
+         }
+         const Size aSize(GetOutputSizePixel());
+@@ -1826,9 +2003,9 @@
+         else if (bPrimary)
+         {
+             jazFill(rDev, jazRoundRect(basegfx::B2DRange(r.Left(), r.Top() + P(2), r.Right() + 1, r.Bottom() + 1 + P(3)), P(10)),
+-                    Color(0x13, 0x39, 0x6A), 0.75);
+-            jazFill(rDev, aShape, bHot ? Color(0x0F, 0x2E, 0x57) : Color(0x1D, 0x4A, 0x85));
+-            aFore = COL_WHITE;
++                    mp.aPrimaryShade, 0.75);
++            jazFill(rDev, aShape, bHot ? mp.aPrimaryHot : mp.aPrimary);
++            aFore = mp.aOnPrimary;
+         }
+         else
+         {
+@@ -1899,10 +2076,10 @@
+         DrawLogo(rDev, Point(x0, y), nLogo, mp.aTop);
+         tools::Long x = x0 + nLogo + P(10);
+         Text(rDev, tools::Rectangle(Point(x, 0), Size(P(60), nH)), u"Jaz"_ustr, 19, WEIGHT_BOLD,
+-             mp.bPlain ? mp.aText : mp.bDark ? mp.aText : Color(0x13, 0x39, 0x6A));
++             mp.bPlain ? mp.aText : mp.aBrand);
+         x += TextWidth(rDev, u"Jaz "_ustr, 19, WEIGHT_BOLD);
+         Text(rDev, tools::Rectangle(Point(x, 0), Size(P(80), nH)), u"Office"_ustr, 19, WEIGHT_MEDIUM,
+-             mp.bPlain ? mp.aText : mp.bDark ? mp.aGold : Color(0xA5, 0x7D, 0x14));
++             mp.bPlain ? mp.aText : mp.aBrand2);
+         x += TextWidth(rDev, u"Office"_ustr, 19, WEIGHT_MEDIUM) + P(22);
+         const tools::Long nPill = P(34);
+         if (mnPage != 0)
+@@ -1972,6 +2149,17 @@
+                 jazFill(rDev, basegfx::utils::adaptiveSubdivideByAngle(basegfx::utils::createPolygonFromCircle(
+                                   basegfx::B2DPoint(r.Center().X() + i * P(6), r.Center().Y()), P(1.7))),
+                         mp.aText2);
++            x -= P(8);
++        }
++        // v7.3: the colours of the Centre - a round button with the picture of the current theme
++        {
++            const tools::Long n = P(34);
++            x -= n;
++            const tools::Rectangle r(Point(x, (nH - n) / 2), Size(n, n));
++            if (Hot(r, u"theme"_ustr, mrModel.T(u"theme"_ustr, u"Colours of the Centre"_ustr)))
++                jazFill(rDev, jazRoundRect(jazRange(r), P(9)), mp.bPlain ? mp.aTop : mp.aSoft);
++            jazDrawSwatch(rDev, basegfx::B2DPoint(r.Left() + n / 2.0, r.Top() + n / 2.0), P(9), mp,
++                          mp.bPlain ? mp.aText : mp.aText2);
+             x -= P(12);
+         }
+         // the language: a segmented control
+@@ -1983,7 +2171,7 @@
+                 nWidth += TextWidth(rDev, aName, 12.5, WEIGHT_SEMIBOLD) + 2 * nPad;
+             x -= nWidth;
+             const tools::Rectangle aBox(Point(x, (nH - nSegH) / 2), Size(nWidth, nSegH));
+-            jazFill(rDev, jazRoundRect(jazRange(aBox), P(9)), mp.bPlain ? mp.aTop : mp.bDark ? mp.aSoft : Color(0xEC, 0xEA, 0xE5));
++            jazFill(rDev, jazRoundRect(jazRange(aBox), P(9)), mp.bPlain ? mp.aTop : mp.aSegment);
+             if (mp.bPlain)
+                 jazOutline(rDev, jazRoundRect(jazRange(aBox), P(9)), mp.aText);
+             tools::Long xs = x + P(2);
+@@ -1998,7 +2186,7 @@
+                     if (!mp.bPlain)
+                         jazFill(rDev, jazRoundRect(basegfx::B2DRange(r.Left(), r.Top() + 1, r.Right() + 1, r.Bottom() + 2), P(7)),
+                                 mp.aShadow, 0.88);
+-                    jazFill(rDev, jazRoundRect(jazRange(r), P(7)), mp.bPlain ? mp.aHover : mp.bDark ? mp.aHover : COL_WHITE);
++                    jazFill(rDev, jazRoundRect(jazRange(r), P(7)), mp.bPlain ? mp.aHover : mp.aSegmentOn);
+                 }
+                 else if (bHot)
+                     jazFill(rDev, jazRoundRect(jazRange(r), P(7)), mp.bPlain ? mp.aTop : mp.aHover);
+@@ -2020,7 +2208,7 @@
+                                                   : mrModel.T(u"server_none"_ustr, u"Jaz Server is not connected"_ustr));
+             const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(r), nPillH / 2.0));
+             jazFill(rDev, aShape, bHot ? mp.aHover : mp.bPlain ? mp.aTop : mp.aCard);
+-            jazOutline(rDev, aShape, mp.bPlain ? mp.aText : mp.bDark ? mp.aLine : Color(0xE4, 0xE3, 0xDF));
++            jazOutline(rDev, aShape, mp.bPlain ? mp.aText : mp.aPillLine);
+             const Color aDot(mp.bPlain ? mp.aText : mrModel.bServer ? Color(0x2F, 0xB4, 0x63) : Color(0xA3, 0xA8, 0xB3));
+             const basegfx::B2DPoint aCenter(r.Left() + P(14) + P(4), r.Center().Y());
+             if (!mp.bPlain)
+@@ -2402,7 +2590,7 @@
+         const OUString aNew(mrModel.T(u"joba_new"_ustr, u"New project"_ustr));
+         const bool bHot = Hot(b, u"joba:new"_ustr, aNew);
+         const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(b), P(9)));
+-        jazFill(rDev, aShape, bHot ? (mp.bDark ? mp.aSoft : Color(0xE2, 0xE9, 0xF5)) : mp.aHover);
++        jazFill(rDev, aShape, bHot ? mp.aActiveHot : mp.aHover);
+         if (mp.bPlain)
+             jazOutline(rDev, aShape, mp.aText);
+         const tools::Long nPlus = P(14), nGap = P(7);
+@@ -2457,7 +2645,7 @@
+                 break;
+             jazFill(rDev, basegfx::utils::adaptiveSubdivideByAngle(basegfx::utils::createPolygonFromCircle(
+                               basegfx::B2DPoint(r.Left() + P(3), y + P(9)), P(2.6))),
+-                    mp.bPlain ? mp.aText : Color(0x24, 0x59, 0xCC));
++                    mp.bPlain ? mp.aText : mp.aBullet);
+             const tools::Rectangle aBox(Point(aText.Left(), y), Point(aText.Right(), std::min(nBottom, y + P(36))));
+             Text(rDev, aBox, rLine, 12.5, WEIGHT_NORMAL, mp.aText,
+                  DrawTextFlags::Left | DrawTextFlags::Top | DrawTextFlags::MultiLine | DrawTextFlags::WordBreak
+@@ -2506,7 +2694,7 @@
+              aOpen + ": " + rDoc.aTitle);
+         const tools::Long tx = r.Left() + nIcon + P(12), tr = r.Right() - nButton - P(12);
+         Text(rDev, tools::Rectangle(Point(tx, y), Point(tr, y + P(26))), rDoc.aTitle, 20, WEIGHT_SEMIBOLD,
+-             mp.bPlain ? mp.aText : mp.bDark ? mp.aText : Color(0x13, 0x39, 0x6A));
++             mp.bPlain ? mp.aText : mp.aBrand);
+         OUString aMeta(AppName(rDoc.aKind));
+         for (const OUString* p : { &rDoc.aWhere, &rDoc.aWhen })
+             if (!p->isEmpty())
+@@ -2566,7 +2754,7 @@
+     /// the picture of a document: its thumbnail (from the history) on a page with a shadow
+     void Preview(OutputDevice& rDev, const tools::Rectangle& r, const JazBentoModel::Doc& rDoc, int nStyle)
+     {
+-        const Color aBack(mp.bPlain ? mp.aCard : mp.bDark ? Color(0x26, 0x2B, 0x34) : Color(0xF3, 0xF1, 0xEC));
++        const Color aBack(mp.bPlain ? mp.aCard : mp.bDark ? mp.aSoft : mp.aField);
+         jazFill(rDev, jazRoundRect(jazRange(r), P(nStyle ? 10 : 12)), aBack);
+         const Bitmap* pThumb = Thumb(rDoc, Size(r.GetWidth() - P(32), r.GetHeight() - P(14)));
+         Size aPage;
+@@ -2671,7 +2859,7 @@
+                 const tools::Long nChipW = std::min<tools::Long>(r.Right() - tx, P(30) + TextWidth(rDev, e.aDoc, 12, WEIGHT_SEMIBOLD));
+                 const tools::Rectangle c(Point(tx, y + P(32)), Size(nChipW, P(22)));
+                 const bool bHot = !e.aURL.isEmpty() && Hot(c, "openurl:" + e.aURL, e.aDoc);
+-                const Color aBack(bHot ? mp.aHover : mp.bPlain ? mp.aCard : mp.bDark ? mp.aSoft : Color(0xF4, 0xF3, 0xEF));
++                const Color aBack(bHot ? mp.aHover : mp.bPlain ? mp.aCard : mp.aField);
+                 jazFill(rDev, jazRoundRect(jazRange(c), P(7)), aBack);
+                 DrawIcon(rDev, e.aKind, Point(c.Left() + P(3), c.Top() + P(3)), P(16), aBack, 0.3);
+                 Text(rDev, tools::Rectangle(Point(c.Left() + P(24), c.Top()), Point(c.Right() - P(8), c.Bottom())), e.aDoc, 12,
+@@ -2723,12 +2911,12 @@
+                 const tools::Rectangle c(Point(x, y + P(2)), Size(w2, P(26)));
+                 const bool bOn = i == mnDocFilter;
+                 const bool bChipHot = Hot(c, "filter:" + OUString::number(i), aChips[i]);
+-                const Color aBack(mp.bPlain ? mp.aCard : bOn ? Color(0x13, 0x39, 0x6A) : bChipHot ? mp.aHover : mp.bDark ? mp.aSoft : Color(0xF1, 0xF0, 0xEC));
++                const Color aBack(mp.bPlain ? mp.aCard : bOn ? mp.aChipOn : bChipHot ? mp.aHover : mp.aChip);
+                 jazFill(rDev, jazRoundRect(jazRange(c), P(13)), aBack);
+                 if (mp.bPlain && bOn)
+                     jazOutline(rDev, jazRoundRect(jazRange(c), P(13)), mp.aText, 2.0);
+                 Text(rDev, c, aChips[i], 12, bOn ? WEIGHT_SEMIBOLD : WEIGHT_NORMAL,
+-                     mp.bPlain ? mp.aText : bOn ? COL_WHITE : mp.aText, DrawTextFlags::Center | DrawTextFlags::VCenter);
++                     mp.bPlain ? mp.aText : bOn ? mp.aOnChipOn : mp.aText, DrawTextFlags::Center | DrawTextFlags::VCenter);
+                 x += w2 + P(6);
+             }
+         }
+@@ -2804,7 +2992,7 @@
+             const tools::Rectangle s(Point(r.Left(), y), Point(r.Right(), y + P(32)));
+             const OUString aSearch(mrModel.T(u"kb_search"_ustr, u"Search the knowledge base"_ustr));
+             const bool bHot = Hot(s, "link:" + aKbURL, aSearch);
+-            jazFill(rDev, jazRoundRect(jazRange(s), P(9)), bHot ? mp.aHover : mp.bDark ? mp.aSoft : Color(0xF4, 0xF3, 0xEF));
++            jazFill(rDev, jazRoundRect(jazRange(s), P(9)), bHot ? mp.aHover : mp.aField);
+             jazStrokeSvg(rDev, u"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+                          basegfx::B2DRange(s.Left() + P(10), s.Top() + P(9), s.Left() + P(24), s.Top() + P(23)), mp.aText2, 2.0);
+             Text(rDev, tools::Rectangle(Point(s.Left() + P(32), s.Top()), Point(s.Right() - P(8), s.Bottom())), aSearch, 12.5,
+@@ -2838,7 +3026,7 @@
+         const tools::Rectangle b(Point(r.Left(), r.Bottom() - P(34)), r.BottomRight());
+         const OUString aText(mrModel.T(u"connect"_ustr, u"Connect Jaz Server"_ustr));
+         const bool bHot = Hot(b, u"server"_ustr, aText);
+-        jazFill(rDev, jazRoundRect(jazRange(b), P(9)), bHot ? (mp.bDark ? mp.aSoft : Color(0xE2, 0xE9, 0xF5)) : mp.aHover);
++        jazFill(rDev, jazRoundRect(jazRange(b), P(9)), bHot ? mp.aActiveHot : mp.aHover);
+         Text(rDev, b, aText, 13, WEIGHT_SEMIBOLD, mp.aLink, DrawTextFlags::Center | DrawTextFlags::VCenter | DrawTextFlags::EndEllipsis);
+     }
+ 
+@@ -3038,6 +3226,7 @@
+     mxJazLeftColumn = m_xBuilder->weld_widget(u"frame1"_ustr);
+     mxJazActions = m_xBuilder->weld_widget(u"actions"_ustr);
+     mxJazMoreMenu = m_xBuilder->weld_menu(u"jazmoremenu"_ustr);
++    mxJazThemeMenu = m_xBuilder->weld_menu(u"jazthememenu"_ustr);
+     for (JazBento* pPart : { mxJazTopLeft.get(), mxJazTopRight.get(), mxJazBento.get() })
+         pPart->SetActionHdl(LINK(this, BackingWindow, JazBentoActionHdl));
+     mxJazLeftColumn->hide();
+@@ -3149,6 +3338,7 @@
+     mxJazLeftColumn.reset();
+     mxJazActions.reset();
+     mxJazMoreMenu.reset();
++    mxJazThemeMenu.reset();
+     mpJazModel.reset();
+     mxJazHeaderWeld.reset();
+     mxJazHeader.reset();
+@@ -3580,6 +3770,23 @@
+     catch (const Exception&)
+     {
+     }
++    // v7.3: the colour theme (also set by an administrator or another window of the Centre)
++    try
++    {
++        const OUString aTheme(officecfg::VCL::VCLSettings::Jaz::CentreTheme::get());
++        if (aTheme != jazCentreTheme()
++            && (aTheme.isEmpty() || std::find(std::begin(aJazCentreThemes), std::end(aJazCentreThemes), aTheme) != std::end(aJazCentreThemes)))
++        {
++            jazCentreTheme() = aTheme == "ornek" ? OUString() : aTheme;
++            applyJazColors();
++            for (JazBento* pPart : { mxJazTopLeft.get(), mxJazTopRight.get(), mxJazBento.get() })
++                if (pPart)
++                    pPart->Refresh();
++        }
++    }
++    catch (const Exception&)
++    {
++    }
+     try
+     {
+         aToday = officecfg::VCL::VCLSettings::Jaz::CentreToday::get();
+@@ -4463,6 +4670,29 @@
+ }
+ }
+ 
++// Jaz Office Centre v7.3: another colour theme - saved for the next start, the Centre repaints at once
++void BackingWindow::setJazCentreTheme(const OUString& rTheme)
++{
++    const OUString aTheme(rTheme == "ornek" ? OUString() : rTheme);
++    if (aTheme == jazCentreTheme())
++        return;
++    jazCentreTheme() = aTheme;
++    try
++    {
++        std::shared_ptr<comphelper::ConfigurationChanges> xChanges(comphelper::ConfigurationChanges::create());
++        officecfg::VCL::VCLSettings::Jaz::CentreTheme::set(aTheme, xChanges);
++        xChanges->commit();
++    }
++    catch (const Exception&)
++    {
++        TOOLS_WARN_EXCEPTION("sfx.dialog", "Jaz Office Centre: the theme could not be saved");
++    }
++    applyJazColors();
++    for (JazBento* pPart : { mxJazTopLeft.get(), mxJazTopRight.get(), mxJazBento.get() })
++        if (pPart)
++            pPart->Refresh();
++}
++
+ // Jaz Office Centre v7: what the tiles and the top bar start
+ IMPL_LINK(BackingWindow, JazBentoActionHdl, const OUString&, rAction, void)
+ {
+@@ -4534,6 +4764,37 @@
+         Reference<XDispatchProvider> xFrame(mxFrame, UNO_QUERY);
+         dispatchURL(u"vnd.jaz.tools:server-open"_ustr, OUString(), xFrame);
+     }
++    else if (rAction == "theme" && mxJazThemeMenu)
++    {
++        // v7.3: the colours of the Centre - a menu with the picture of each theme
++        weld::DrawingArea* pArea = mxJazTopRight->GetDrawingArea();
++        if (!pArea)
++            return;
++        const StyleSettings& rStyle = GetSettings().GetStyleSettings();
++        const OUString aCurrent(jazCentreTheme().isEmpty() ? u"ornek"_ustr : jazCentreTheme());
++        static const std::pair<std::u16string_view, std::u16string_view> aNames[]
++            = { { u"ornek", u"Өрнек" }, { u"aspan", u"Аспан" },
++                { u"dala", u"Дала" }, { u"tun", u"Түн" } };
++        mxJazThemeMenu->clear();
++        const tools::Long nPicture = std::max<tools::Long>(16, mxJazSearch->get_text_height() + 6);
++        for (const auto& [aId, aName] : aNames)
++        {
++            ScopedVclPtrInstance<VirtualDevice> xDev(*Application::GetDefaultDevice());
++            xDev->SetOutputSizePixel(Size(nPicture, nPicture));
++            xDev->SetBackground(Wallpaper(rStyle.GetMenuColor()));
++            xDev->Erase();
++            xDev->SetAntialiasing(AntialiasingFlags::Enable);
++            jazDrawSwatch(*xDev, basegfx::B2DPoint(nPicture / 2.0, nPicture / 2.0), nPicture / 2.0 - 1.5,
++                          jazThemePalette(aId, rStyle), rStyle.GetMenuTextColor());
++            const OUString aKey(u"theme_"_ustr + aId);
++            const OUString aLabel(mpJazModel->T(aKey, OUString(aName)));
++            mxJazThemeMenu->insert(-1, aKey, aLabel, nullptr, xDev.get(), nullptr, TRISTATE_FALSE);
++            mxJazThemeMenu->set_active(aKey, aId == aCurrent);
++        }
++        const OUString aId(mxJazThemeMenu->popup_at_rect(pArea, mxJazTopRight->GetActionRect()));
++        if (aId.startsWith("theme_"))
++            setJazCentreTheme(aId.copy(6));
++    }
+     else if (rAction == "more" && mxJazMoreMenu)
+     {
+         weld::DrawingArea* pArea = mxJazTopRight->GetDrawingArea();
+--- a/sfx2/uiconfig/ui/startcenter.ui
++++ b/sfx2/uiconfig/ui/startcenter.ui
+@@ -58,6 +58,10 @@
+     <property name="visible">True</property>
+     <property name="can-focus">False</property>
+   </object>
++  <object class="GtkMenu" id="jazthememenu">
++    <property name="visible">True</property>
++    <property name="can-focus">False</property>
++  </object>
+   <object class="GtkImage" id="math_all_image">
+     <property name="visible">True</property>
+     <property name="can-focus">False</property>

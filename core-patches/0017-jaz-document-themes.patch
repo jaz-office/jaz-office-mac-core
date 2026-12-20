@@ -1,0 +1,27 @@
+Jaz Office 0017: Jaz document color themes
+
+Twelve color themes of Jaz Office for documents (Writer: Format - Theme, Impress: slide properties,
+Calc) next to the LibreOffice ones: Jaz Aspan, Dala, Altyn, Alatau, Saryarqa, Qazyna, Balqash,
+Burabai, Alma, Kaspi, Tun (dark), Ornek. Files: core-patches/overlay/svx/uiconfig/themes/Jaz*.theme
+
+--- a/svx/Package_document_themes.mk
++++ b/svx/Package_document_themes.mk
+@@ -17,6 +17,18 @@
+     Ocean.theme \
+     Rainbow.theme \
+     Sunset.theme \
++    JazAspan.theme \
++    JazDala.theme \
++    JazAltyn.theme \
++    JazAlatau.theme \
++    JazSaryarqa.theme \
++    JazQazyna.theme \
++    JazBalqash.theme \
++    JazBurabai.theme \
++    JazAlma.theme \
++    JazKaspi.theme \
++    JazTun.theme \
++    JazOrnek.theme \
+ ))
+ 
+ # vim: set noet sw=4 ts=4:

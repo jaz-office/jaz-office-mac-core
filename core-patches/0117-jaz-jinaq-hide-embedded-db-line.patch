@@ -1,0 +1,22 @@
+Jaz Office 0117: Jaz Jinaq - no grey "Embedded database" line when "Create a new database" is hidden
+
+Sandbox check of 2026.12.15.1 (Claude, 15.12.2026): after 0113 the database wizard hides "Create a new database", but
+the line under it - "Embedded database: Firebird Embedded" (label and a greyed-out list) - stayed on the page. It
+belongs to the hidden option, so it is hidden together with it (also when the CreateLocalDatabase policy hides it).
+
+Files: dbaccess/source/ui/dlg/generalpage.cxx
+
+diff -ruN a/dbaccess/source/ui/dlg/generalpage.cxx b/dbaccess/source/ui/dlg/generalpage.cxx
+--- a/dbaccess/source/ui/dlg/generalpage.cxx	2026-12-15 06:58:48.217950585 +0000
++++ b/dbaccess/source/ui/dlg/generalpage.cxx	2026-12-15 06:58:48.229950584 +0000
+@@ -483,6 +483,10 @@
+         if ( bHideCreateNew )
+         {
+             m_xRB_CreateDatabase->hide();
++            // Jaz 0117 (sandbox 15.12.2026): the grey line "Embedded database: Firebird Embedded" under the hidden
++            // option is hidden too - it belongs to "Create a new database"
++            m_xFT_EmbeddedDBLabel->hide();
++            m_xEmbeddedDBType->hide();
+             m_xRB_ConnectDatabase->set_active(true);
+         }
+         else

@@ -1,0 +1,73 @@
+Jaz Office 0100: Centre - the cross of a shortcut is seen; Өрнек gives the light colours back
+
+Checked by Claude on the PC of Asylbek, 08.12.2026 (build 2026.12.8.1):
+- The shortcuts tile (0096): over a shortcut the tooltip "Remove the shortcut: ..." came and a click removed it, but
+  the cross itself was not seen - the hover of the shortcut was painted over it. The cross is still registered first
+  (it wins the click) and is now painted last, on top of the hover, the icon and the name.
+- Colours of the Centre (0075): Өрнек kept light or dark "as it is" (-1). After Түн (dark) a click on Өрнек left the
+  programs dark, so the Centre stayed dark and so did the menus (with item 16 / 0099). Өрнек is a light theme
+  (cream, blue and gold) - it now gives the light colours back, as Аспан does; Түн is the dark Өрнек.
+
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/source/dialog/backingwindow.cxx	2026-12-08 08:30:17.325363594 +0000
++++ b/sfx2/source/dialog/backingwindow.cxx	2026-12-08 08:30:17.340363595 +0000
+@@ -407,8 +407,9 @@
+ }
+ 
+ /// Jaz Office 0075: the colours of the programs that go with a colour theme of the Centre - the window theme
+-/// of Matin, Keste and Korme (VCLSettings/Jaz/WinTheme, jaztheme.hxx of 0046) and light or dark; Өрнек keeps
+-/// light or dark as it is (it follows the system)
++/// of Matin, Keste and Korme (VCLSettings/Jaz/WinTheme, jaztheme.hxx of 0046) and light or dark; 0100: Өрнек is
++/// light (cream, blue and gold) - after Түн it gave the programs back their light colours no more, so the Centre and
++/// the menus stayed dark (checked on the PC of Asylbek, 08.12.2026)
+ struct JazProgramColours
+ {
+     std::u16string_view aWinTheme;
+@@ -423,7 +424,7 @@
+         return { u"altyn", 1 };
+     if (aCentreTheme == u"tun")
+         return { u"aspan", 1 };
+-    return { u"aspan", -1 }; // Өрнек
++    return { u"aspan", 0 }; // Өрнек (0100: light, as Аспан)
+ }
+ 
+ /// Jaz Office Centre: the programs and the filters, drawn like the Jaz Office icons
+@@ -4366,18 +4367,12 @@
+                 continue;
+             }
+             const JazBentoModel::Shortcut& rItem = mrModel.aShortcuts[i];
+-            // the cross first: it is on top of the shortcut and wins the click
++            // the cross is registered first: it is on top of the shortcut and wins the click; 0100: it is painted
++            // last - the hover of the shortcut covered it, the cross worked but was not seen (08.12.2026)
+             const bool bOver = Hot2(c);
+-            if (bOver)
+-            {
+-                const tools::Rectangle aX(Point(c.Right() - P(22), c.Top() + P(2)), Size(P(20), P(20)));
+-                const bool bXHot = Hot(aX, "tools:shortcut-remove-" + OUString::number(i),
+-                                       mrModel.T(u"shortcut_remove"_ustr, u"Remove from the home page"_ustr) + ": " + rItem.aName);
+-                jazFill(rDev, basegfx::utils::createPolygonFromCircle(basegfx::B2DPoint(aX.Center().X(), aX.Center().Y()), P(9)),
+-                        bXHot ? Color(0xD9, 0x4A, 0x3D) : mp.aText2, bXHot ? 0.0 : 0.25);
+-                jazStrokeSvg(rDev, u"M8 8l8 8M16 8l-8 8",
+-                             basegfx::B2DRange(aX.Left() + P(5), aX.Top() + P(5), aX.Right() - P(5), aX.Bottom() - P(5)), COL_WHITE, 2.0);
+-            }
++            const tools::Rectangle aX(Point(c.Right() - P(22), c.Top() + P(2)), Size(P(20), P(20)));
++            const bool bXHot = bOver && Hot(aX, "tools:shortcut-remove-" + OUString::number(i),
++                                            mrModel.T(u"shortcut_remove"_ustr, u"Remove from the home page"_ustr) + ": " + rItem.aName);
+             const bool bHot = Hot(c, "shortcut:run:" + OUString::number(i), rItem.aName);
+             if (bHot)
+                 jazFill(rDev, jazRoundRect(jazRange(c), P(12)), mp.aHover);
+@@ -4396,6 +4391,13 @@
+             }
+             Text(rDev, aLabel, rItem.aName, 11.5, WEIGHT_NORMAL, mp.aText,
+                  DrawTextFlags::Center | DrawTextFlags::Top | DrawTextFlags::EndEllipsis);
++            if (bOver)
++            {
++                jazFill(rDev, basegfx::utils::createPolygonFromCircle(basegfx::B2DPoint(aX.Center().X(), aX.Center().Y()), P(9)),
++                        bXHot ? Color(0xD9, 0x4A, 0x3D) : mp.aText2, bXHot ? 0.0 : 0.25);
++                jazStrokeSvg(rDev, u"M8 8l8 8M16 8l-8 8",
++                             basegfx::B2DRange(aX.Left() + P(5), aX.Top() + P(5), aX.Right() - P(5), aX.Bottom() - P(5)), COL_WHITE, 2.0);
++            }
+         }
+         if (nItems == 0 && yEnd + P(46) <= r.Bottom())
+             Text(rDev, tools::Rectangle(Point(r.Left(), yEnd + P(8)), Point(r.Right(), r.Bottom())),

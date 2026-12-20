@@ -1,0 +1,229 @@
+Jaz Office 0021: page number wizard (Insert > Page Number) - no extra lines, numbers on every page
+
+1. Running the wizard again added one more line with a number to the header/footer every time: it
+   found its old number only by a bookmark, which is lost in .docx files or when the wizard is run
+   from another page. Now an existing page number field in the header/footer is reused: a paragraph
+   with only the number is emptied and gets the new number; in a paragraph with words only the old
+   number field is replaced.
+2. The wizard handled only the page style of the current page, so in documents with several page
+   styles (every section of a Word file has its own) the other pages stayed without numbers. Now every
+   page style in use gets the same number; its header/footer is switched on when needed. Title page
+   styles (followed by another style, like "First Page") and the first page of a "different first
+   page" style keep no number, as in Word, unless the wizard was run on that page.
+
+--- a/sw/source/uibase/shells/textfld.cxx
++++ b/sw/source/uibase/shells/textfld.cxx
+@@ -83,6 +83,70 @@
+ #include <sfx2/dispatch.hxx>
+ #include <vcl/svapp.hxx>
+ #include <pam2html.hxx>
++// Jaz Office: page number wizard on every page style (see lcl_JazReusePageNumber)
++#include <fmtfld.hxx>
++#include <ndhints.hxx>
++#include <txatbase.hxx>
++#include <pagefrm.hxx>
++#include <rootfrm.hxx>
++#include <unicode/uchar.h>
++#include <set>
++
++// Jaz Office: header or footer (its start node) where the cursor is, or nullptr
++static const SwStartNode* lcl_JazHFStart(SwWrtShell& rSh)
++{
++    const SwNode& rNode = rSh.GetCursor()->GetPoint()->GetNode();
++    const SwStartNode* pStart = rNode.FindHeaderStartNode();
++    return pStart ? pStart : rNode.FindFooterStartNode();
++}
++
++// Jaz Office: the page number wizard must not add one more line to the header/footer each time it
++// is run. Upstream finds its old number only by a bookmark, which is lost when the document is
++// saved as .docx or the wizard is run from another page. If the header/footer where the cursor is
++// already has a page number field, the cursor goes there instead: a paragraph with nothing but the
++// number (and " / total") is emptied; in a paragraph with words ("Page 3 of 10") only the old page
++// number field is removed. Returns true if the cursor was put there (no new line is needed then).
++static bool lcl_JazReusePageNumber(SwWrtShell& rSh, SwDoc& rDoc)
++{
++    const SwStartNode* pStart = lcl_JazHFStart(rSh);
++    if (!pStart)
++        return false;
++    const SwNodes& rNodes = rDoc.GetNodes();
++    for (SwNodeOffset n = pStart->GetIndex() + 1; n < pStart->EndOfSectionIndex(); ++n)
++    {
++        SwTextNode* pTextNode = rNodes[n]->GetTextNode();
++        if (!pTextNode || !pTextNode->GetpSwpHints())
++            continue;
++        sal_Int32 nFieldPos = -1;
++        const SwpHints& rHints = *pTextNode->GetpSwpHints();
++        for (size_t i = 0; i < rHints.Count(); ++i)
++        {
++            const SwTextAttr* pHt = rHints.Get(i);
++            if (pHt->Which() != RES_TXTATR_FIELD)
++                continue;
++            const SwField* pField = pHt->GetFormatField().GetField();
++            if (pField && pField->GetTyp()->Which() == SwFieldIds::PageNumber)
++            {
++                nFieldPos = pHt->GetStart();
++                break;
++            }
++        }
++        if (nFieldPos < 0)
++            continue;
++        const OUString aText = pTextNode->GetText();
++        bool bWords = false;
++        for (sal_Int32 i = 0; i < aText.getLength() && !bWords; ++i)
++            bWords = u_isalpha(aText[i]);
++        const sal_Int32 nFrom = bWords ? nFieldPos : 0;
++        const sal_Int32 nTo = bWords ? nFieldPos + 1 : aText.getLength();
++        SwPaM aOld(*pTextNode, nFrom, *pTextNode, nTo);
++        rDoc.getIDocumentContentOperations().DeleteRange(aOld);
++        rSh.GetCursor()->DeleteMark();
++        rSh.GetCursor()->GetPoint()->Assign(*pTextNode, nFrom);
++        return true;
++    }
++    return false;
++}
+ 
+ static OUString lcl_BuildTitleWithRedline( const SwRangeRedline *pRedline )
+ {
+@@ -1380,10 +1444,14 @@
+                     rDoc.getIDocumentContentOperations().DeleteAndJoin(aDeleteOldPageNum);
+                 }
+ 
++                // Jaz Office: an old page number in this header/footer is replaced, not repeated
++                const bool bJazReused = bInHF && lcl_JazReusePageNumber(rSh, rDoc);
++                const SwStartNode* pJazMainHF = bInHF ? lcl_JazHFStart(rSh) : nullptr;
++
+                 SwTextNode* pTextNode = rSh.GetCursor()->GetPoint()->GetNode().GetTextNode();
+ 
+                 // Insert new line if there is already text in header/footer
+-                if (pTextNode && !pTextNode->GetText().isEmpty())
++                if (!bJazReused && pTextNode && !pTextNode->GetText().isEmpty())
+                 {
+                     rDoc.getIDocumentContentOperations().SplitNode(*rSh.GetCursor()->GetPoint(), false);
+ 
+@@ -1445,6 +1513,8 @@
+                                IDocumentMarkAccess::MarkType::BOOKMARK,
+                                sw::mark::InsertMode::New);
+ 
++                const SwStartNode* pJazEvenHF = nullptr; // Jaz Office: header/footer of the even pages, if done
++
+                 // Mirror on the even pages
+                 if (!bSkipMirror && bCreateMirror
+                     && rSh.SetCursorInHdFt(nPageDescIndex, bHeader, /*Even=*/true))
+@@ -1459,10 +1529,14 @@
+                         rDoc.getIDocumentContentOperations().DeleteAndJoin(aDeleteOldPageNum);
+                     }
+ 
++                    // Jaz Office: an old page number on the even pages is replaced, not repeated
++                    const bool bJazEvenReused = lcl_JazReusePageNumber(rSh, rDoc);
++                    pJazEvenHF = lcl_JazHFStart(rSh);
++
+                     pTextNode = rSh.GetCursor()->GetPoint()->GetNode().GetTextNode();
+ 
+                     // Insert new line if there is already text in header/footer
+-                    if (pTextNode && !pTextNode->GetText().isEmpty())
++                    if (!bJazEvenReused && pTextNode && !pTextNode->GetText().isEmpty())
+                     {
+                         rDoc.getIDocumentContentOperations().SplitNode(
+                             *rSh.GetCursor()->GetPoint(), false);
+@@ -1502,6 +1576,101 @@
+                                    sw::mark::InsertMode::New);
+                 }
+ 
++                // Jaz Office: page numbers on every page of the document. The code above handles only
++                // the page style of the current page, and documents from Word have a page style per
++                // section, so the other sections stayed without numbers. Every page style in use gets
++                // the same number (its header/footer is switched on if needed); a title page style
++                // (followed by another style, like "First Page") and the first page of a "different
++                // first page" style are left as they are, unless the wizard was run on that page.
++                {
++                    std::set<const SwPageDesc*> aJazUsed;
++                    for (const SwFrame* pJazPage = rSh.GetLayout()->Lower(); pJazPage;
++                         pJazPage = pJazPage->GetNext())
++                    {
++                        if (pJazPage->IsPageFrame())
++                            aJazUsed.insert(static_cast<const SwPageFrame*>(pJazPage)->GetPageDesc());
++                    }
++                    const int nJazAlign = pDlg->GetPageNumberAlignment();
++                    for (size_t nJaz = 0; nJaz < rSh.GetPageDescCnt(); ++nJaz)
++                    {
++                        const SwPageDesc& rJazDesc = rSh.GetPageDesc(nJaz);
++                        if (!aJazUsed.count(&rJazDesc))
++                            continue;
++                        if (nJaz != nPageDescIndex && rJazDesc.GetFollow() != &rJazDesc)
++                            continue;
++                        const bool bJazOn = bHeader ? rJazDesc.GetMaster().GetHeader().IsActive()
++                                                    : rJazDesc.GetMaster().GetFooter().IsActive();
++                        if (!bJazOn)
++                        {
++                            SwPageDesc aJazDesc(rJazDesc);
++                            SwFrameFormat& rJazMaster = aJazDesc.GetMaster();
++                            if (bHeader)
++                                rJazMaster.SetFormatAttr(SwFormatHeader(/*On=*/true));
++                            else
++                                rJazMaster.SetFormatAttr(SwFormatFooter(/*On=*/true));
++                            SwFrameFormat* pJazHFFormat = bHeader
++                                ? const_cast<SwFrameFormat*>(rJazMaster.GetHeader().GetHeaderFormat())
++                                : const_cast<SwFrameFormat*>(rJazMaster.GetFooter().GetFooterFormat());
++                            if (pJazHFFormat)
++                            {
++                                // as for the current page style above
++                                constexpr tools::Long nJaz5mm = o3tl::toTwips(5, o3tl::Length::mm);
++                                pJazHFFormat->SetFormatAttr(SvxULSpaceItem(bHeader ? 0 : nJaz5mm,
++                                                                           bHeader ? nJaz5mm : 0,
++                                                                           RES_UL_SPACE));
++                                pJazHFFormat->SetFormatAttr(XFillStyleItem(drawing::FillStyle_NONE));
++                            }
++                            rSh.ChgPageDesc(nJaz, aJazDesc);
++                            bChangePageDesc = true;
++                        }
++                        const bool bJazShared = bHeader ? rSh.GetPageDesc(nJaz).IsHeaderShared()
++                                                        : rSh.GetPageDesc(nJaz).IsFooterShared();
++                        for (int nJazSide = 0; nJazSide < (bJazShared ? 1 : 2); ++nJazSide)
++                        {
++                            const bool bJazEven = nJazSide == 1;
++                            if (!rSh.SetCursorInHdFt(nJaz, bHeader, bJazEven))
++                                continue;
++                            const SwStartNode* pJazHF = lcl_JazHFStart(rSh);
++                            if (!pJazHF || pJazHF == pJazMainHF || pJazHF == pJazEvenHF)
++                                continue;
++
++                            const bool bJazReusedHere = lcl_JazReusePageNumber(rSh, rDoc);
++                            SwTextNode* pJazNode
++                                = rSh.GetCursor()->GetPoint()->GetNode().GetTextNode();
++                            if (!bJazReusedHere && pJazNode && !pJazNode->GetText().isEmpty())
++                            {
++                                rDoc.getIDocumentContentOperations().SplitNode(
++                                    *rSh.GetCursor()->GetPoint(), false);
++                                rSh.SetCursorInHdFt(nJaz, bHeader, bJazEven);
++                            }
++
++                            SvxAdjust eJazAdjust = SvxAdjust::Center;
++                            if (nJazAlign == 0)
++                                eJazAdjust = SvxAdjust::Left;
++                            else if (nJazAlign == 2)
++                                eJazAdjust = SvxAdjust::Right;
++                            if (bJazEven && pDlg->GetMirrorOnEvenPages() && nJazAlign != 1)
++                                eJazAdjust = nJazAlign == 0 ? SvxAdjust::Right : SvxAdjust::Left;
++                            rSh.SetAttrItem(SvxAdjustItem(eJazAdjust, RES_PARATR_ADJUST));
++
++                            SwFieldMgr aJazMgr(pShell);
++                            aJazMgr.InsertField(aData);
++                            if (pDlg->GetIncludePageTotal() || pDlg->GetIncludePageRangeTotal())
++                            {
++                                rDoc.getIDocumentContentOperations().InsertString(*rSh.GetCursor(),
++                                                                                  u" / "_ustr);
++                                SwInsertField_Data aJazTotalData(
++                                    SwFieldTypesEnum::DocumentStatistics,
++                                    static_cast<sal_uInt16>(pDlg->GetIncludePageTotal()
++                                                                ? SwDocStatSubType::Page
++                                                                : SwDocStatSubType::PageRange),
++                                    OUString(), OUString(), SVX_NUM_PAGEDESC);
++                                aJazMgr.InsertField(aJazTotalData);
++                            }
++                        }
++                    }
++                }
++
+                 rSh.SwCursorShell::Pop(SwCursorShell::PopMode::DeleteCurrent);
+                 rSh.EndAllAction();
+                 rSh.LockView(false);

@@ -1,0 +1,178 @@
+Jaz Office 0019: toolbars - "Top / Center / Bottom" for table cells in Jaz Matin, no right-to-left buttons
+
+1. Jaz Matin, Formatting toolbar: the buttons "Align Top", "Center Vertically", "Align Bottom" (text
+   in a table cell) are shown; upstream had them on the toolbar but hidden. Before, this was only in
+   the context menu (Align > Top / Center / Bottom).
+2. The buttons "Left-To-Right" / "Right-To-Left" (paragraph direction, needed only for Arabic and
+   Hebrew) and "Text direction from left to right / from top to bottom" (vertical Asian text) are
+   hidden by default on the text toolbars of Matin, Keste, Korme and Syzba and on the Home tab of
+   the tabbed toolbar. Their icon with the paragraph sign looks the same as "Formatting Marks" and
+   users mixed them up; LibreOffice shows them whenever Windows has an Asian or right-to-left input
+   language. They stay in the Format menu and can be turned on again in the toolbar's
+   "Visible Buttons".
+
+--- a/sw/uiconfig/swriter/toolbar/textobjectbar.xml
++++ b/sw/uiconfig/swriter/toolbar/textobjectbar.xml
+@@ -58,9 +58,9 @@
+  <toolbar:toolbaritem xlink:href=".uno:EndPara"/>
+  <toolbar:toolbaritem xlink:href=".uno:JustifyPara"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:CellVertTop" toolbar:visible="false"/>
+- <toolbar:toolbaritem xlink:href=".uno:CellVertCenter" toolbar:visible="false"/>
+- <toolbar:toolbaritem xlink:href=".uno:CellVertBottom" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:CellVertTop"/>
++ <toolbar:toolbaritem xlink:href=".uno:CellVertCenter"/>
++ <toolbar:toolbaritem xlink:href=".uno:CellVertBottom"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:DefaultBullet"/>
+  <toolbar:toolbaritem xlink:href=".uno:DefaultNumbering"/>
+@@ -74,8 +74,8 @@
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceIncrease"/>
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceDecrease"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:SelectAll" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:FontDialog" toolbar:visible="false"/>
+--- a/sw/uiconfig/swriter/toolbar/drawtextobjectbar.xml
++++ b/sw/uiconfig/swriter/toolbar/drawtextobjectbar.xml
+@@ -59,11 +59,11 @@
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceIncrease"/>
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceDecrease"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:SelectAll" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:FontDialog" toolbar:visible="false"/>
+--- a/sc/uiconfig/scalc/toolbar/formatobjectbar.xml
++++ b/sc/uiconfig/scalc/toolbar/formatobjectbar.xml
+@@ -75,9 +75,9 @@
+  <toolbar:toolbaritem xlink:href=".uno:ConditionalFormatMenu"/>
+  <toolbar:toolbaritem xlink:href=".uno:ToggleSheetGrid" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom" toolbar:visible="false"/>
+ </toolbar:toolbar>
+--- a/sd/uiconfig/simpress/toolbar/textobjectbar.xml
++++ b/sd/uiconfig/simpress/toolbar/textobjectbar.xml
+@@ -66,11 +66,11 @@
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceIncrease"/>
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceDecrease"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:SelectAll" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:FontDialog" toolbar:visible="false"/>
+--- a/sd/uiconfig/sdraw/toolbar/textobjectbar.xml
++++ b/sd/uiconfig/sdraw/toolbar/textobjectbar.xml
+@@ -66,11 +66,11 @@
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceIncrease"/>
+  <toolbar:toolbaritem xlink:href=".uno:ParaspaceDecrease"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:TextdirectionTopToBottom" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight"/>
+- <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaLeftToRight" toolbar:visible="false"/>
++ <toolbar:toolbaritem xlink:href=".uno:ParaRightToLeft" toolbar:visible="false"/>
+  <toolbar:toolbarseparator/>
+  <toolbar:toolbaritem xlink:href=".uno:SelectAll" toolbar:visible="false"/>
+  <toolbar:toolbaritem xlink:href=".uno:FontDialog" toolbar:visible="false"/>
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui
+@@ -3775,7 +3775,7 @@
+                             <property name="show-arrow">False</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeParaLeftToRight">
+-                                <property name="visible">True</property>
++                                <property name="visible">False</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ParaLeftToRight</property>
+                               </object>
+@@ -3786,7 +3786,7 @@
+                             </child>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeParaRightToLeft">
+-                                <property name="visible">True</property>
++                                <property name="visible">False</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ParaRightToLeft</property>
+                               </object>
+@@ -9112,7 +9112,7 @@
+                             </child>
+                             <child>
+                               <object class="GtkToolButton" id="btnTableParaRightToLeft1">
+-                                <property name="visible">True</property>
++                                <property name="visible">False</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ParaRightToLeft</property>
+                               </object>
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui
+@@ -3806,7 +3806,7 @@
+                             <property name="show-arrow">False</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeParaLeftToRight">
+-                                <property name="visible">True</property>
++                                <property name="visible">False</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ParaLeftToRight</property>
+                               </object>
+@@ -3817,7 +3817,7 @@
+                             </child>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeParaRightToLeft">
+-                                <property name="visible">True</property>
++                                <property name="visible">False</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ParaRightToLeft</property>
+                               </object>
+--- a/sd/uiconfig/sdraw/ui/notebookbar.ui
++++ b/sd/uiconfig/sdraw/ui/notebookbar.ui
+@@ -3842,7 +3842,7 @@
+                             <property name="show-arrow">False</property>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeParaLeftToRight">
+-                                <property name="visible">True</property>
++                                <property name="visible">False</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ParaLeftToRight</property>
+                               </object>
+@@ -3853,7 +3853,7 @@
+                             </child>
+                             <child>
+                               <object class="GtkToolButton" id="btnHomeParaRightToLeft">
+-                                <property name="visible">True</property>
++                                <property name="visible">False</property>
+                                 <property name="can-focus">False</property>
+                                 <property name="action-name">.uno:ParaRightToLeft</property>
+                               </object>

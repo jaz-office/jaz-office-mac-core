@@ -1,0 +1,65 @@
+Jaz Office 0086: Centre - the editions without Jaz Server show nothing of Jaz Server and Jaz Esep
+
+Asylbek, 05.12.2026: "We will have these versions: Corporate with Jaz Server and Jaz Esep; Corporate without
+Jaz Server and Jaz Esep; Standard - without Jaz Server and Jaz Esep, with Jaz Kids inside; and the Ulytau
+edition - everything except Jaz Kids". Jaz Esep works only on the company's Jaz Server, so in the Standard and
+Corporate (without server) editions the Centre must not offer them at all.
+- jaz-settings 0.23.0 writes the record "server" with the state "none" in these editions (the edition is the
+  file share/jaz/edition.txt that build/core/build.ps1 puts into the installer: standard, corp, corp-server,
+  ulytau). The state "none" means: no "Jaz Server" pill in the top bar, no "Report" (Jaz Esep) button in
+  "Create", and the bottom tile of the right column is not "Connect Jaz Server" (the column shows what's new or
+  nothing instead).
+- The other states are as before: "on" (connected), "off" (an edition with Jaz Server, not connected yet).
+- An older jaz-settings never writes "none" - the Centre looks as before.
+
+Files: sfx2/source/dialog/backingwindow.cxx (after 0085)
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1442,6 +1442,9 @@
+     OUString aStamp, aSeason, aSeasonLabel, aGreeting, aDate, aHoliday, aChip;
+     OUString aUser, aInitials;
+     bool bServer = false;
++    // 0086: this edition of Jaz Office has no Jaz Server (Standard and Corporate - record "server" "none" from
++    // jaz-settings 0.23.0): no Jaz Server pill, no Jaz Esep in "Create", no "Connect Jaz Server" tile
++    bool bNoServer = false;
+     OUString aServerLabel, aServerURL;
+     bool bEsep = false;
+     OUString aEsepTitle, aEsepDetail, aEsepURL;
+@@ -1540,6 +1543,7 @@
+             else if (aType == "server")
+             {
+                 bServer = jazField(f, 1) == "on";
++                bNoServer = jazField(f, 1) == "none";
+                 aServerLabel = jazField(f, 2);
+                 aServerURL = jazField(f, 3);
+             }
+@@ -2354,7 +2358,8 @@
+             }
+             x -= P(12);
+         }
+-        // Jaz Server: a pill with a dot
++        // Jaz Server: a pill with a dot (0086: not in the editions without Jaz Server)
++        if (!mrModel.bNoServer)
+         {
+             const OUString aText(mrModel.aServerLabel.isEmpty() ? mrModel.T(u"server_short"_ustr, u"Jaz Server"_ustr)
+                                                                 : mrModel.aServerLabel);
+@@ -2395,7 +2400,7 @@
+     {
+         if (!mrModel.aKb.empty())
+             return KbTile::Kb;
+-        if (!mrModel.bServer)
++        if (!mrModel.bServer && !mrModel.bNoServer)
+             return KbTile::Promo;
+         if (!mrModel.aLinks.empty())
+             return KbTile::Templates;
+@@ -3104,7 +3109,8 @@
+             aItems.push_back({ u"qujat", u"Qujat", u"new:pdf", u"PDF"_ustr });
+         if (mrModel.bJoba)
+             aItems.push_back({ u"joba", u"Joba", u"joba:new", mrModel.T(u"new_project"_ustr, u"Project"_ustr) });
+-        aItems.push_back({ u"esep", u"Esep", u"esep", mrModel.T(u"new_report"_ustr, u"Report"_ustr) });
++        if (!mrModel.bNoServer) // 0086: Jaz Esep works on Jaz Server - only in the editions with it
++            aItems.push_back({ u"esep", u"Esep", u"esep", mrModel.T(u"new_report"_ustr, u"Report"_ustr) });
+         // 0079: Jaz Kids next to the programs - grey until it is downloaded (only with a bought licence)
+         if (mrModel.aKids == "ready" || mrModel.aKids == "get" || mrModel.aKids == "locked")
+         {

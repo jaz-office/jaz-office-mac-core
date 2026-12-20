@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Tun">
+    <theme-colors name="Jaz Tun">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#0D1B2A" />
+        <color name="light2" color="#E0E1DD" />
+        <color name="accent1" color="#48CAE4" />
+        <color name="accent2" color="#FFD166" />
+        <color name="accent3" color="#EF476F" />
+        <color name="accent4" color="#06D6A0" />
+        <color name="accent5" color="#8338EC" />
+        <color name="accent6" color="#F4A261" />
+        <color name="hyperlink" color="#48CAE4" />
+        <color name="followed-hyperlink" color="#8338EC" />
+    </theme-colors>
+</theme>

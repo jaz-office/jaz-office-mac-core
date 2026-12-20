@@ -1,0 +1,76 @@
+Jaz Office 0073: Matin and Keste - "Cyrillic ↔ Latin" on the Review tab (jaz-settings 0.13.4, Plan No. 45)
+
+A button next to "Mixed Letters" on the Review tab of Matin (after "Fix Numbering", group Spelling) and Keste (after
+"Mixed Letters"). The command is in jaz-settings, jaz_translit.py (vnd.jaz.tools:translit): Kazakh text to the Latin
+script and back - the direction is taken from the text (more Cyrillic - to Latin, more Latin - to Cyrillic); the
+selection, or the whole document when nothing is selected (Keste: the selected text cells, or every text cell of the
+sheet when one empty cell is selected; formulas and numbers are not touched). Formatting is kept, the language of the
+text becomes Kazakh (Latin) kk-Latn-KZ or Kazakh, one Undo takes it back. The Kazakh Latin alphabet is not approved yet
+(December 2026); the converter uses the last published draft of April 2021 (31 letters), one table to change later.
+Label and tooltip come from jaz-settings Commands.xcu (ru/kk/en); the command is also in the Tools menu. The UI
+sanitizer suppressions get the new button id (button-no-label, the label comes from the command).
+
+Files: sw/uiconfig/swriter/ui/notebookbar.ui, sc/uiconfig/scalc/ui/notebookbar.ui,
+solenv/sanitizers/ui/modules/{swriter,scalc}.suppr
+
+diff -ruN a/sc/uiconfig/scalc/ui/notebookbar.ui b/sc/uiconfig/scalc/ui/notebookbar.ui
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui	2026-12-02 14:43:31.450682105 +0500
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui	2026-12-02 14:43:31.491411776 +0500
+@@ -8428,6 +8428,17 @@
+                               </packing>
+                             </child>
+                             <child>
++                              <object class="GtkToolButton" id="jazReviewTranslit">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:translit</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
+                               <object class="GtkToolButton" id="jazReviewCleanup">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+diff -ruN a/solenv/sanitizers/ui/modules/scalc.suppr b/solenv/sanitizers/ui/modules/scalc.suppr
+--- a/solenv/sanitizers/ui/modules/scalc.suppr	2026-12-02 14:43:31.456507183 +0500
++++ b/solenv/sanitizers/ui/modules/scalc.suppr	2026-12-02 14:43:31.493793856 +0500
+@@ -787,6 +787,7 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazInsertCheckbox'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazInsertDate'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewMixed'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewTranslit'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewCleanup'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazViewZeros'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazToolsKzFonts'] button-no-label
+diff -ruN a/solenv/sanitizers/ui/modules/swriter.suppr b/solenv/sanitizers/ui/modules/swriter.suppr
+--- a/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-02 14:43:31.454381147 +0500
++++ b/solenv/sanitizers/ui/modules/swriter.suppr	2026-12-02 14:43:31.492018537 +0500
+@@ -569,3 +569,4 @@
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingual'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualCheck'] button-no-label
+ sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewBilingualSplit'] button-no-label
++sw/uiconfig/swriter/ui/notebookbar.ui://GtkToolButton[@id='jazReviewTranslit'] button-no-label
+diff -ruN a/sw/uiconfig/swriter/ui/notebookbar.ui b/sw/uiconfig/swriter/ui/notebookbar.ui
+--- a/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-02 14:43:31.447823541 +0500
++++ b/sw/uiconfig/swriter/ui/notebookbar.ui	2026-12-02 14:43:31.486351527 +0500
+@@ -7247,6 +7247,17 @@
+                               </packing>
+                             </child>
+                             <child>
++                              <object class="GtkToolButton" id="jazReviewTranslit">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:translit</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
+                               <object class="GtkToolButton" id="btnReviewThesaurusDialog">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>

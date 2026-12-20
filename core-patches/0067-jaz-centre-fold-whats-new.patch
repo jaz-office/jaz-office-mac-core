@@ -1,0 +1,264 @@
+Jaz Office 0067: Centre - "What's new" folded, the tile below it gets the place
+
+Feedback 01.12.2026 (18:08): "why does the user need the technical data - the same text every day, and the program
+is updated once in some months; keep What's new folded, make the other tiles bigger; but when it is unfolded, does
+the bigger tile get smaller again? make it look right".
+- "What's new" (the top tile of the right column when there are no server announcements, or the bottom one when
+  there are) starts folded: a slim card with its icon, title and an arrow. The tile between (templates or company
+  links) takes the free place: up to 10 templates (jaz-settings 0.12.3 sends 10, the model keeps 10) instead of 4.
+- A click (or Enter) on the head unfolds it: all three tiles get their usual sizes back, the page does not jump;
+  the arrow in the head folds it again. The keyboard focus stays on the arrow. Not remembered: every new Centre
+  starts folded.
+- For two weeks after an update (the text of What's new changed) the head has the mark "New" - jaz-settings sends
+  the text "whats_new_badge" only then (%LOCALAPPDATA%\Jaz Office\whats-new.txt); after the first unfold in a
+  session the mark is not drawn. Accessible names: "whats_new_show" / "whats_new_hide".
+- Server announcements are never folded. Fixed on the way: with Jaz Server, no announcements, no knowledge base
+  and no company links, "What's new" was shown twice (top and bottom tile) - now the templates take both places.
+
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- a/sfx2/source/dialog/backingwindow.cxx
++++ b/sfx2/source/dialog/backingwindow.cxx
+@@ -1502,7 +1502,7 @@
+             else if (aType == "months")
+                 aMonths.assign(f.begin() + 1, f.end());
+         }
+-        for (sal_Int32 nIndex = 0; nIndex >= 0 && aTemplates.size() < 8;)
++        for (sal_Int32 nIndex = 0; nIndex >= 0 && aTemplates.size() < 10;)
+         {
+             const std::vector<OUString> f(jazFields(rTemplates.getToken(0, '\n', nIndex)));
+             if (!jazField(f, 0).isEmpty() && !jazField(f, 1).isEmpty())
+@@ -1666,6 +1666,20 @@
+                 PaintBody(rDev, aSize);
+                 break;
+         }
++        if (!maRefocus.isEmpty())
++        {
++            for (int n = 0; n < int(maHits.size()); ++n)
++                if (maHits[n].aAction == maRefocus)
++                {
++                    if (n != mnFocus)
++                    {
++                        mnFocus = n;
++                        Invalidate();
++                    }
++                    break;
++                }
++            maRefocus.clear();
++        }
+         // the keyboard focus: a ring around the current hit
+         if (mbFocus && mbKeyboard && mnFocus >= 0 && mnFocus < int(maHits.size()))
+         {
+@@ -1861,6 +1875,14 @@
+             mnFocus = -1;
+             UpdateSize();
+         }
++        else if (aAction == "news:toggle")
++        {
++            // 0067: the place of the tiles changes, the height of the page does not; the keyboard focus
++            // stays on the button (Paint finds it again)
++            mbNewsOpen = !mbNewsOpen;
++            mbNewSeen = true;
++            maRefocus = aAction;
++        }
+         else
+         {
+             maActionHdl.Call(aAction);
+@@ -2232,10 +2254,38 @@
+     }
+ 
+     // ------------------------------------------------------------------ the home page
++    // 0067 (feedback 01.12.2026, 18:08: "why does the user need What's new - the same text every day, and the
++    // program is updated once in some months; keep it folded, make the other tiles bigger; and when it is
++    // unfolded, the bigger tile gets smaller again - make it look right"): "What's new" is folded into its
++    // head by default; the tile next to it in the right column (templates or company links) takes the place.
++    // A click on the head unfolds it and all tiles get their usual sizes back; another click folds it.
++    // For two weeks after an update the head has the mark "New" (jaz-settings sends the text
++    // "whats_new_badge" only then). Server announcements are never folded.
++
++    /// what the bottom tile of the right column shows
++    enum class KbTile
++    {
++        Kb, Promo, Templates, WhatsNew, None
++    };
++    KbTile KbKind() const
++    {
++        if (!mrModel.aKb.empty())
++            return KbTile::Kb;
++        if (!mrModel.bServer)
++            return KbTile::Promo;
++        if (!mrModel.aLinks.empty())
++            return KbTile::Templates;
++        // "What's new" goes here when the top tile has the announcements; otherwise it is up there already
++        // (before 0067 it was then shown twice) and the templates above take the whole place
++        return mrModel.aNews.empty() ? KbTile::None : KbTile::WhatsNew;
++    }
++
+     struct Tiles
+     {
+         tools::Rectangle aEsep, aSeason, aCreate, aNews, aContinue, aFeed, aLinks, aKb, aStatus;
+         bool bEsep = false;
++        bool bNewFolded = false; // 0067: "What's new" (top or bottom tile of the right column) is folded
++        KbTile eKb = KbTile::None;
+         tools::Long nNeed = 0;
+     };
+ 
+@@ -2264,20 +2314,30 @@
+         t.aCreate = cell(2, 0, bWide ? 2 : 1, bWide ? 1 : 2);
+         if (bWide)
+         {
+-            t.aNews = cell(4, 0, 1, 1);
+             t.aContinue = cell(0, 1, 2, 2);
+             t.aFeed = cell(2, 1, 2, 2);
+-            t.aLinks = cell(4, 1, 1, 1);
+-            t.aKb = cell(4, 2, 1, 1);
+         }
+         else
+         {
+             t.aContinue = cell(0, 1, 2, 2);
+-            t.aNews = cell(2, 2, 1, 1);
+             t.aFeed = cell(0, 3, 2, 2);
+-            t.aLinks = cell(2, 3, 1, 1);
+-            t.aKb = cell(2, 4, 1, 1);
+         }
++        // 0067: the right column - the top tile (announcements or "What's new"), the middle one (company
++        // links or templates) and the bottom one (knowledge base, Jaz Server...); a folded "What's new" is
++        // only its head, the middle tile gets the rest. The column itself keeps its size: the page does
++        // not jump when "What's new" is folded or unfolded
++        const tools::Rectangle aCol(bWide ? cell(4, 0, 1, 3) : cell(2, 2, 1, 3));
++        const bool bTopNew = mrModel.aNews.empty();
++        t.eKb = KbKind();
++        t.bNewFolded = !mbNewsOpen && (bTopNew || t.eKb == KbTile::WhatsNew);
++        const tools::Long nFold = P(56);
++        const tools::Long nTopH = bTopNew && t.bNewFolded ? nFold : nRowH;
++        const tools::Long nKbH = t.eKb == KbTile::None ? 0 : t.eKb == KbTile::WhatsNew && t.bNewFolded ? nFold : nRowH;
++        t.aNews = tools::Rectangle(aCol.TopLeft(), Size(aCol.GetWidth(), nTopH));
++        if (nKbH > 0)
++            t.aKb = tools::Rectangle(Point(aCol.Left(), aCol.Bottom() + 1 - nKbH), Size(aCol.GetWidth(), nKbH));
++        t.aLinks = tools::Rectangle(Point(aCol.Left(), t.aNews.Bottom() + 1 + nGap),
++                                    Point(aCol.Right(), nKbH > 0 ? t.aKb.Top() - nGap - 1 : aCol.Bottom()));
+         const tools::Long nGrid = nTop + nStrip + nRows * nRowH + (nRows - 1) * nGap;
+         t.aStatus = tools::Rectangle(Point(nPadX, nGrid + P(8)), Size(nInner, nStatus - P(8)));
+         t.nNeed = nGrid + nStatus + nBottom;
+@@ -2304,6 +2364,8 @@
+         PaintCreate(rDev, inner(t.aCreate));
+         if (!mrModel.aNews.empty())
+             PaintNews(rDev, inner(t.aNews));
++        else if (t.bNewFolded)
++            PaintWhatsNewFolded(rDev, t.aNews, fR);
+         else
+             PaintWhatsNew(rDev, inner(t.aNews));
+         PaintContinue(rDev, inner(t.aContinue, 20, 18));
+@@ -2316,14 +2378,26 @@
+             PaintLinks(rDev, inner(t.aLinks));
+         else
+             PaintTemplates(rDev, inner(t.aLinks));
+-        if (!mrModel.aKb.empty())
+-            PaintKb(rDev, inner(t.aKb));
+-        else if (!mrModel.bServer)
+-            PaintServerPromo(rDev, inner(t.aKb));
+-        else if (bLinks)
+-            PaintTemplates(rDev, inner(t.aKb));
+-        else
+-            PaintWhatsNew(rDev, inner(t.aKb));
++        switch (t.eKb)
++        {
++            case KbTile::Kb:
++                PaintKb(rDev, inner(t.aKb));
++                break;
++            case KbTile::Promo:
++                PaintServerPromo(rDev, inner(t.aKb));
++                break;
++            case KbTile::Templates:
++                PaintTemplates(rDev, inner(t.aKb));
++                break;
++            case KbTile::WhatsNew:
++                if (t.bNewFolded)
++                    PaintWhatsNewFolded(rDev, t.aKb, fR);
++                else
++                    PaintWhatsNew(rDev, inner(t.aKb));
++                break;
++            case KbTile::None:
++                break;
++        }
+         Text(rDev, t.aStatus, mrModel.aStatus, 12, WEIGHT_NORMAL, mp.aText2);
+     }
+ 
+@@ -2660,9 +2734,66 @@
+         }
+     }
+ 
++    /// 0067: the head of "What's new" - icon, title, the mark "New" after an update and the arrow that folds
++    /// (up) or unfolds (down) it; r - the line of the head, rHit - where a click works (folded: the whole
++    /// card); returns the bottom of the head
++    tools::Long WhatsNewHead(OutputDevice& rDev, const tools::Rectangle& r, const tools::Rectangle& rHit, double fRadius,
++                             bool bFolded)
++    {
++        const OUString aTitle(mrModel.T(u"whats_new"_ustr, u"What's new"_ustr));
++        const OUString aLabel(bFolded ? mrModel.T(u"whats_new_show"_ustr, u"Show what's new"_ustr)
++                                      : mrModel.T(u"whats_new_hide"_ustr, u"Fold what's new"_ustr));
++        const bool bHot = Hot(rHit, u"news:toggle"_ustr, aLabel);
++        if (bHot)
++        {
++            if (bFolded)
++                Card(rDev, rHit, fRadius, mp.aHover);
++            else
++                jazFill(rDev, jazRoundRect(jazRange(rHit), fRadius), mp.aHover);
++        }
++        const Color aBack(bHot ? mp.aHover : mp.aCard);
++        const tools::Long nIcon = P(26), y = r.Top(), cy = y + P(14);
++        DrawIcon(rDev, u"new", Point(r.Left(), y + P(1)), nIcon, aBack);
++        const double fArrow = P(14), fX = r.Right() - P(2) - fArrow;
++        jazStrokeSvg(rDev, bFolded ? u"M6 9l6 6 6-6" : u"M6 15l6-6 6 6",
++                     basegfx::B2DRange(fX, cy - fArrow / 2, fX + fArrow, cy + fArrow / 2),
++                     bHot ? mp.aLink : mp.aText2, 2.2);
++        const tools::Long nLeft = r.Left() + nIcon + P(9), nRight = tools::Long(fX) - P(8);
++        const tools::Long nTitle = std::min(TextWidth(rDev, aTitle, 14, WEIGHT_SEMIBOLD) + P(2), nRight - nLeft);
++        Text(rDev, tools::Rectangle(Point(nLeft, y), Point(nLeft + nTitle, y + P(28))), aTitle, 14, WEIGHT_SEMIBOLD,
++             mp.aText);
++        const OUString aBadge(mbNewSeen ? OUString() : mrModel.T(u"whats_new_badge"_ustr, OUString()));
++        if (!aBadge.isEmpty())
++        {
++            const tools::Long w = TextWidth(rDev, aBadge, 11, WEIGHT_SEMIBOLD) + P(14), x = nLeft + nTitle + P(8);
++            if (x + w <= nRight)
++            {
++                const tools::Rectangle b(Point(x, cy - P(10)), Size(w, P(20)));
++                const basegfx::B2DPolygon aShape(jazRoundRect(jazRange(b), P(10)));
++                if (mp.bPlain)
++                    jazOutline(rDev, aShape, mp.aText);
++                else
++                    jazFill(rDev, aShape, jazMix(aBack, mp.aLink, 0.16));
++                Text(rDev, b, aBadge, 11, WEIGHT_SEMIBOLD, mp.bPlain ? mp.aText : mp.aLink,
++                     DrawTextFlags::Center | DrawTextFlags::VCenter);
++            }
++        }
++        return y + P(28);
++    }
++
++    /// 0067: "What's new" folded - only its head in a slim card
++    void PaintWhatsNewFolded(OutputDevice& rDev, const tools::Rectangle& rCard, double fRadius)
++    {
++        const tools::Long nTop = rCard.Top() + (rCard.GetHeight() - P(28)) / 2;
++        WhatsNewHead(rDev, tools::Rectangle(Point(rCard.Left() + P(16), nTop), Point(rCard.Right() - P(16), nTop + P(28))),
++                     rCard, fRadius, true);
++    }
++
+     void PaintWhatsNew(OutputDevice& rDev, const tools::Rectangle& r)
+     {
+-        tools::Long y = Head(rDev, r, u"new", mrModel.T(u"whats_new"_ustr, u"What's new"_ustr));
++        tools::Long y = WhatsNewHead(rDev, r,
++                                     tools::Rectangle(Point(r.Left() - P(8), r.Top() - P(6)), Point(r.Right() + P(8), r.Top() + P(33))),
++                                     P(10), false);
+         y += P(8);
+         const OUString aMore(mrModel.T(u"whats_new_url"_ustr, OUString()));
+         const tools::Long nBottom = r.Bottom() - (aMore.isEmpty() ? 0 : P(26));
+@@ -3078,6 +3209,9 @@
+     int mnPage = 0;
+     int mnDocFilter = 0;
+     bool mbEsepHidden = false;
++    bool mbNewsOpen = false; // 0067: "What's new" is unfolded (it starts folded)
++    bool mbNewSeen = false;  // 0067: it was unfolded once - the mark "New" is not needed any more
++    OUString maRefocus;      // 0067: the action the keyboard focus goes back to after the tiles moved
+     tools::Long mnNeed = 0;
+     tools::Rectangle maActionRect;
+ 

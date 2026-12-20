@@ -1,0 +1,111 @@
+Jaz Office 0101: Centre - the templates column: bigger rows, as many templates as fit, more columns when it is wide
+
+Asylbek, 08.12.2026 (13:39), after the check of 2026.12.8.1: "let there be more templates when I make the Templates
+section bigger; and make the list of templates itself a bit bigger - they are small".
+- The templates column of the new home page (0096): rows 36 px instead of 30, text 14.5 instead of 13, icons 25 px.
+- The list is not cut at 10 any more: the model keeps up to 30 templates (jaz-settings 0.32.0 sends 28), the column
+  shows as many as fit above "All templates"; a wide column (the gap dragged, 0096) gets a second or a third column
+  of templates (one per 250 px), filled column by column. "Document chains" stays on top, "All templates" at the
+  bottom. The old layouts (narrow window, company links / knowledge base tiles) are as before.
+
+File: sfx2/source/dialog/backingwindow.cxx
+
+--- b/sfx2/source/dialog/backingwindow.cxx	2026-12-08 08:30:17.340363595 +0000
++++ c/sfx2/source/dialog/backingwindow.cxx	2026-12-08 08:43:19.227387456 +0000
+@@ -1589,7 +1589,8 @@
+                 aGuide.push_back({ jazField(f, 1), jazField(f, 2), jazField(f, 3), jazField(f, 4), jazField(f, 5),
+                                    jazField(f, 6) });
+         }
+-        for (sal_Int32 nIndex = 0; nIndex >= 0 && aTemplates.size() < 10;)
++        // 0101: up to 30 - the templates column of the new home page shows as many as fit (jaz-settings 0.32.0 sends 28)
++        for (sal_Int32 nIndex = 0; nIndex >= 0 && aTemplates.size() < 30;)
+         {
+             const std::vector<OUString> f(jazFields(rTemplates.getToken(0, '\n', nIndex)));
+             if (!jazField(f, 0).isEmpty() && !jazField(f, 1).isEmpty())
+@@ -2396,15 +2397,16 @@
+ 
+     /// one row of a list: mini icon, text, chevron; returns the bottom
+     tools::Long Row(OutputDevice& rDev, tools::Long nLeft, tools::Long nRight, tools::Long y, tools::Long nHeight,
+-                    std::u16string_view aIcon, const OUString& rText, const OUString& rAction, bool bChevron = true)
++                    std::u16string_view aIcon, const OUString& rText, const OUString& rAction, bool bChevron = true,
++                    double fFont = 13, tools::Long nIconSize = 22)
+     {
+         const tools::Rectangle r(Point(nLeft - P(6), y), Point(nRight + P(6), y + nHeight - 1));
+         if (Hot(r, rAction, rText))
+             jazFill(rDev, jazRoundRect(jazRange(r), P(8)), mp.aHover);
+-        const tools::Long nIcon = P(22);
++        const tools::Long nIcon = P(nIconSize);
+         DrawIcon(rDev, aIcon, Point(nLeft, y + (nHeight - nIcon) / 2), nIcon, Hot2(r) ? mp.aHover : mp.aCard, 0.27);
+         Text(rDev, tools::Rectangle(Point(nLeft + nIcon + P(9), y), Point(nRight - (bChevron ? P(18) : 0), y + nHeight)),
+-             rText, 13, WEIGHT_NORMAL, mp.aText);
++             rText, fFont, WEIGHT_NORMAL, mp.aText);
+         if (bChevron)
+             jazStrokeSvg(rDev, u"M9 6l6 6-6 6",
+                          basegfx::B2DRange(nRight - P(13), y + (nHeight - P(13)) / 2.0, nRight, y + (nHeight + P(13)) / 2.0),
+@@ -3094,12 +3096,12 @@
+             const tools::Rectangle aIn(inner(t.aLinks));
+             const tools::Long nLinksH = std::min<tools::Long>(aIn.GetHeight() / 2, P(40) + tools::Long(mrModel.aLinks.size()) * P(30));
+             PaintLinks(rDev, tools::Rectangle(aIn.TopLeft(), Size(aIn.GetWidth(), nLinksH)));
+-            PaintTemplates(rDev, tools::Rectangle(Point(aIn.Left(), aIn.Top() + nLinksH + P(14)), aIn.BottomRight()));
++            PaintTemplates(rDev, tools::Rectangle(Point(aIn.Left(), aIn.Top() + nLinksH + P(14)), aIn.BottomRight()), true);
+         }
+         else if (bLinks)
+             PaintLinks(rDev, inner(t.aLinks));
+         else
+-            PaintTemplates(rDev, inner(t.aLinks));
++            PaintTemplates(rDev, inner(t.aLinks), t.bV8); // 0101: bigger in the templates column of the new home page
+         if (!t.aShortcuts.IsEmpty())
+             PaintShortcuts(rDev, inner(t.aShortcuts));
+         switch (t.eKb)
+@@ -4417,23 +4419,38 @@
+         }
+     }
+ 
+-    void PaintTemplates(OutputDevice& rDev, const tools::Rectangle& r)
++    /// bBig (0101, Asylbek 08.12.2026: "the list of templates - a bit bigger, they are small; and when I make the
++    /// Templates column bigger, let there be more templates"): the templates column of the new home page - taller
++    /// rows and bigger text and icons; the list goes on while it fits (up to 30), and a wide column (the gap dragged)
++    /// gets a second and a third column of templates; "All templates" stays at the bottom
++    void PaintTemplates(OutputDevice& rDev, const tools::Rectangle& r, bool bBig = false)
+     {
+         tools::Long y = Head(rDev, r, u"templates", mrModel.T(u"templates"_ustr, u"Templates"_ustr)) + P(6);
++        const tools::Long nRow = P(bBig ? 36 : 30);
++        const double fFont = bBig ? 14.5 : 13;
++        const tools::Long nIcon = bBig ? 25 : 22;
+         // 0077: "Document chains" first - a case made of templates (request -> terms of reference -> specification
+         // -> contract -> act...) with one card of data for all of them; jaz-settings 0.15.0 opens the window
+-        if (y + P(30) <= r.Bottom() + P(4))
+-            y = Row(rDev, r.Left(), r.Right(), y, P(30), u"chain", mrModel.T(u"chains"_ustr, u"Document chains"_ustr),
+-                    u"chains"_ustr);
+-        for (const auto& rTemplate : mrModel.aTemplates)
+-        {
+-            if (y + 2 * P(30) > r.Bottom() + P(4))
+-                break;
+-            y = Row(rDev, r.Left(), r.Right(), y, P(30), rTemplate.aIcon, rTemplate.aTitle, "tpl:" + rTemplate.aURL, false);
+-        }
+-        if (y + P(30) <= r.Bottom() + P(4))
+-            Row(rDev, r.Left(), r.Right(), y, P(30), u"templates", mrModel.T(u"all_templates"_ustr, u"All templates"_ustr),
+-                u"templates"_ustr);
++        if (y + nRow <= r.Bottom() + P(4))
++            y = Row(rDev, r.Left(), r.Right(), y, nRow, u"chain", mrModel.T(u"chains"_ustr, u"Document chains"_ustr),
++                    u"chains"_ustr, true, fFont, nIcon);
++        const int nCols = bBig ? std::clamp<int>(int((r.GetWidth() + P(16)) / P(250)), 1, 3) : 1;
++        const tools::Long nGapX = P(16);
++        const tools::Long nColW = (r.GetWidth() - (nCols - 1) * nGapX) / nCols;
++        const int nRows = std::max<int>(0, int((r.Bottom() + P(4) - y - nRow) / nRow)); // a row stays for "All templates"
++        const int nShow = std::min<int>(int(mrModel.aTemplates.size()), nRows * nCols);
++        const int nPer = (nShow + nCols - 1) / nCols; // filled column by column
++        for (int i = 0; i < nShow; ++i)
++        {
++            const auto& rTemplate = mrModel.aTemplates[i];
++            const tools::Long x0 = r.Left() + tools::Long(i / nPer) * (nColW + nGapX);
++            Row(rDev, x0, x0 + nColW, y + tools::Long(i % nPer) * nRow, nRow, rTemplate.aIcon, rTemplate.aTitle,
++                "tpl:" + rTemplate.aURL, false, fFont, nIcon);
++        }
++        y += tools::Long(nPer) * nRow;
++        if (y + nRow <= r.Bottom() + P(4))
++            Row(rDev, r.Left(), r.Right(), y, nRow, u"templates", mrModel.T(u"all_templates"_ustr, u"All templates"_ustr),
++                u"templates"_ustr, true, fFont, nIcon);
+     }
+ 
+     void PaintKb(OutputDevice& rDev, const tools::Rectangle& r)

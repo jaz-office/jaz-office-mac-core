@@ -1,0 +1,55 @@
+Jaz Office 0025: Save As offers PDF and the other export formats, like Microsoft Office
+
+File - Save As in Jaz Matin, Keste, Korme and Syzba now lists the formats that LibreOffice only had
+under File - Export: PDF, EPUB, XHTML and pictures (PNG, JPEG, SVG ...). Such a file is written as an
+exported copy (storeToURL): the open document keeps its own name and format, like Save As - PDF in
+Microsoft Word. PDF is written at once with the current PDF settings (File - Export as PDF still
+opens the full options dialog); for pictures and EPUB the options dialog of the format is shown.
+The alien format warning is not shown for these formats. SelectionOnly is reset, so the whole
+document is exported.
+
+--- a/sfx2/source/doc/guisaveas.cxx
++++ b/sfx2/source/doc/guisaveas.cxx
+@@ -84,6 +84,7 @@
+ #include <unotools/useroptions.hxx>
+ 
+ #include <sfx2/docfile.hxx>
++#include <sfx2/docfilt.hxx>
+ #include <sfx2/objsh.hxx>
+ #include <sfx2/sfxsids.hrc>
+ #include <sfx2/strings.hrc>
+@@ -201,6 +202,11 @@
+ 
+ SfxFilterFlags getMustFlags( sal_Int16 nStoreMode )
+ {
++    // Jaz Office: "Save As" lists the formats that can only be exported (PDF, EPUB, pictures) too,
++    // like Microsoft Office; see FinishGUIStoreModel
++    if ( nStoreMode == SAVEAS_REQUESTED )
++        return SfxFilterFlags::EXPORT;
++
+     return ( SfxFilterFlags::EXPORT
+             | ( ( ( nStoreMode & EXPORT_REQUESTED ) && !( nStoreMode & WIDEEXPORT_REQUESTED ) ) ? SfxFilterFlags::NONE : SfxFilterFlags::IMPORT ) );
+ }
+@@ -1677,6 +1683,22 @@
+             {
+                 // in case of saving check filter for possible alien warning
+                 const OUString aSelFilterName = aModelData.GetMediaDescr().getUnpackedValueOrDefault( sFilterNameString, OUString() );
++
++                // Jaz Office: a format that can only be exported (PDF, EPUB, pictures) was chosen in
++                // "Save As": write it as an exported copy, like "File - Export"; the open document
++                // keeps its own name and format. PDF is written with the current PDF settings,
++                // without the options dialog, like "Save As - PDF" in Microsoft Office.
++                std::shared_ptr<const SfxFilter> pSelFilter = SfxFilter::GetFilterByName( aSelFilterName );
++                if ( pSelFilter && !( pSelFilter->GetFilterFlags() & SfxFilterFlags::IMPORT ) )
++                {
++                    nStoreMode = EXPORT_REQUESTED;
++                    if ( aSelFilterName.endsWith( "pdf_Export" ) )
++                        nStoreMode |= PDFEXPORT_REQUESTED;
++                    aModelData.GetMediaDescr()[u"SelectionOnly"_ustr] <<= false;
++                    bUseFilterOptions = false;
++                    break;
++                }
++
+                 sal_Int8 nStatusFilterSave = aModelData.CheckFilter( aSelFilterName );
+                 if ( nStatusFilterSave == STATUS_SAVEAS_STANDARDNAME )
+                 {

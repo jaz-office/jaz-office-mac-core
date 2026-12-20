@@ -1,0 +1,64 @@
+Jaz Office 0099: switching light / dark inside the program - the menus follow (no dark menus in a light theme)
+
+Asylbek, 08.12.2026 (item 16): "in the Jaz Centre I played with the themes - switched dark to light and back -
+and then in the Centre and in Matin and the others the menus became dark: the ones that open when clicked,
+the drop-down windows".
+
+Why: light / dark inside the program (View - Dark Mode, or a dark / light colour theme of the Centre, which
+dispatches .uno:ChangeTheme) goes through MiscSettings::SetAppColorMode -> WinSalFrame::UpdateDarkMode of
+every window. It told Windows the new mode (SetPreferredAppMode) but:
+- the theme handles of the native controls (Menu, Scrollbar, Combobox, Edit...) stay in the cache of vcl
+  (aThemeMap) opened in the old mode - they were thrown away only after WM_THEMECHANGED / WM_SETTINGCHANGE,
+  i.e. when Windows itself changed the theme;
+- Windows keeps its own menu themes of the process until FlushMenuThemes.
+Fix (vcl/win/window/salframe.cxx): WinSalFrame::UpdateDarkMode sets mbThemeChanged (the cache is rebuilt at
+the next paint, as after WM_THEMECHANGED); when the mode of the menus really changes, FlushMenuThemes
+(uxtheme #136, next to SetPreferredAppMode #135 that LibreOffice already uses).
+
+--- a/vcl/win/window/salframe.cxx
++++ b/vcl/win/window/salframe.cxx
+@@ -273,18 +273,28 @@
+     auto SetPreferredAppMode = reinterpret_cast<SetPreferredAppMode_t>(GetProcAddress(hUxthemeLib, MAKEINTRESOURCEA(135)));
+     if (SetPreferredAppMode)
+     {
++        PreferredAppMode eNew = AllowDark;
+         switch (MiscSettings::GetAppColorMode())
+         {
+             case AppearanceMode::AUTO:
+-                SetPreferredAppMode(AllowDark);
++                eNew = AllowDark;
+                 break;
+             case AppearanceMode::LIGHT:
+-                SetPreferredAppMode(ForceLight);
++                eNew = ForceLight;
+                 break;
+             case AppearanceMode::DARK:
+-                SetPreferredAppMode(ForceDark);
++                eNew = ForceDark;
+                 break;
+         }
++        // Jaz Office (0099): the mode of the menus of Windows changed (light <-> dark inside the program) -
++        // Windows has to rebuild its menu themes (FlushMenuThemes, uxtheme #136), otherwise the menus and
++        // the drop-down windows keep the colours of the old mode
++        if (SetPreferredAppMode(eNew) != eNew)
++        {
++            typedef void(WINAPI* FlushMenuThemes_t)();
++            if (auto FlushMenuThemes = reinterpret_cast<FlushMenuThemes_t>(GetProcAddress(hUxthemeLib, MAKEINTRESOURCEA(136))))
++                FlushMenuThemes();
++        }
+     }
+ 
+     BOOL bDarkMode = UseDarkMode();
+@@ -3121,6 +3131,12 @@
+ void WinSalFrame::UpdateDarkMode()
+ {
+     ::UpdateDarkMode(mhWnd);
++    // Jaz Office (0099, Asylbek 08.12.2026, item 16: "in the Centre I played with the themes - dark, light and
++    // back - and then the menus and the drop-down windows of the Centre, Matin and the others became dark"):
++    // light / dark changed inside the program (View - Dark Mode, a dark or light theme of the Centre -
++    // MiscSettings::SetAppColorMode). The theme handles of the native controls (Menu, Scrollbar, Combobox...)
++    // stay in a cache and were opened in the old mode: throw them away, as after WM_THEMECHANGED.
++    GetSalData()->mbThemeChanged = true;
+ }
+ 
+ bool WinSalFrame::GetUseDarkMode() const

@@ -1,0 +1,134 @@
+Jaz Office: установщик Windows (MSI), шаг Я.6.
+- свой код обновления (UpgradeCode {8CC0F76B-BE15-4396-A44D-2703E48E7160}): установщик Jaz никогда не
+  обновит и не удалит установленный LibreOffice. Код менять нельзя — все будущие установщики Jaz с ним
+- папка установки «C:\Program Files\Jaz Office» (было LibreOffice), имя файла JazOffice_<версия>_...msi;
+  описание продукта в openoffice.lst называется JazOffice (= имя продукта без пробела, его ищет упаковщик)
+- коды компонентов включают имя продукта — не пересекаются с LibreOffice той же версии
+- «Программы и компоненты»: контакт Jaz Office, без ссылок на сайт LibreOffice
+- мост .NET (CLI) в установщик кладётся только если он собирается (у нас --disable-cli; в LibreOffice
+  установщик для Windows всегда ждал эти файлы)
+Картинки окон установщика — overlay/instsetoo_native/inc_common/windows/msi_templates/Binary.
+
+--- a/instsetoo_native/inc_openoffice/windows/msi_languages/Property.ulf
++++ b/instsetoo_native/inc_openoffice/windows/msi_languages/Property.ulf
+@@ -17,7 +17,7 @@
+  */
+ 
+ [OOO_ARPCONTACTTEMPLATE]
+-en-US = "LibreOffice Community"
++en-US = "Jaz Office"
+ 
+ [OOO_ARPHELPLINKTEMPLATE]
+ en-US = "https://www.libreoffice.org/get-help"
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/Property.idt
+@@ -8,9 +8,6 @@
+ ALLUSERS	1
+ ARPCOMMENTS	ARPCOMMENTSTEMPLATE
+ ARPCONTACT	OOO_ARPCONTACTTEMPLATE
+-ARPHELPLINK	OOO_ARPHELPLINKTEMPLATE
+-ARPURLINFOABOUT	OOO_ARPURLINFOABOUTTEMPLATE
+-ARPURLUPDATEINFO	OOO_ARPURLUPDATEINFOTEMPLATE
+ DefaultUIFont	DialogDefault
+ DialogCaption	Windows Installer
+ DiskPrompt	[1]
+--- a/instsetoo_native/inc_openoffice/windows/msi_templates/codes.txt
++++ b/instsetoo_native/inc_openoffice/windows/msi_templates/codes.txt
+@@ -52,4 +52,6 @@
+ multiasia = "{122A65B5-E37E-453A-924B-E52B808EDA31}"
+ 
+ [UPGRADECODE]
+-en-US = "{4B17E523-5D91-4E69-BD96-7FD81CFA81BB}"
++# Jaz Office: its own UpgradeCode, so that the Jaz installer never upgrades or removes an
++# installed LibreOffice. Never change it: every future Jaz installer must use the same code.
++en-US = "{8CC0F76B-BE15-4396-A44D-2703E48E7160}"
+--- a/instsetoo_native/util/openoffice.lst.in
++++ b/instsetoo_native/util/openoffice.lst.in
+@@ -8,7 +8,7 @@
+             UREPACKAGEVERSION @LIBO_VERSION_MAJOR@.@LIBO_VERSION_MINOR@.@LIBO_VERSION_MICRO@.@LIBO_VERSION_PATCH@@LIBO_VERSION_SUFFIX@
+             URELAYERVERSION 1
+             REFERENCEOOOMAJORMINOR 4.1
+-            WINDOWSBASISROOTNAME LibreOffice
++            WINDOWSBASISROOTNAME Jaz Office
+             UNIXBASISROOTNAME libreoffice@LIBO_VERSION_MAJOR@.@LIBO_VERSION_MINOR@
+             HIDELICENSEDIALOG 1
+             PACKAGEPREFIX
+@@ -37,7 +37,7 @@
+     }
+ }
+ 
+-LibreOffice
++JazOffice
+ {
+     Settings
+     {
+@@ -66,9 +66,9 @@
+         active          1
+         compression     5
+         script          setup_osl
+-        downloadname    LibreOffice_{productversion}_{os}_install_{languages}
+-        langpackdownloadname    LibreOffice_{productversion}_languagepack_{os}_install_{languages}
+-        helppackdownloadname    LibreOffice_{productversion}_helppack_{os}_install_{languages}
++        downloadname    JazOffice_{productversion}_{os}_install_{languages}
++        langpackdownloadname    JazOffice_{productversion}_languagepack_{os}_install_{languages}
++        helppackdownloadname    JazOffice_{productversion}_helppack_{os}_install_{languages}
+         include         {installscriptdir},{customtargetpath}/readlicense_oo/readme,{customtargetpath}/sysui/{pkgtype},{customtargetpath}/setup_native,{filelistpath}/PackageSet,{filelistpath}/GeneratedPackage,{filelistpath}/Package,{filelistpath}/ExtensionPackage,{filelistpath}/CustomTarget/helpcontent2/help3xsl/filelists,{extensionsdir},{licensepath},{packinfopath}
+     }
+ }
+--- a/scp2/InstallModule_ooo.mk
++++ b/scp2/InstallModule_ooo.mk
+@@ -21,6 +21,7 @@
+ ))
+ 
+ $(eval $(call gb_InstallModule_define_if_set,scp2/ooo,\
++	ENABLE_CLI \
+ 	ENABLE_MACOSX_SANDBOX \
+ 	ENABLE_ONLINE_UPDATE \
+ 	MPL_SUBSET \
+--- a/scp2/InstallModule_ure.mk
++++ b/scp2/InstallModule_ure.mk
+@@ -12,6 +12,7 @@
+ $(eval $(call gb_InstallModule_use_auto_install_libs,scp2/ure,ure))
+ 
+ $(eval $(call gb_InstallModule_define_if_set,scp2/ure,\
++	ENABLE_CLI \
+ 	ENABLE_MACOSX_SANDBOX \
+ ))
+ 
+--- a/scp2/source/ooo/file_library_ooo.scp
++++ b/scp2/source/ooo/file_library_ooo.scp
+@@ -26,7 +26,8 @@
+  ************************************************************************/
+ #include "macros.inc"
+ 
+-#if defined _MSC_VER && ! defined _ARM64_
++// Jaz Office: the CLI (.NET) UNO bridge is only packaged when it is built (--disable-cli)
++#if defined _MSC_VER && ! defined _ARM64_ && defined ENABLE_CLI
+ 
+ File gid_File_Lib_Cli_Oootypes_Assembly
+     TXT_FILE_BODY;
+--- a/scp2/source/ooo/ure.scp
++++ b/scp2/source/ooo/ure.scp
+@@ -29,7 +29,8 @@
+ 
+ // Private Dynamic Libraries:
+ 
+-#if defined _MSC_VER && ! defined _ARM64_
++// Jaz Office: the CLI (.NET) UNO bridge is only packaged when it is built (--disable-cli)
++#if defined _MSC_VER && ! defined _ARM64_ && defined ENABLE_CLI
+ File gid_File_Dl_Cli_Ure_Assembly
+     TXT_FILE_BODY;
+     Styles = (PACKED, ASSEMBLY);
+--- a/solenv/bin/modules/installer/windows/msiglobal.pm
++++ b/solenv/bin/modules/installer/windows/msiglobal.pm
+@@ -941,7 +941,9 @@
+                 # Calculating new GUID with the help of the component name.
+ 
+                 if ( ! exists($allvariables->{'PRODUCTVERSION'}) ) { installer::exiter::exit_program("ERROR: Could not find variable \"PRODUCTVERSION\" (required value for GUID creation)!", "set_uuid_into_component_table"); }
+-                my $sourcestring = $componentname . "_" . $allvariables->{'PRODUCTVERSION'};
++                # Jaz Office: the product name is part of the GUID, so that components never collide
++                # with a LibreOffice of the same version installed on the same computer
++                my $sourcestring = $allvariables->{'PRODUCTNAME'} . "_" . $componentname . "_" . $allvariables->{'PRODUCTVERSION'};
+                 $uuid = calculate_guid($sourcestring);
+                 $counter++;
+ 

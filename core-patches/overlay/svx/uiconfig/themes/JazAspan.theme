@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Aspan">
+    <theme-colors name="Jaz Aspan">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#10263B" />
+        <color name="light2" color="#E9EEF2" />
+        <color name="accent1" color="#1E6FB8" />
+        <color name="accent2" color="#2BA8D8" />
+        <color name="accent3" color="#F2B705" />
+        <color name="accent4" color="#3BA776" />
+        <color name="accent5" color="#E4572E" />
+        <color name="accent6" color="#6C5CE7" />
+        <color name="hyperlink" color="#1E6FB8" />
+        <color name="followed-hyperlink" color="#6C5CE7" />
+    </theme-colors>
+</theme>

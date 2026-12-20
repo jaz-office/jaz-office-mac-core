@@ -1,0 +1,91 @@
+Jaz Office 0098: "Screenshot" - a small icon on the quick access bar (scissors like Lightshot)
+
+Asylbek, 08.12.2026 (item 13): "scissors for screenshots with arrows, like Lightshot; a small icon at the top".
+- The quick access bar of the ribbon (left of the tabs, after Undo / Redo) of Matin, Keste, Korme and Syzba:
+  vnd.jaz.tools:screenshot. The command is jaz-settings (jaz_shot.py, 0.32.0): the Jaz window is minimized,
+  jazpdf.exe --shot (modules\pdf\app\jazshot.cpp) takes the whole screen; the person selects an area, draws
+  arrows, lines, rectangles, the marker, text; Ctrl+C copies, Ctrl+S saves PNG, Enter inserts the picture
+  into the document; then the Jaz window comes back.
+- Icon: links.txt of Sukapura (Jaz default) and Colibre with their dark variants map cmd/*screenshot.png
+  (the image name LibreOffice derives from vnd.jaz.tools:screenshot) to the crop corners of the theme.
+- The label of the button comes from jaz-settings Commands.xcu (ru, kk, en).
+
+--- a/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
++++ b/sw/uiconfig/swriter/toolbar/notebookbarshortcuts.xml
+@@ -13,5 +13,6 @@
+   <toolbar:toolbaritem xlink:href=".uno:Save"/>
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:screenshot"/>
+   <toolbar:toolbaritem xlink:href=".uno:Print"/>
+ </toolbar:toolbar>
+--- a/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
++++ b/sc/uiconfig/scalc/toolbar/notebookbarshortcuts.xml
+@@ -13,5 +13,6 @@
+   <toolbar:toolbaritem xlink:href=".uno:Save"/>
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:screenshot"/>
+   <toolbar:toolbaritem xlink:href=".uno:Print"/>
+ </toolbar:toolbar>
+--- a/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
++++ b/sd/uiconfig/simpress/toolbar/notebookbarshortcuts.xml
+@@ -13,5 +13,6 @@
+   <toolbar:toolbaritem xlink:href=".uno:Save"/>
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:screenshot"/>
+   <toolbar:toolbaritem xlink:href=".uno:Presentation"/>
+ </toolbar:toolbar>
+--- a/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
++++ b/sd/uiconfig/sdraw/toolbar/notebookbarshortcuts.xml
+@@ -13,4 +13,5 @@
+   <toolbar:toolbaritem xlink:href=".uno:Save"/>
+   <toolbar:toolbaritem xlink:href=".uno:Undo"/>
+   <toolbar:toolbaritem xlink:href=".uno:Redo"/>
++  <toolbar:toolbaritem xlink:href="vnd.jaz.tools:screenshot"/>
+ </toolbar:toolbar>
+--- a/icon-themes/sukapura/links.txt
++++ b/icon-themes/sukapura/links.txt
+@@ -2853,3 +2853,8 @@
+ cmd/32/reuse.png cmd/32/duplicateslide.png
+ cmd/lc_reuse.png cmd/lc_duplicateslide.png
+ cmd/sc_reuse.png cmd/sc_duplicateslide.png
++
++# Jaz Office 0098: Screenshot (vnd.jaz.tools:screenshot) - quick access bar of the ribbon, the crop corners
++cmd/32/screenshot.png cmd/32/crop.png
++cmd/lc_screenshot.png cmd/lc_crop.png
++cmd/sc_screenshot.png cmd/sc_crop.png
+--- a/icon-themes/sukapura_dark/links.txt
++++ b/icon-themes/sukapura_dark/links.txt
+@@ -2843,3 +2843,8 @@
+ cmd/32/reuse.png cmd/32/duplicateslide.png
+ cmd/lc_reuse.png cmd/lc_duplicateslide.png
+ cmd/sc_reuse.png cmd/sc_duplicateslide.png
++
++# Jaz Office 0098: Screenshot (vnd.jaz.tools:screenshot) - quick access bar of the ribbon, the crop corners
++cmd/32/screenshot.png cmd/32/crop.png
++cmd/lc_screenshot.png cmd/lc_crop.png
++cmd/sc_screenshot.png cmd/sc_crop.png
+--- a/icon-themes/colibre/links.txt
++++ b/icon-themes/colibre/links.txt
+@@ -2833,3 +2833,8 @@
+ cmd/32/reuse.png cmd/32/duplicateslide.png
+ cmd/lc_reuse.png cmd/lc_duplicateslide.png
+ cmd/sc_reuse.png cmd/sc_duplicateslide.png
++
++# Jaz Office 0098: Screenshot (vnd.jaz.tools:screenshot) - quick access bar of the ribbon, the crop corners
++cmd/32/screenshot.png cmd/32/crop.png
++cmd/lc_screenshot.png cmd/lc_crop.png
++cmd/sc_screenshot.png cmd/sc_crop.png
+--- a/icon-themes/colibre_dark/links.txt
++++ b/icon-themes/colibre_dark/links.txt
+@@ -2818,3 +2818,8 @@
+ cmd/32/reuse.png cmd/32/duplicateslide.png
+ cmd/lc_reuse.png cmd/lc_duplicateslide.png
+ cmd/sc_reuse.png cmd/sc_duplicateslide.png
++
++# Jaz Office 0098: Screenshot (vnd.jaz.tools:screenshot) - quick access bar of the ribbon, the crop corners
++cmd/32/screenshot.png cmd/32/crop.png
++cmd/lc_screenshot.png cmd/lc_crop.png
++cmd/sc_screenshot.png cmd/sc_crop.png

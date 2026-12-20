@@ -1,0 +1,23 @@
+Jaz Office 0061: Help - License Information shows the libexttextcat license again
+
+libexttextcat (language guessing: program\guesslanglo.dll and the share\fingerprint files) is built and installed
+(BUILD_TYPE has LIBEXTTEXTCAT), but its section in readlicense_oo/license/license.xml is marked
+class="LIBEXTTEXTCAT_DATA". license_html.xsl and license_plain_text.xsl keep a section only when its class is found
+in BUILD_TYPE, OS or the themes, and "LIBEXTTEXTCAT_DATA" is not, so LICENSE.html and license.txt had no
+libexttextcat notice. Its license (BSD 3-clause, WiseGuys Internet B.V.) says: "Redistribution in binary form must
+reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation".
+The class becomes "LIBEXTTEXTCAT". Found 01.12.2026 by checking the license inventory (sheet "Licenses" of the project journal) against
+BUILD_TYPE and the built LICENSE (tools\license-check\check_license_sections.py). Applies after 0023 and 0055
+(same file). File: readlicense_oo/license/license.xml
+
+--- a/readlicense_oo/license/license.xml
++++ b/readlicense_oo/license/license.xml
+@@ -857,7 +857,7 @@
+         by the terms of the license below:</p>
+         <p><a href="#a__MPL_version_2">Jump to MPL Version 2.0</a></p>
+     </div>
+-    <div class="LIBEXTTEXTCAT_DATA" >
++    <div class="LIBEXTTEXTCAT" >
+         <h2>libexttextcat</h2>
+         <p>The following software may be included in this product: libexttextcat. Use of any of this software is
+         governed by the terms of the license below:</p>

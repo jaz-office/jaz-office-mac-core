@@ -1,0 +1,191 @@
+Jaz Office 0045: Keste "Formulas" tab - functions by category, like Excel (Plan #82, "Testing" #7)
+
+The Function Library group of the Calc notebookbar Functions tab (renamed "Formulas" in Russian and Kazakh by
+build/core/jaz-names.ps1) gets two rows of drop-down buttons, as in Excel's Formulas tab:
+  Financial, Logical, Text, Date & Time            (vnd.jaz.tools:fnfin, fnlogic, fntext, fndate)
+  Lookup & Reference, Math & Trig, More Functions, For Kazakhstan   (fnref, fnmath, fnmore, fnkz)
+Each button is the standard GenericPopupToolbarController (jaz-settings config/FuncControllers.xcu, no Value -
+drop-down only); the list is kz.jazoffice.FuncMenu from jaz-settings 0.7.0 (python/pythonpath/jaz_funcs.py):
+the program's own functions of that category (css.sheet.FunctionDescriptions, in the UI language, add-ins
+included), "More Functions" has Statistical / Engineering and Add-ins / Information / Database submenus,
+"For Kazakhstan" lists the jaz-functions add-in (SUMINWORDS, IIN/BIN checks...). Choosing a function runs
+.uno:InsertFunction (FunctionName + FunctionCategory): "=PMT(Rate; NPer; PV" in the cell with the first
+argument selected and the argument tip, or the function at the cursor if a formula is being edited.
+The last item of every list is "Insert Function..." (.uno:FunctionDialog).
+The group label now spans the new column; the separator moves one column right.
+Labels and tooltips (ru/kk/en) come from jaz-settings config/Commands.xcu.
+
+UI sanitizer: the new buttons take their label from the command (button-no-label lines in
+solenv/sanitizers/ui/modules/scalc.suppr).
+
+Files: sc/uiconfig/scalc/ui/notebookbar.ui, solenv/sanitizers/ui/modules/scalc.suppr
+
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -7143,7 +7143,7 @@
+                     <property name="valign">center</property>
+                     <property name="vexpand">True</property>
+                     <child>
+-                      <!-- n-columns=4 n-rows=3 -->
++                      <!-- n-columns=6 n-rows=3 -->
+                       <object class="GtkGrid" id="gdFunctionsLibrary">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+@@ -7195,7 +7195,7 @@
+                           <packing>
+                             <property name="left-attach">0</property>
+                             <property name="top-attach">2</property>
+-                            <property name="width">4</property>
++                            <property name="width">5</property>
+                           </packing>
+                         </child>
+                         <child>
+@@ -7303,13 +7303,133 @@
+                           </packing>
+                         </child>
+                         <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFunctionsJazCategories1">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsFin">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fnfin</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsLogic">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fnlogic</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsText">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fntext</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsDate">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fndate</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                          </packing>
++                        </child>
++                        <child>
++                          <object class="sfxlo-NotebookbarToolBox" id="bxFunctionsJazCategories2">
++                            <property name="visible">True</property>
++                            <property name="can-focus">False</property>
++                            <property name="toolbar-style">both-horiz</property>
++                            <property name="show-arrow">False</property>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsRef">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fnref</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsMath">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fnmath</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsMore">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fnmore</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                            <child>
++                              <object class="GtkToolButton" id="jazFunctionsKz">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:fnkz</property>
++                                <property name="use-underline">True</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">False</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">1</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="GtkSeparator">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+                             <property name="orientation">vertical</property>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">3</property>
+                           </packing>
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -791,3 +791,11 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazToolsKzFonts'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazToolsPasteMode'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsFin'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsLogic'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsText'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsDate'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsRef'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsMath'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsMore'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsKz'] button-no-label

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Jaz Kaspi">
+    <theme-colors name="Jaz Kaspi">
+        <color name="dark1" color="#000000" />
+        <color name="light1" color="#FFFFFF" />
+        <color name="dark2" color="#12355B" />
+        <color name="light2" color="#F2EFE9" />
+        <color name="accent1" color="#1F6E8C" />
+        <color name="accent2" color="#0E8388" />
+        <color name="accent3" color="#E9B872" />
+        <color name="accent4" color="#D7263D" />
+        <color name="accent5" color="#5B8C5A" />
+        <color name="accent6" color="#3E517A" />
+        <color name="hyperlink" color="#1F6E8C" />
+        <color name="followed-hyperlink" color="#3E517A" />
+    </theme-colors>
+</theme>

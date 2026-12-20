@@ -1,0 +1,113 @@
+Jaz Office: Watermark button on the Keste and Korme ribbons (Layout tab)
+
+Keste: Page Layout tab, after Fit: big button "Watermark" (vnd.jaz.tools:watermark),
+Page Style / Header & Footer and AutoFormat move one column right.
+Korme: Layout tab, Slide group: third button "Watermark" after Header and Footer.
+The button is a drop-down list of ready-made watermarks (Confidential, Sample, Draft,
+Copy... in Russian and Kazakh, Custom, Remove) - GenericPopupToolbarController plus
+kz.jazoffice.WatermarkMenu from the jaz-settings extension (config/WatermarkControllers.xcu).
+Icon - the standard cmd/lc_watermark.png. Matin already has .uno:Watermark on the Layout
+tab; jaz-settings turns it into a split button with the same list.
+Applies on top of 0046.
+
+--- a/sc/uiconfig/scalc/ui/notebookbar.ui
++++ b/sc/uiconfig/scalc/ui/notebookbar.ui
+@@ -5387,6 +5387,35 @@
+                           </packing>
+                         </child>
+                         <child>
++                          <!-- Jaz: «Подложка ▾» — список готовых надписей (jaz-settings: jaz_watermark.py) -->
++                          <object class="sfxlo-NotebookbarToolBox" id="bxLayoutJazWatermark">
++                            <property name="visible">True</property>
++                            <property name="can-focus">True</property>
++                            <property name="valign">center</property>
++                            <property name="vexpand">True</property>
++                            <property name="toolbar-style">both</property>
++                            <property name="show-arrow">False</property>
++                            <property name="icon_size">3</property>
++                            <child>
++                              <object class="GtkToolButton" id="btnLayoutJazWatermark">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:watermark</property>
++                                <property name="icon-name">cmd/lc_watermark.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
++                          </object>
++                          <packing>
++                            <property name="left-attach">4</property>
++                            <property name="top-attach">0</property>
++                            <property name="height">2</property>
++                          </packing>
++                        </child>
++                        <child>
+                           <object class="sfxlo-NotebookbarToolBox" id="bxLayoutPageFormatDialog">
+                             <property name="visible">True</property>
+                             <property name="can-focus">True</property>
+@@ -5409,7 +5438,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">0</property>
+                           </packing>
+                         </child>
+@@ -5436,7 +5465,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">4</property>
++                            <property name="left-attach">5</property>
+                             <property name="top-attach">1</property>
+                           </packing>
+                         </child>
+@@ -5462,7 +5491,7 @@
+                             </child>
+                           </object>
+                           <packing>
+-                            <property name="left-attach">5</property>
++                            <property name="left-attach">6</property>
+                             <property name="top-attach">0</property>
+                             <property name="height">2</property>
+                           </packing>
+--- a/sd/uiconfig/simpress/ui/notebookbar.ui
++++ b/sd/uiconfig/simpress/ui/notebookbar.ui
+@@ -5214,6 +5214,19 @@
+                                 <property name="homogeneous">True</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <!-- Jaz: «Подложка ▾» — надпись на всех слайдах (jaz-settings: jaz_watermark.py) -->
++                              <object class="GtkToolButton" id="btnLayoutJazWatermark">
++                                <property name="visible">True</property>
++                                <property name="can-focus">False</property>
++                                <property name="action-name">vnd.jaz.tools:watermark</property>
++                                <property name="icon-name">cmd/lc_watermark.png</property>
++                              </object>
++                              <packing>
++                                <property name="expand">False</property>
++                                <property name="homogeneous">True</property>
++                              </packing>
++                            </child>
+                           </object>
+                           <packing>
+                             <property name="left-attach">0</property>
+--- a/solenv/sanitizers/ui/modules/scalc.suppr
++++ b/solenv/sanitizers/ui/modules/scalc.suppr
+@@ -800,3 +800,4 @@
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsMath'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsMore'] button-no-label
+ sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='jazFunctionsKz'] button-no-label
++sc/uiconfig/scalc/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutJazWatermark'] button-no-label
+--- a/solenv/sanitizers/ui/modules/simpress.suppr
++++ b/solenv/sanitizers/ui/modules/simpress.suppr
+@@ -668,3 +668,4 @@
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnHomePresentationLayout'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazInsertReuseSlides'] button-no-label
+ sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='jazReviewPassword'] button-no-label
++sd/uiconfig/simpress/ui/notebookbar.ui://GtkToolButton[@id='btnLayoutJazWatermark'] button-no-label

@@ -1,0 +1,398 @@
+Jaz Office 0076: context menus like Microsoft Word, Excel and PowerPoint (Matin, Keste, Korme)
+
+Asylbek, 03.12.2026 (item 4): "let the context menu be like in Word; in Keste - like Excel, and so on". The order and
+the set of the items follow Microsoft Office (an order of menu items is not protected; the icons stay LibreOffice's):
+- Matin, text (sw popupmenu/text.xml): Cut, Copy, Paste, "Paste Options" > (Paste and Match Formatting - the Jaz
+  command Ctrl+Shift+V, Unformatted Text, Paste Special...); the items of a field, index, footnote, content control
+  (hidden elsewhere, as before); Character..., Paragraph..., List >; Synonyms >, Hyperlink... and the link items,
+  Insert Comment; the tracked changes. Left out: the paintbrush, Clear Direct Formatting, the character and
+  paragraph style lists, Page Style... (Word has them on the ribbon, not in the context menu).
+- Keste, cell (sc popupmenu/cell.xml): Cut, Copy, Paste, "Paste Options" > (Paste and Match Formatting, Values Only,
+  Formula Only, Text Only, Unformatted, Transposed), Paste Special...; Insert..., Delete..., Clear Contents (at once,
+  like Excel, instead of the dialog); "Filter" > (AutoFilter, Clear Filter, Reset Filter, Standard Filter...),
+  "Sort" > (Ascending, Descending, Sort...); comments; Format Cells..., Selection List, Define Name, Hyperlink...;
+  then merge/split, validity, conditional formatting and sparklines. Left out: paintbrush, Clear Direct Formatting
+  and the cell styles list (on the ribbon).
+- Korme, slide (sd popupmenu/page.xml): Cut, Copy, Paste, "Paste Options" >; Layout >, Slide Properties...,
+  Slide Transition; Rulers, Grid and Helplines >, Snap Guides >; Insert Comment; then navigation, moving the slide,
+  Save Background Image, Change Slide Master. Text in a shape (drawtext.xml): the paste options, Character,
+  Paragraph, Bullets and Numbering; Synonyms, Hyperlink; Text Attributes, styles; Insert Comment.
+- New labels for the submenus .uno:JazPasteOptionsMenu, .uno:JazFilterMenu, .uno:JazSortMenu (GenericCommands.xcu,
+  English); the Russian and Kazakh names - jaz-settings 0.14.0, config/Commands.xcu ("Параметры вставки",
+  "Фильтр", "Сортировка"; "Кірістіру параметрлері", "Сүзгі", "Сұрыптау").
+Checked by Claude in LibreOffice 26.2 with the menus in a user profile and jaz-settings 0.14.0: right click in Writer
+text, a Calc cell and an Impress slide - the menus as above, labels from the extension.
+
+Files: sw/uiconfig/swriter/popupmenu/text.xml, sc/uiconfig/scalc/popupmenu/cell.xml,
+sd/uiconfig/simpress/popupmenu/page.xml, sd/uiconfig/simpress/popupmenu/drawtext.xml,
+officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu
+
+diff -ruN a/officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu b/officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu
+--- a/officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu
++++ b/officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu
+@@ -7150,6 +7150,32 @@
+           <value>1</value>
+         </prop>
+       </node>
++      <!-- Jaz Office 0076: submenus of the context menus ordered like Microsoft Word, Excel and PowerPoint;
++           the Russian and Kazakh names come from the extension jaz-settings (config/Commands.xcu) -->
++      <node oor:name=".uno:JazPasteOptionsMenu" oor:op="replace">
++        <prop oor:name="Label" oor:type="xs:string">
++          <value xml:lang="en-US">Paste ~Options</value>
++        </prop>
++        <prop oor:name="Properties" oor:type="xs:int">
++          <value>1</value>
++        </prop>
++      </node>
++      <node oor:name=".uno:JazFilterMenu" oor:op="replace">
++        <prop oor:name="Label" oor:type="xs:string">
++          <value xml:lang="en-US">~Filter</value>
++        </prop>
++        <prop oor:name="Properties" oor:type="xs:int">
++          <value>1</value>
++        </prop>
++      </node>
++      <node oor:name=".uno:JazSortMenu" oor:op="replace">
++        <prop oor:name="Label" oor:type="xs:string">
++          <value xml:lang="en-US">S~ort</value>
++        </prop>
++        <prop oor:name="Properties" oor:type="xs:int">
++          <value>1</value>
++        </prop>
++      </node>
+       <node oor:name=".uno:StyleMenu" oor:op="replace">
+         <prop oor:name="Label" oor:type="xs:string">
+           <value xml:lang="en-US">St~yle</value>
+diff -ruN a/sc/uiconfig/scalc/popupmenu/cell.xml b/sc/uiconfig/scalc/popupmenu/cell.xml
+--- a/sc/uiconfig/scalc/popupmenu/cell.xml
++++ b/sc/uiconfig/scalc/popupmenu/cell.xml
+@@ -7,54 +7,46 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+  *
+ -->
++<!-- Jaz Office 0076: the context menu of a cell in Keste is ordered like in Microsoft Excel (request 03.12.2026):
++     cut, copy, paste, the paste options, Paste Special; Insert, Delete, Clear Contents; Filter, Sort; New Comment;
++     Format Cells, the drop-down list, Define Name, Link. The items that work only in some cells (merged cells,
++     comments, validity, conditional formatting, sparklines) are hidden elsewhere, as before. -->
+ <menu:menupopup xmlns:menu="http://openoffice.org/2001/menu">
+   <menu:menuitem menu:id=".uno:Cut"/>
+   <menu:menuitem menu:id=".uno:Copy"/>
+   <menu:menuitem menu:id=".uno:Paste"/>
+-  <menu:menu menu:id=".uno:PasteSpecialMenu">
++  <menu:menu menu:id=".uno:JazPasteOptionsMenu">
+     <menu:menupopup>
+-      <menu:menuitem menu:id=".uno:PasteUnformatted"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:PasteOnlyText"/>
++      <menu:menuitem menu:id="vnd.jaz.paste:keepformat"/>
+       <menu:menuitem menu:id=".uno:PasteOnlyValue"/>
+       <menu:menuitem menu:id=".uno:PasteOnlyFormula"/>
++      <menu:menuitem menu:id=".uno:PasteOnlyText"/>
++      <menu:menuitem menu:id=".uno:PasteUnformatted"/>
+       <menu:menuseparator/>
+       <menu:menuitem menu:id=".uno:PasteTransposed"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:PasteSpecial"/>
+     </menu:menupopup>
+   </menu:menu>
+-  <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:DataSelect"/>
+-  <menu:menuitem menu:id=".uno:CurrentValidation"/>
+-  <menu:menuitem menu:id=".uno:ClearAutoFilter"/>
+-  <menu:menuitem menu:id=".uno:DefineCurrentName"/>
++  <menu:menuitem menu:id=".uno:PasteSpecial"/>
+   <menu:menuseparator/>
+   <menu:menuitem menu:id=".uno:InsertCell"/>
+   <menu:menuitem menu:id=".uno:DeleteCell"/>
+-  <menu:menuitem menu:id=".uno:Delete"/>
+-  <menu:menuitem menu:id=".uno:MergeCells"/>
+-  <menu:menuitem menu:id=".uno:SplitCell"/>
++  <menu:menuitem menu:id=".uno:ClearContents"/>
+   <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:FormatPaintbrush"/>
+-  <menu:menuitem menu:id=".uno:ResetAttributes"/>
+-  <menu:menu menu:id=".uno:FormatStylesMenu" menu:style="text">
++  <menu:menu menu:id=".uno:JazFilterMenu">
+     <menu:menupopup>
+-      <menu:menuitem menu:id=".uno:EditStyle"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:DefaultCellStylesmenu" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:Accent1CellStyles" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:Accent2CellStyles" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:Accent3CellStyles" menu:style="radio"/>
++      <menu:menuitem menu:id=".uno:DataFilterAutoFilter"/>
++      <menu:menuitem menu:id=".uno:ClearAutoFilter"/>
++      <menu:menuitem menu:id=".uno:DataFilterRemoveFilter"/>
+       <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:BadCellStyles" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:ErrorCellStyles" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:GoodCellStyles" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:NeutralCellStyles" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:WarningCellStyles" menu:style="radio"/>
++      <menu:menuitem menu:id=".uno:DataFilterStandardFilter"/>
++    </menu:menupopup>
++  </menu:menu>
++  <menu:menu menu:id=".uno:JazSortMenu">
++    <menu:menupopup>
++      <menu:menuitem menu:id=".uno:SortAscending"/>
++      <menu:menuitem menu:id=".uno:SortDescending"/>
+       <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:FootnoteCellStyles" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:NoteCellStyles" menu:style="radio"/>
++      <menu:menuitem menu:id=".uno:DataSort"/>
+     </menu:menupopup>
+   </menu:menu>
+   <menu:menuseparator/>
+@@ -64,9 +56,15 @@
+   <menu:menuitem menu:id=".uno:ShowNote"/>
+   <menu:menuitem menu:id=".uno:HideNote"/>
+   <menu:menuseparator/>
+-  <menu:menu menu:id=".uno:FormatSparklineMenu" menu:style="text"/>
++  <menu:menuitem menu:id=".uno:FormatCellDialog"/>
++  <menu:menuitem menu:id=".uno:DataSelect"/>
++  <menu:menuitem menu:id=".uno:DefineCurrentName"/>
++  <menu:menuitem menu:id=".uno:HyperlinkDialog"/>
+   <menu:menuseparator/>
++  <menu:menuitem menu:id=".uno:MergeCells"/>
++  <menu:menuitem menu:id=".uno:SplitCell"/>
++  <menu:menuitem menu:id=".uno:CurrentValidation"/>
+   <menu:menuitem menu:id=".uno:CurrentConditionalFormatDialog"/>
+   <menu:menuitem menu:id=".uno:CurrentConditionalFormatManagerDialog"/>
+-  <menu:menuitem menu:id=".uno:FormatCellDialog"/>
++  <menu:menu menu:id=".uno:FormatSparklineMenu" menu:style="text"/>
+ </menu:menupopup>
+diff -ruN a/sd/uiconfig/simpress/popupmenu/drawtext.xml b/sd/uiconfig/simpress/popupmenu/drawtext.xml
+--- a/sd/uiconfig/simpress/popupmenu/drawtext.xml
++++ b/sd/uiconfig/simpress/popupmenu/drawtext.xml
+@@ -7,29 +7,31 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+  *
+ -->
++<!-- Jaz Office 0076: like the text of a shape in Microsoft PowerPoint: the paste options, then Font, Paragraph,
++     lists; synonyms and link; text and shape properties; new comment -->
+ <menu:menupopup xmlns:menu="http://openoffice.org/2001/menu">
+   <menu:menuitem menu:id=".uno:Cut"/>
+   <menu:menuitem menu:id=".uno:Copy"/>
+   <menu:menuitem menu:id=".uno:Paste"/>
+-  <menu:menu menu:id=".uno:PasteSpecialMenu">
++  <menu:menu menu:id=".uno:JazPasteOptionsMenu">
+     <menu:menupopup>
+       <menu:menuitem menu:id=".uno:PasteUnformatted"/>
+       <menu:menuitem menu:id=".uno:PasteSpecial"/>
+     </menu:menupopup>
+   </menu:menu>
+   <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:TextAttributes"/>
+   <menu:menuitem menu:id=".uno:FontDialog"/>
+   <menu:menuitem menu:id=".uno:ParagraphDialog"/>
+   <menu:menuitem menu:id=".uno:OutlineBullet"/>
+   <menu:menuseparator/>
++  <menu:menuitem menu:id=".uno:ThesaurusFromContext"/>
+   <menu:menuitem menu:id=".uno:InsertHyperlink"/>
+   <menu:menuitem menu:id=".uno:OpenHyperlinkOnCursor"/>
+   <menu:menuitem menu:id=".uno:EditHyperlink"/>
+   <menu:menuitem menu:id=".uno:CopyHyperlinkLocation"/>
+   <menu:menuitem menu:id=".uno:RemoveHyperlink"/>
+-  <menu:menuitem menu:id=".uno:ThesaurusFromContext"/>
+   <menu:menuseparator/>
++  <menu:menuitem menu:id=".uno:TextAttributes"/>
+   <menu:menuitem menu:id=".uno:SetDefault"/>
+   <menu:menuitem menu:id=".uno:EditStyle"/>
+   <menu:menuseparator/>
+diff -ruN a/sd/uiconfig/simpress/popupmenu/page.xml b/sd/uiconfig/simpress/popupmenu/page.xml
+--- a/sd/uiconfig/simpress/popupmenu/page.xml
++++ b/sd/uiconfig/simpress/popupmenu/page.xml
+@@ -7,34 +7,18 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+  *
+ -->
++<!-- Jaz Office 0076: the context menu of a slide in Korme is ordered like in Microsoft PowerPoint (request 03.12.2026):
++     cut, copy, paste; Layout; the slide properties (background); ruler, grid and guides; new comment; then the rest. -->
+ <menu:menupopup xmlns:menu="http://openoffice.org/2001/menu">
+   <menu:menuitem menu:id=".uno:Cut"/>
+   <menu:menuitem menu:id=".uno:Copy"/>
+   <menu:menuitem menu:id=".uno:Paste"/>
+-  <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:ShowRuler"/>
+-  <menu:menu menu:id=".uno:GridMenu">
++  <menu:menu menu:id=".uno:JazPasteOptionsMenu">
+     <menu:menupopup>
+-      <menu:menuitem menu:id=".uno:GridVisible"/>
+-      <menu:menuitem menu:id=".uno:GridUse"/>
+-      <menu:menuitem menu:id=".uno:GridFront"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:HelplinesMove"/>
+-    </menu:menupopup>
+-  </menu:menu>
+-  <menu:menu menu:id=".uno:SnapLinesMenu" menu:style="text">
+-    <menu:menupopup>
+-      <menu:menuitem menu:id=".uno:HelplinesVisible"/>
+-      <menu:menuitem menu:id=".uno:HelplinesFront"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:GridUse"/>
+-      <menu:menuitem menu:id=".uno:HelplinesUse"/>
+-      <menu:menuitem menu:id=".uno:SnapFrame"/>
+-      <menu:menuitem menu:id=".uno:SnapPoints"/>
+-      <menu:menuitem menu:id=".uno:SnapBorder"/>
++      <menu:menuitem menu:id=".uno:PasteUnformatted"/>
++      <menu:menuitem menu:id=".uno:PasteSpecial"/>
+     </menu:menupopup>
+   </menu:menu>
+-  <menu:menuitem menu:id=".uno:CapturePoint"/>
+   <menu:menuseparator/>
+   <menu:menu menu:id=".uno:SlideLayoutMenu">
+     <menu:menupopup>
+@@ -58,6 +42,35 @@
+       <menu:menuitem menu:id=".uno:AssignLayout?WhatLayout:long=30"/>
+     </menu:menupopup>
+   </menu:menu>
++  <menu:menuitem menu:id=".uno:SlideSetup"/>
++  <menu:menuitem menu:id=".uno:SlideChangeWindow"/>
++  <menu:menuseparator/>
++  <menu:menuitem menu:id=".uno:ShowRuler"/>
++  <menu:menu menu:id=".uno:GridMenu">
++    <menu:menupopup>
++      <menu:menuitem menu:id=".uno:GridVisible"/>
++      <menu:menuitem menu:id=".uno:GridUse"/>
++      <menu:menuitem menu:id=".uno:GridFront"/>
++      <menu:menuseparator/>
++      <menu:menuitem menu:id=".uno:HelplinesMove"/>
++    </menu:menupopup>
++  </menu:menu>
++  <menu:menu menu:id=".uno:SnapLinesMenu" menu:style="text">
++    <menu:menupopup>
++      <menu:menuitem menu:id=".uno:HelplinesVisible"/>
++      <menu:menuitem menu:id=".uno:HelplinesFront"/>
++      <menu:menuseparator/>
++      <menu:menuitem menu:id=".uno:GridUse"/>
++      <menu:menuitem menu:id=".uno:HelplinesUse"/>
++      <menu:menuitem menu:id=".uno:SnapFrame"/>
++      <menu:menuitem menu:id=".uno:SnapPoints"/>
++      <menu:menuitem menu:id=".uno:SnapBorder"/>
++    </menu:menupopup>
++  </menu:menu>
++  <menu:menuitem menu:id=".uno:CapturePoint"/>
++  <menu:menuseparator/>
++  <menu:menuitem menu:id=".uno:InsertAnnotation"/>
++  <menu:menuseparator/>
+   <menu:menu menu:id=".uno:NavigateMenu" menu:style="text">
+     <menu:menupopup>
+       <menu:menuitem menu:id=".uno:FirstSlide"/>
+@@ -76,7 +89,4 @@
+   </menu:menu>
+   <menu:menuitem menu:id=".uno:SaveBackground"/>
+   <menu:menuitem menu:id=".uno:PresentationLayout"/>
+-  <menu:menuitem menu:id=".uno:SlideChangeWindow"/>
+-  <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:SlideSetup"/>
+ </menu:menupopup>
+diff -ruN a/sw/uiconfig/swriter/popupmenu/text.xml b/sw/uiconfig/swriter/popupmenu/text.xml
+--- a/sw/uiconfig/swriter/popupmenu/text.xml
++++ b/sw/uiconfig/swriter/popupmenu/text.xml
+@@ -7,59 +7,39 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+  *
+ -->
++<!-- Jaz Office 0076: the context menu of the text in Matin is ordered like in Microsoft Word (request 03.12.2026):
++     cut, copy, paste and the paste options; Font, Paragraph, lists; synonyms, link, new comment. The items that work
++     only at a field, index, footnote, content control, link or tracked change are hidden elsewhere, as before. -->
+ <menu:menupopup xmlns:menu="http://openoffice.org/2001/menu">
+-  <menu:menuitem menu:id=".uno:NoBreak"/>
+-  <menu:menuseparator/>
+   <menu:menuitem menu:id=".uno:Cut"/>
+   <menu:menuitem menu:id=".uno:Copy"/>
+   <menu:menuitem menu:id=".uno:Paste"/>
+-  <menu:menu menu:id=".uno:PasteSpecialMenu">
++  <menu:menu menu:id=".uno:JazPasteOptionsMenu">
+     <menu:menupopup>
++      <menu:menuitem menu:id="vnd.jaz.paste:keepformat"/>
+       <menu:menuitem menu:id=".uno:PasteUnformatted"/>
++      <menu:menuseparator/>
+       <menu:menuitem menu:id=".uno:PasteSpecial"/>
+     </menu:menupopup>
+   </menu:menu>
+   <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:UpdateCurIndex"/>
+-  <menu:menuitem menu:id=".uno:EditCurIndex"/>
+-  <menu:menuitem menu:id=".uno:RemoveTableOf"/>
+-  <menu:menuseparator/>
+   <menu:menuitem menu:id=".uno:UpdateSelectedField" menu:style="text"/>
+   <menu:menuitem menu:id=".uno:ConvertSelectedField" menu:style="text"/>
+   <menu:menuitem menu:id=".uno:FieldDialog"/>
++  <menu:menuitem menu:id=".uno:UpdateCurIndex"/>
++  <menu:menuitem menu:id=".uno:EditCurIndex"/>
++  <menu:menuitem menu:id=".uno:RemoveTableOf"/>
+   <menu:menuitem menu:id=".uno:ContentControlProperties" menu:style="text"/>
+   <menu:menuitem menu:id=".uno:DeleteContentControl"/>
+   <menu:menuitem menu:id=".uno:EditFootnote" menu:style="text"/>
++  <menu:menuitem menu:id=".uno:CurrentFootnoteDialog"/>
+   <menu:menuitem menu:id=".uno:IndexEntryDialog" menu:style="text"/>
+   <menu:menuitem menu:id=".uno:AuthoritiesEntryDialog" menu:style="text"/>
++  <menu:menuitem menu:id=".uno:EditCurrentRegion"/>
++  <menu:menuitem menu:id=".uno:NoBreak"/>
+   <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:FormatPaintbrush"/>
+-  <menu:menuitem menu:id=".uno:ResetAttributes"/>
+-  <menu:menu menu:id=".uno:CharacterMenu">
+-    <menu:menupopup>
+-      <menu:menuitem menu:id=".uno:FontDialog"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:DefaultCharStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:EmphasisCharStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:StrongEmphasisCharStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:QuoteCharStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:SourceCharStyle" menu:style="radio"/>
+-    </menu:menupopup>
+-  </menu:menu>
+-  <menu:menu menu:id=".uno:ParagraphMenu">
+-    <menu:menupopup>
+-      <menu:menuitem menu:id=".uno:ParagraphDialog"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:TextBodyParaStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:Heading1ParaStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:Heading2ParaStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:Heading3ParaStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:QuotationsParStyle" menu:style="radio"/>
+-      <menu:menuitem menu:id=".uno:PreformattedParaStyle" menu:style="radio"/>
+-      <menu:menuseparator/>
+-      <menu:menuitem menu:id=".uno:EditStyle"/>
+-    </menu:menupopup>
+-  </menu:menu>
++  <menu:menuitem menu:id=".uno:FontDialog"/>
++  <menu:menuitem menu:id=".uno:ParagraphDialog"/>
+   <menu:menu menu:id=".uno:NumberingMenu">
+     <menu:menupopup>
+       <menu:menuitem menu:id=".uno:OutlineBullet"/>
+@@ -80,24 +60,19 @@
+     </menu:menupopup>
+   </menu:menu>
+   <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:InsertAnnotation"/>
+-  <menu:menuitem menu:id=".uno:AcceptTrackedChange"/>
+-  <menu:menuitem menu:id=".uno:RejectTrackedChange"/>
+-  <menu:menuitem menu:id=".uno:ReinstateTrackedChange" menu:style="text"/>
+-  <menu:menuitem menu:id=".uno:NextTrackedChange"/>
+-  <menu:menuitem menu:id=".uno:PreviousTrackedChange"/>
+-  <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:InsertHyperlink"/>
++  <menu:menuitem menu:id=".uno:ThesaurusFromContext"/>
++  <menu:menuitem menu:id=".uno:HyperlinkDialog"/>
+   <menu:menuitem menu:id=".uno:OpenHyperlinkOnCursor"/>
+   <menu:menuitem menu:id=".uno:EditHyperlink"/>
+   <menu:menuitem menu:id=".uno:CopyHyperlinkLocation"/>
+   <menu:menuitem menu:id=".uno:RemoveHyperlink"/>
+   <menu:menuitem menu:id=".uno:OpenLocalURL"/>
+   <menu:menuitem menu:id=".uno:OpenSmartTagMenuOnCursor"/>
+-  <menu:menuitem menu:id=".uno:ThesaurusFromContext"/>
+-  <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:CurrentFootnoteDialog"/>
+-  <menu:menuitem menu:id=".uno:EditCurrentRegion"/>
++  <menu:menuitem menu:id=".uno:InsertAnnotation"/>
+   <menu:menuseparator/>
+-  <menu:menuitem menu:id=".uno:PageDialog"/>
++  <menu:menuitem menu:id=".uno:AcceptTrackedChange"/>
++  <menu:menuitem menu:id=".uno:RejectTrackedChange"/>
++  <menu:menuitem menu:id=".uno:ReinstateTrackedChange" menu:style="text"/>
++  <menu:menuitem menu:id=".uno:NextTrackedChange"/>
++  <menu:menuitem menu:id=".uno:PreviousTrackedChange"/>
+ </menu:menupopup>

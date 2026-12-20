@@ -1,0 +1,28 @@
+# Jaz Office для macOS: параметры сборки ядра (LibreOffice 26.8). Одна строка — один параметр.
+# Те же, что для Windows (build/core/autogen.input), без параметров Visual Studio и .NET.
+# @BRANDING@ заменяет prepare.sh на папку core-patches/branding.
+--with-product-name=Jaz Office
+--with-vendor=Jaz Office
+--with-branding=@BRANDING@
+--with-macosx-bundle-identifier=kz.jazoffice.app
+--enable-python=internal
+--without-lxml
+--enable-ccache
+--with-lang=ru kk
+--with-myspell-dicts
+--without-java
+--without-dotnet
+--with-help=html
+--disable-online-update
+--with-package-format=dmg
+--disable-breakpad
+--without-doxygen
+--enable-release-build
+# Коммерческая сборка (решение 16.11.2026, лист «Лицензии» журнала): только части под MPL 2.0 или свободнее.
+--enable-mpl-subset
+--disable-poppler
+--disable-postgresql-sdbc
+--disable-lotuswordpro
+--disable-lpsolve
+--disable-report-builder
+--with-theme=sukapura sukapura_dark sukapura_svg sukapura_dark_svg colibre colibre_dark colibre_svg colibre_dark_svg sifr sifr_dark sifr_svg sifr_dark_svg

@@ -1,0 +1,436 @@
+Jaz Office: мягкие поверхности (шаг Я.5).
+- заголовок окна (Windows 11) и строка меню в цвет ленты — одна сплошная «шапка», как в Microsoft Office
+  (цвет заголовка — vcl::jaz::SetCaptionColor в vcl/source/app/winscheduler.cxx, Windows-код библиотеки vcl)
+- выделение в деревьях и раскрывающихся списках — скруглённая «таблетка» с отступами, без пунктирной
+  рамки поверх выделенного пункта
+- выделение текста в документах без жёсткой обводки (Мәтін, правка ячейки в Кесте, текст в Көрме)
+- выделенные заголовки строк и столбцов в Кесте мягкие вместо ярко-синих
+- Центр запуска: документы — карточки со скруглёнными углами и лёгкой тенью; в тёмной теме цвета Центра
+  запуска берутся из темы
+В режиме высокой контрастности — как было.
+
+--- a/sc/source/ui/view/hdrcont.cxx
++++ b/sc/source/ui/view/hdrcont.cxx
+@@ -404,6 +404,9 @@
+ // Breeze Light (font color is white and not readable anymore)
+ #ifdef MACOSX
+                 aColor.Merge( rStyleSettings.GetFaceColor(), 80 );
++#elif defined _WIN32
++                // Jaz Office: soft selected row / column headers, the dark text stays readable
++                aColor.Merge( rStyleSettings.GetFaceColor(), 48 );
+ #endif
+                 rRenderContext.SetFillColor( aColor );
+                 rRenderContext.DrawRect( aFillRect );
+--- a/sfx2/source/control/recentdocsview.cxx
++++ b/sfx2/source/control/recentdocsview.cxx
+@@ -96,6 +96,12 @@
+ 
+     maFillColor = Color(ColorTransparency, officecfg::Office::Common::Help::StartCenter::StartCenterThumbnailsBackgroundColor::get());
+     maTextColor = Color(ColorTransparency, officecfg::Office::Common::Help::StartCenter::StartCenterThumbnailsTextColor::get());
++    // Jaz Office: the light Start Center colours of the configuration only in a light theme
++    if (rSettings.GetWindowColor().IsDark())
++    {
++        maFillColor = rSettings.GetWorkspaceColor();
++        maTextColor = rSettings.GetWindowTextColor();
++    }
+ 
+     maHighlightColor = rSettings.GetHighlightColor();
+     maHighlightTextColor = rSettings.GetHighlightTextColor();
+--- a/sfx2/source/control/templatedefaultview.cxx
++++ b/sfx2/source/control/templatedefaultview.cxx
+@@ -44,6 +44,12 @@
+     // startcenter specific settings
+     maFillColor = Color(ColorTransparency, officecfg::Office::Common::Help::StartCenter::StartCenterThumbnailsBackgroundColor::get());
+     maTextColor = Color(ColorTransparency, officecfg::Office::Common::Help::StartCenter::StartCenterThumbnailsTextColor::get());
++    // Jaz Office: the light Start Center colours of the configuration only in a light theme
++    if (rSettings.GetWindowColor().IsDark())
++    {
++        maFillColor = rSettings.GetWorkspaceColor();
++        maTextColor = rSettings.GetWindowTextColor();
++    }
+ 
+     maHighlightColor = rSettings.GetHighlightColor();
+     maHighlightTextColor = rSettings.GetHighlightTextColor();
+--- a/sfx2/source/control/thumbnailviewitem.cxx
++++ b/sfx2/source/control/thumbnailviewitem.cxx
+@@ -149,27 +149,42 @@
+ void ThumbnailViewItem::Paint (drawinglayer::processor2d::BaseProcessor2D *pProcessor,
+                                const ThumbnailItemAttributes *pAttrs)
+ {
+-    BColor aFillColor = pAttrs->aFillColor;
+-    drawinglayer::primitive2d::Primitive2DContainer aSeq(4);
+-    double fTransparence = 0.0;
+-
+-    // Draw background
+-    if( mbSelected && mbHover)
+-        aFillColor = pAttrs->aHighlightColor;
+-    else if (mbSelected || mbHover)
+-    {
+-        aFillColor = pAttrs->aHighlightColor;
+-        if (mbHover)
+-            fTransparence = pAttrs->fHighlightTransparence;
+-    }
+-
++    drawinglayer::primitive2d::Primitive2DContainer aSeq(6);
+     sal_uInt32 nPrimitive = 0;
++
++    // Jaz Office: every document is a soft card (rounded, with a light shadow);
++    // hovering and selection tint the card
++    const BColor& rBack = pAttrs->aFillColor;
++    const bool bDarkBack = rBack.luminance() < 0.5;
++    const BColor aCardColor = bDarkBack ? BColor(rBack.getRed() * 0.93 + 0.07,
++                                                 rBack.getGreen() * 0.93 + 0.07,
++                                                 rBack.getBlue() * 0.93 + 0.07)
++                                        : BColor(1.0, 1.0, 1.0);
++    constexpr sal_uInt32 nCardCorner = 8;
++    ::tools::Rectangle aShadowArea(maDrawArea);
++    aShadowArea.Move(0, 2);
+     aSeq[nPrimitive++] =
+-            new PolyPolygonSelectionPrimitive2D( B2DPolyPolygon(::tools::Polygon(maDrawArea, THUMBNAILVIEW_ITEM_CORNER, THUMBNAILVIEW_ITEM_CORNER).getB2DPolygon()),
+-                                                 aFillColor,
+-                                                 fTransparence,
++            new PolyPolygonSelectionPrimitive2D( B2DPolyPolygon(::tools::Polygon(aShadowArea, nCardCorner, nCardCorner).getB2DPolygon()),
++                                                 BColor(0.0, 0.0, 0.0),
++                                                 bDarkBack ? 0.7 : 0.92,
+                                                  0.0,
+                                                  true);
++    aSeq[nPrimitive++] =
++            new PolyPolygonSelectionPrimitive2D( B2DPolyPolygon(::tools::Polygon(maDrawArea, nCardCorner, nCardCorner).getB2DPolygon()),
++                                                 aCardColor,
++                                                 0.0,
++                                                 0.0,
++                                                 true);
++    if (mbSelected || mbHover)
++    {
++        const double fTransparence = (mbHover && !mbSelected) ? pAttrs->fHighlightTransparence : 0.0;
++        aSeq[nPrimitive++] =
++                new PolyPolygonSelectionPrimitive2D( B2DPolyPolygon(::tools::Polygon(maDrawArea, nCardCorner, nCardCorner).getB2DPolygon()),
++                                                     pAttrs->aHighlightColor,
++                                                     fTransparence,
++                                                     0.0,
++                                                     true);
++    }
+ 
+     // Draw thumbnail
+     Point aPos = maPrev1Pos;
+--- a/svx/source/sdr/overlay/overlayselection.cxx
++++ b/svx/source/sdr/overlay/overlayselection.cxx
+@@ -127,7 +127,10 @@
+                             std::move(aRetval),
+                             fTransparence));
+ 
+-                    if(mbBorder)
++                    // Jaz Office: transparent selections (text in Writer, cells being edited in
++                    // Calc, text in Impress) are soft, without the hard outline; frames
++                    // without a fill keep it
++                    if(mbBorder && maLastOverlayType == OverlayType::NoFill)
+                     {
+                         aRetval = drawinglayer::primitive2d::Primitive2DContainer {aUnifiedTransparence};
+ 
+--- a/vcl/source/app/winscheduler.cxx
++++ b/vcl/source/app/winscheduler.cxx
+@@ -27,6 +27,7 @@
+ #include <win/svsys.h>
+ #include <win/saldata.hxx>
+ #include <win/salinst.h>
++#include <tools/color.hxx>
+ 
+ namespace
+ {
+@@ -41,6 +42,31 @@
+ 
+ void WinScheduler::PostDummyMessage() { PostMessageToComWnd(SAL_MSG_DUMMY); }
+ 
++// Jaz Office: the title bar colour of Windows 11 (DWMWA_CAPTION_COLOR, ignored by Windows 10);
++// pColor == nullptr gives the default back. Used by NotebookBar: one header with the ribbon.
++namespace vcl::jaz
++{
++void SetCaptionColor(HWND hWnd, const Color* pColor)
++{
++    if (!hWnd)
++        return;
++    // dwmapi is loaded at run time: the vcl library does not link it
++    using DwmSetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
++    static const DwmSetWindowAttribute_t pDwmSetWindowAttribute = []() -> DwmSetWindowAttribute_t {
++        HMODULE hDwm = LoadLibraryW(L"dwmapi.dll");
++        return hDwm ? reinterpret_cast<DwmSetWindowAttribute_t>(
++                          GetProcAddress(hDwm, "DwmSetWindowAttribute"))
++                    : nullptr;
++    }();
++    if (!pDwmSetWindowAttribute)
++        return;
++    const DWORD nCaptionColor = 35; // DWMWA_CAPTION_COLOR
++    const COLORREF aColor = pColor ? RGB(pColor->GetRed(), pColor->GetGreen(), pColor->GetBlue())
++                                   : COLORREF(0xFFFFFFFF); // DWMWA_COLOR_DEFAULT
++    pDwmSetWindowAttribute(hWnd, nCaptionColor, &aColor, sizeof(aColor));
++}
++}
++
+ #endif // _WIN32
+ 
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab: */
+--- a/vcl/source/control/imp_listbox.cxx
++++ b/vcl/source/control/imp_listbox.cxx
+@@ -17,6 +17,8 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+ 
++#include <algorithm>
++#include <vcl/rendercontext/AntialiasingFlags.hxx>
+ #include <memory>
+ 
+ #include <vcl/salnativewidgets.hxx>
+@@ -1630,9 +1632,30 @@
+     if (bSelected)
+     {
+         rRenderContext.SetTextColor(!IsEnabled() ? rStyleSettings.GetDisableColor() : rStyleSettings.GetListBoxWindowHighlightTextColor());
+-        rRenderContext.SetFillColor(rStyleSettings.GetListBoxWindowHighlightColor());
+         rRenderContext.SetLineColor();
+-        rRenderContext.DrawRect(aRect);
++        if (!rStyleSettings.GetHighContrastMode())
++        {
++            // Jaz Office: soft rounded selection ("pill"), as in Windows 11 and macOS
++            rRenderContext.SetFillColor(IsControlBackground() ? GetControlBackground()
++                                                              : rStyleSettings.GetListBoxWindowBackgroundColor());
++            rRenderContext.DrawRect(aRect);
++            tools::Rectangle aPill(aRect);
++            aPill.AdjustLeft(2);
++            aPill.AdjustRight(-2);
++            aPill.AdjustTop(1);
++            aPill.AdjustBottom(-1);
++            const sal_uLong nRound(std::clamp<tools::Long>(aPill.GetHeight() / 2, 0, 4));
++            const AntialiasingFlags nOldAA(rRenderContext.GetAntialiasing());
++            rRenderContext.SetAntialiasing(nOldAA | AntialiasingFlags::Enable);
++            rRenderContext.SetFillColor(rStyleSettings.GetListBoxWindowHighlightColor());
++            rRenderContext.DrawRect(aPill, nRound, nRound);
++            rRenderContext.SetAntialiasing(nOldAA);
++        }
++        else
++        {
++            rRenderContext.SetFillColor(rStyleSettings.GetListBoxWindowHighlightColor());
++            rRenderContext.DrawRect(aRect);
++        }
+     }
+     else
+     {
+--- a/vcl/source/control/notebookbar.cxx
++++ b/vcl/source/control/notebookbar.cxx
+@@ -18,6 +18,10 @@
+ #include <vcl/notebookbar/notebookbar.hxx>
+ #include <vcl/notebookbar/NotebookBarAddonsItem.hxx>
+ #include <vcl/syswin.hxx>
++#include <vcl/menu.hxx>
++#include <vcl/settings.hxx>
++#include <vcl/svapp.hxx>
++#include <vcl/sysdata.hxx>
+ #include <vcl/taskpanelist.hxx>
+ #include <vcl/themecolors.hxx>
+ #include <vcl/NotebookbarContextControl.hxx>
+@@ -108,6 +112,50 @@
+     UpdateBackground();
+ }
+ 
++#ifdef _WIN32
++namespace vcl::jaz
++{
++// Jaz Office: in vcl/source/app/winscheduler.cxx (Windows code of the vcl library)
++void SetCaptionColor(HWND hWnd, const Color* pColor);
++}
++#endif
++
++namespace
++{
++// Jaz Office: the title bar (Windows 11, DWMWA_CAPTION_COLOR) and the menu bar of the document
++// window in the colour of the ribbon, so that they read as one header like in Microsoft Office;
++// bSet = false gives them back their normal colours
++void lcl_JazTintFrame(vcl::Window* pWin, SystemWindow* pSystemWindow, const Color& rColor, bool bSet)
++{
++    if (Application::GetSettings().GetStyleSettings().GetHighContrastMode())
++        bSet = false;
++    if (pSystemWindow && !pSystemWindow->isDisposed())
++    {
++        MenuBar* pMenuBar = pSystemWindow->GetMenuBar();
++        if (pMenuBar && !pMenuBar->isDisposed())
++        {
++            vcl::Window* pMenuWin = pMenuBar->GetWindow();
++            if (pMenuWin && !pMenuWin->isDisposed())
++            {
++                if (bSet)
++                    pMenuWin->SetControlBackground(rColor);
++                else
++                    pMenuWin->SetControlBackground();
++                pMenuWin->Invalidate();
++            }
++        }
++    }
++#ifdef _WIN32
++    // the frame of the document window is the top-level window with the title bar
++    const SystemEnvData* pData = (pWin && !pWin->isDisposed()) ? pWin->GetSystemData() : nullptr;
++    if (pData && pData->hWnd)
++        vcl::jaz::SetCaptionColor(pData->hWnd, bSet ? &rColor : nullptr);
++#else
++    (void)pWin;
++#endif
++}
++}
++
+ NotebookBar::~NotebookBar()
+ {
+     disposeOnce();
+@@ -115,6 +163,7 @@
+ 
+ void NotebookBar::dispose()
+ {
++    lcl_JazTintFrame(this, m_pSystemWindow.get(), Color(), false);
+     m_pContextContainers.clear();
+     if (m_pSystemWindow && m_pSystemWindow->ImplIsInTaskPaneList(this))
+         m_pSystemWindow->GetTaskPaneList()->RemoveWindow(this);
+@@ -210,6 +259,8 @@
+     m_pSystemWindow = pSystemWindow;
+     if (!m_pSystemWindow->ImplIsInTaskPaneList(this))
+         m_pSystemWindow->GetTaskPaneList()->AddWindow(this);
++    // Jaz Office: now the menu bar can take the ribbon colour too
++    UpdateBackground();
+ }
+ 
+ void SAL_CALL NotebookBarContextChangeEventListener::notifyContextChangeEvent(const css::ui::ContextChangeEventObject& rEvent)
+@@ -311,6 +362,7 @@
+         aColor.Merge(Color(0xe5, 0xb4, 0x43), cTrans); // #e5b443
+ 
+     SetBackground(Wallpaper(aColor));
++    lcl_JazTintFrame(this, m_pSystemWindow.get(), aColor, true);
+     UpdateDefaultSettings();
+     GetOutDev()->SetSettings( DefaultSettings );
+ 
+--- a/vcl/source/treelist/treelistbox.cxx
++++ b/vcl/source/treelist/treelistbox.cxx
+@@ -23,6 +23,8 @@
+         - SelectAll( false ) => only repaint the deselected entries
+ */
+ 
++#include <algorithm>
++#include <vcl/rendercontext/AntialiasingFlags.hxx>
+ #include <accessibility/accessiblelistbox.hxx>
+ 
+ #include <vcl/toolkit/treelistbox.hxx>
+@@ -2951,6 +2953,11 @@
+     const size_t nItemCount = rEntry.ItemCount();
+ 
+     const bool bEntryHighlighted = pViewDataEntry->IsHighlighted();
++    // Jaz Office: the selection is a soft rounded "pill" (as in Windows 11 and macOS)
++    // instead of a hard rectangle; not with a custom selection start or in high contrast
++    const bool bJazPill = bEntryHighlighted && !rSettings.GetHighContrastMode()
++                          && !((m_nTreeFlags & SvTreeFlags::USESEL) && m_nFirstSelTab);
++    bool bJazPillDrawn = false;
+     // We need to track, if the area for the image area has selection background; otherwise,
+     // the symbol may be drawn using aHighlightTextColor (usually white) on white background
+     bool bImageHighlighted = false;
+@@ -3080,7 +3087,42 @@
+                 // this case may occur for smaller horizontal resizes
+                 if (aRect.Left() < aRect.Right())
+                 {
+-                    rRenderContext.DrawRect(aRect);
++                    if (bJazPill && bSelTab)
++                    {
++                        // the whole row once for a full row selection, else each selected item
++                        const bool bWholeRow(m_nTreeFlags & SvTreeFlags::USESEL);
++                        if (!bWholeRow || !bJazPillDrawn)
++                        {
++                            tools::Rectangle aPill(aRect);
++                            if (bWholeRow)
++                            {
++                                aPill.SetLeft(0);
++                                aPill.SetRight(nMaxRight);
++                            }
++                            const Color aOldLine(rRenderContext.GetLineColor());
++                            const AntialiasingFlags nOldAA(rRenderContext.GetAntialiasing());
++                            rRenderContext.SetLineColor();
++                            const Color aNormal(rRenderContext.GetBackground().GetColor());
++                            if (aNormal != COL_TRANSPARENT)
++                            {
++                                rRenderContext.SetFillColor(aNormal);
++                                rRenderContext.DrawRect(aPill);
++                            }
++                            aPill.AdjustLeft(2);
++                            aPill.AdjustRight(-2);
++                            aPill.AdjustTop(1);
++                            aPill.AdjustBottom(-1);
++                            const sal_uLong nRound(std::clamp<tools::Long>(aPill.GetHeight() / 2, 0, 5));
++                            rRenderContext.SetAntialiasing(nOldAA | AntialiasingFlags::Enable);
++                            rRenderContext.SetFillColor(aBackgroundColor);
++                            rRenderContext.DrawRect(aPill, nRound, nRound);
++                            rRenderContext.SetAntialiasing(nOldAA);
++                            rRenderContext.SetLineColor(aOldLine);
++                            bJazPillDrawn = true;
++                        }
++                    }
++                    else
++                        rRenderContext.DrawRect(aRect);
+                     if (!bImageHighlighted && bNeedsImage && bDefaultImage && bEntryHighlighted)
+                     {
+                         if (!aRect.GetIntersection({ aImagePos, aImageSize }).IsEmpty())
+@@ -3098,7 +3140,9 @@
+         // division line between tabs (but not if this is a separator line)
+         if (!bSeparator && pNextTab && rItem.GetType() == SvLBoxItemType::String &&
+             // not at the right edge of the window!
+-            aRect.Right() < nMaxRight)
++            aRect.Right() < nMaxRight &&
++            // Jaz Office: not over the rounded selection
++            !(bJazPill && bSelTab))
+         {
+             aRect.SetLeft( aRect.Right() - SV_TAB_BORDER );
+             rRenderContext.DrawRect(aRect);
+@@ -3204,6 +3248,10 @@
+ 
+ tools::Rectangle SvTreeListBox::GetFocusRect(const SvTreeListEntry* pEntry, tools::Long nLine )
+ {
++    // Jaz Office: the soft selection already marks the current entry, no dotted frame over it
++    if (pEntry && IsSelected(pEntry) && !GetSettings().GetStyleSettings().GetHighContrastMode())
++        return tools::Rectangle();
++
+     m_pImpl->UpdateContextBmpWidthMax(pEntry);
+ 
+     Size aSize;
+--- a/vcl/source/window/menubarwindow.cxx
++++ b/vcl/source/window/menubarwindow.cxx
+@@ -650,10 +650,21 @@
+                     aControlValue.maTopDockingAreaHeight = ImplGetTopDockingAreaHeight( this );
+ 
+                     tools::Rectangle aBgRegion(Point(), aOutputSize);
+-                    rRenderContext.DrawNativeControl(ControlType::Menubar, ControlPart::Entire, aBgRegion,
+-                                                     ControlState::ENABLED, aControlValue, OUString());
++                    if (IsControlBackground()
++                        && !rRenderContext.GetSettings().GetStyleSettings().GetHighContrastMode())
++                    {
++                        // Jaz Office: keep the ribbon colour of the menu bar (see Paint)
++                        rRenderContext.SetLineColor();
++                        rRenderContext.SetFillColor(GetControlBackground());
++                        rRenderContext.DrawRect(aBgRegion);
++                    }
++                    else
++                    {
++                        rRenderContext.DrawNativeControl(ControlType::Menubar, ControlPart::Entire, aBgRegion,
++                                                         ControlState::ENABLED, aControlValue, OUString());
+ 
+-                    ImplAddNWFSeparator(rRenderContext, aOutputSize, aControlValue);
++                        ImplAddNWFSeparator(rRenderContext, aOutputSize, aControlValue);
++                    }
+ 
+                     // draw selected item
+                     ControlState nState = ControlState::ENABLED;
+@@ -887,7 +898,14 @@
+     // Make sure that all actual rendering happens in one go to avoid flicker.
+     vcl::BufferDevice pBuffer(this, rRenderContext);
+ 
+-    if (rRenderContext.IsNativeControlSupported(ControlType::Menubar, ControlPart::Entire))
++    if (IsControlBackground() && !rStyleSettings.GetHighContrastMode())
++    {
++        // Jaz Office: the menu bar in the colour of the ribbon (set by NotebookBar), one header
++        pBuffer->SetLineColor();
++        pBuffer->SetFillColor(GetControlBackground());
++        pBuffer->DrawRect(tools::Rectangle(Point(), aOutputSize));
++    }
++    else if (rRenderContext.IsNativeControlSupported(ControlType::Menubar, ControlPart::Entire))
+     {
+         MenubarValue aMenubarValue;
+         aMenubarValue.maTopDockingAreaHeight = ImplGetTopDockingAreaHeight(this);
